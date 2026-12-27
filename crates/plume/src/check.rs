@@ -224,7 +224,7 @@ pub fn run_check(
         OutputFormat::Text | OutputFormat::Concise if findings.is_empty() && code == 2 => {
             String::new()
         }
-        _ => render(format, &findings),
+        _ => render(format, &findings, session.cwd()),
     };
     // With `--fix -`, stdout is the fixed text, whatever it is.
     let text = sources.first().map(|(_, _, bytes)| bytes);

@@ -9,6 +9,7 @@ version may change the rules, the formatting or the configuration.
   marker under the mistake. **A script that reads the default output must now
   pass `--format concise`**, which prints one line for each finding,
   `PATH:LINE:COL: SEVERITY: RULE MESSAGE`; the severity is new there too.
+- `plume check --format github` prints annotations for a pull request.
 - `misspelled-proc`, a new rule that is on in `standard`, warns of a call that is
   one slip away from a proc of the project.
 - `unknown-variable` finds more misspelled variables: `info exists` silences

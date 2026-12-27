@@ -1,6 +1,8 @@
 use std::fmt::Write as _;
+use std::path::Path;
 
 use clap::ValueEnum;
+use plume_analysis::normalize_path;
 use plume_lint::{Applicability, Severity};
 use serde::Serialize;
 
@@ -10,6 +12,8 @@ pub enum OutputFormat {
     Text,
     /// One line for each finding.
     Concise,
+    /// Annotations of a pull request, printed in a GitHub Actions workflow.
+    Github,
     Json,
 }
 
@@ -25,6 +29,9 @@ pub struct Finding {
     /// The line it starts on, for [`render_text`].
     pub excerpt: Option<Excerpt>,
 }
+
+/// The path of a finding in stdin without a name.
+const STDIN: &str = "-";
 
 /// The most characters of a line that an [`Excerpt`] shows.
 const MAX_LINE: usize = 160;
@@ -160,11 +167,13 @@ fn applicability_name(a: Applicability) -> &'static str {
     }
 }
 
-/// What `plume check --format format` prints for `findings`.
-pub fn render(format: OutputFormat, findings: &[Finding]) -> String {
+/// What `plume check --format format` prints for `findings`, whose paths are
+/// relative to `cwd`.
+pub fn render(format: OutputFormat, findings: &[Finding], cwd: &Path) -> String {
     match format {
         OutputFormat::Text => render_text(findings),
         OutputFormat::Concise => render_concise(findings),
+        OutputFormat::Github => render_github(findings, cwd),
         OutputFormat::Json => render_json(findings),
     }
 }
@@ -219,6 +228,45 @@ fn finding_line(out: &mut String, f: &Finding) {
         f.rule,
         f.message
     );
+}
+
+/// A workflow command of GitHub Actions for each finding, which shows it at its
+/// line in a pull request. The path is absolute: a runner looks for a relative
+/// one at the root of the repository, wherever plume runs.
+fn render_github(findings: &[Finding], cwd: &Path) -> String {
+    let mut out = String::new();
+    for f in findings {
+        let (start, end) = (f.start, f.end);
+        let _ = write!(out, "::{} ", severity_name(f.severity));
+        if f.path != STDIN {
+            let path = normalize_path(&cwd.join(&f.path));
+            let _ = write!(out, "file={},", github_property(&path.to_string_lossy()));
+        }
+        let _ = write!(out, "line={},endLine={},", start.0, end.0);
+        // GitHub takes columns only for a range on one line.
+        if start.0 == end.0 {
+            let _ = write!(out, "col={},endColumn={},", start.1, end.1);
+        }
+        let _ = writeln!(
+            out,
+            "title={}::{}",
+            github_property(&format!("plume ({})", f.rule)),
+            github_data(&f.message)
+        );
+    }
+    out
+}
+
+/// `text` as the message of a workflow command, which ends at the line's end.
+fn github_data(text: &str) -> String {
+    text.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
+/// `text` as the value of a property of a workflow command.
+fn github_property(text: &str) -> String {
+    github_data(text).replace(':', "%3A").replace(',', "%2C")
 }
 
 /// How many findings there are, in how many files.
@@ -361,5 +409,34 @@ mod tests {
         let (before, after, marked) = shown(&line(50), 100, Some(400));
         assert!(before && after);
         assert_eq!(marked, line(16)[..154]);
+    }
+
+    #[test]
+    fn github_escapes() {
+        let finding = |path: &str, end, message: &str| Finding {
+            path: path.into(),
+            start: (2, 3),
+            end,
+            rule: "command-args",
+            severity: Severity::Error,
+            message: message.into(),
+            fix: None,
+            excerpt: None,
+        };
+        let got = render_github(
+            &[
+                finding("./a,b:c%.tcl", (2, 5), "50%: a, b\r\nor c"),
+                finding("/abs/a.tcl", (4, 1), "%0A"),
+                finding("-", (2, 3), "m"),
+            ],
+            Path::new("/repo/flow"),
+        );
+        assert_eq!(
+            got,
+            "::error file=/repo/flow/a%2Cb%3Ac%25.tcl,line=2,endLine=2,col=3,endColumn=5,\
+             title=plume (command-args)::50%25: a, b%0D%0Aor c\n\
+             ::error file=/abs/a.tcl,line=2,endLine=4,title=plume (command-args)::%250A\n\
+             ::error line=2,endLine=2,col=3,endColumn=3,title=plume (command-args)::m\n"
+        );
     }
 }

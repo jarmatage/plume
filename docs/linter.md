@@ -1,7 +1,7 @@
 # The linter
 
 ```sh
-plume check [PATHS...] [--format text|concise|json] [--select RULES] [--ignore RULES]
+plume check [PATHS...] [--format text|concise|github|json] [--select RULES] [--ignore RULES]
             [--config FILE] [--signatures FILE]... [--jobs N] [--force-exclude]
             [--no-cache]
 plume check - [--stdin-filename PATH]
@@ -65,6 +65,15 @@ error (a missing file, a bad config or signature file, invalid usage).
 - **One line for each finding:** `--format concise` prints
   `PATH:LINE:COL: SEVERITY: RULE MESSAGE`, for scripts and for editors that
   read a compiler's output, and the line that counts them.
+- **GitHub Actions:** `--format github` prints annotations, which GitHub shows
+  at their lines in a pull request (ten errors and ten warnings of a step at
+  most). In a workflow that has installed plume:
+
+  ```yaml
+  - uses: actions/checkout@v7
+  - run: plume check --format github
+  ```
+
 - **JSON:** `--format json` prints each finding with its `path`, `range`,
   `rule`, `severity`, and `message`, and a `fix` when plume has a certain
   one: a `message`, its `applicability` (`safe` or `unsafe`) and the `edits`

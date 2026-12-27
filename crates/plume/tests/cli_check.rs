@@ -116,6 +116,28 @@ fn text_output() {
     assert_eq!(stdout(&o), "All checks passed.\n");
 }
 
+/// The paths are absolute, and nothing is printed when nothing is found.
+#[test]
+fn github_output() {
+    let d = setup(&[
+        ("flow/a,b.tcl", b"set x [expr $y]\nset z {\n"),
+        ("ok.tcl", b"set x 1\n"),
+    ]);
+    let flow = fs::canonicalize(d.path()).unwrap().join("flow");
+    let o = run(&flow, &["check", "--format", "github", "."]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(
+        stdout(&o).replace(&flow.display().to_string(), "<flow>"),
+        "::warning file=<flow>/a%2Cb.tcl,line=1,endLine=1,col=13,endColumn=15,\
+         title=plume (unbraced-expr)::expression should be braced\n\
+         ::error file=<flow>/a%2Cb.tcl,line=2,endLine=2,col=7,endColumn=8,\
+         title=plume (syntax-error)::missing close-brace\n"
+    );
+    let o = run(d.path(), &["check", "--format", "github", "ok.tcl"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(stdout(&o), "");
+}
+
 /// Nothing a file holds reaches the terminal as an escape code.
 #[test]
 fn text_output_has_no_control_characters() {

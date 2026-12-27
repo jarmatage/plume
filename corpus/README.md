@@ -55,15 +55,19 @@ and `--seed`, so two builds are compared on the same ones; `--json FILE` writes
 each slip and what plume said of it. No check runs it: run it by hand before
 and after a change to a "did you mean" finding, or to what makes plume quiet.
 
-At 0.1.0, with the default seed:
+With the default seed, at 0.1.0 and since:
 
-| Seeded typo | Slips | `standard` | `strict` |
-| --- | --- | --- | --- |
-| variable in a proc | 400 | 63.2% | 64.8% |
-| variable at top level | 400 | 34.0% | 39.2% |
-| built-in command | 400 | 26.8% | 63.5% |
-| call of a project proc | 400 | 1.2% | 65.2% |
-| dropped ] } or " | 400 | 97.2% | 97.8% |
+| Seeded typo | Slips | `standard`, 0.1.0 | now | `strict`, 0.1.0 | now |
+| --- | --- | --- | --- | --- | --- |
+| variable in a proc | 400 | 63.2% | 79.5% | 64.8% | 80.5% |
+| variable at top level | 400 | 34.0% | 36.0% | 39.2% | 40.8% |
+| built-in command | 400 | 26.8% | 26.8% | 63.5% | 63.5% |
+| call of a project proc | 400 | 1.2% | 14.8% | 65.2% | 65.2% |
+| dropped ] } or " | 400 | 97.2% | 97.2% | 97.8% | 97.8% |
+
+Most of the missed calls of a proc are in files that plume can't connect to it
+(`openlane` loads its scripts by computed paths), or come after code that may
+define any command.
 
 Another seed moves a figure by about three points. Some slips can't be told
 from a real name, so none of these can reach 100%: many of the missed built-in
