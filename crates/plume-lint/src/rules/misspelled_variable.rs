@@ -1,10 +1,10 @@
-//! The reads of global and namespace code whose name is a slip of the
-//! keyboard away from a variable that the file itself sets
-//! (`unknown-variable`'s warnings).
+//! The reads whose name is a slip of the keyboard away from a variable that
+//! the same scope sets (`unknown-variable`'s warnings).
 //!
 //! A script that a tool runs, or that has a computed `source`, may read any
-//! variable that something plume can't see sets, so none of its reads is
-//! certain to fail. A finding needs a name that nobody can have meant: one
+//! variable that something plume can't see sets, and so may a proc that runs
+//! `eval $s` or calls one that sets variables of its caller: none of their
+//! reads is certain to fail. A finding needs a name that nobody can have meant: one
 //! that is nowhere else, next to a name that the file sets.
 
 use std::collections::{HashMap, HashSet};
@@ -58,7 +58,7 @@ const WORDS: &[&str] = &[
     "word", "work", "worst", "write", "zone",
 ];
 
-/// The variable that the file sets in the scope of `names` before `read`,
+/// The variable that is set in the scope of `names` before `read`,
 /// and that `read` misspells. `text` is asked for only about a scope that
 /// has a candidate, `near` holds what it sets.
 pub(super) fn meant<'n>(
@@ -74,8 +74,12 @@ pub(super) fn meant<'n>(
         || names.events(name).len() > 1
         || name.len() > MAX_NAME
         || !name.chars().all(is_name_char)
-        // The file's variables are those of a proc body.
-        || cx.context.sourced_in_proc
+        || if cx.model.is_proc_like(names.scope) {
+            cx.context.may_be_set_in_callers(name)
+        } else {
+            // The file's variables are those of a proc body.
+            cx.context.sourced_in_proc
+        }
         || cx.context.global_named_elsewhere(name)
     {
         return None;
@@ -90,7 +94,8 @@ pub(super) fn meant<'n>(
 }
 
 /// Whether `event` gives its variable a value under a name written out, in
-/// this interpreter.
+/// this interpreter. In a body a parameter and any link do too: the body
+/// means the variable, whether or not it is set by then.
 fn sets(cx: &Ctx, event: &VarEvent) -> bool {
     let Some(command) = cx.model.commands.get(event.command) else {
         return false;
@@ -106,8 +111,8 @@ fn sets(cx: &Ctx, event: &VarEvent) -> bool {
     };
     written
         && match event.kind {
-            VarEventKind::Write { .. } => true,
-            VarEventKind::Link => declares(),
+            VarEventKind::Write { .. } | VarEventKind::Param => true,
+            VarEventKind::Link => cx.model.is_proc_like(event.scope) || declares(),
             _ => false,
         }
 }

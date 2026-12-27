@@ -704,7 +704,8 @@ with `-glob` is deliberate) and when the arm list isn't written out.
 
 ## `unknown-variable`
 
-**Severity:** error, or warning for a misspelled global.
+**Severity:** error, or warning for a misspelled name that plume can't be sure
+of.
 **Mode:** standard; the errors in minimal too.
 
 Reports a read of a variable that nothing in a proc, method, or lambda body
@@ -738,7 +739,7 @@ as set by the tool for every file that script loads. A global that only a
 sourced file reads is reported: list it in
 [`known-globals`](configuration.md#project-known-globals).
 
-**Misspelled globals:** in every other file (a flow script that a tool
+**Misspelled names:** in every other file (a flow script that a tool
 runs, or one with a computed `source`) a global may come from somewhere plume
 can't see. There, global and namespace code gets a warning only for a name
 that is one slip away from a variable the file sets above it:
@@ -748,6 +749,18 @@ source $env(FLOW_SETUP)
 set clock_period 2.0
 create_clock -period $clock_perod clk
 # can't read "clock_perod": no such variable; did you mean "clock_period"?
+```
+
+The same holds for a proc, method or lambda body in which plume can't see every
+variable, because it runs `eval $script`, a computed `source`, or a proc that
+sets variables of its caller. There the name is compared with the parameters
+and the linked variables too:
+
+```tcl
+proc report {name clock_period} {
+    eval $::hooks(report)
+    puts "$name: $clock_perod"    ;# did you mean "clock_period"?
+}
 ```
 
 It takes all of these:
@@ -766,7 +779,8 @@ It takes all of these:
   as an array if the read is of an array;
 - nothing in the file may set the name by a computed one: `set $name $value`,
   `dict with`, or text that goes with it (`set clock_$x 1`);
-- the file isn't sourced from a proc body.
+- for global and namespace code, the file isn't sourced from a proc body; for a
+  body, no file it sees has the name in an `uplevel`, `upvar` or `tailcall`.
 
 If such a variable does come from the tool, list it in `known-globals`.
 
@@ -775,7 +789,7 @@ A method defined in another file than its class (`oo::define C method m
 file plume sees.
 
 **Stays quiet:**
-- but for [misspelled globals](#unknown-variable), at the global and
+- but for [misspelled names](#unknown-variable), at the global and
   namespace level of a file nothing sources (a flow
   script the tool runs may read any global the tool sets), of a file
   sourced from a proc body or a `namespace eval`, and of any file that
@@ -802,13 +816,14 @@ file plume sees.
   with `upvar` (`redirect -variable rpt {...}`, `parse_proc_arguments -args
   $args opts`, `setit x`), and so may any name in braced code passed to such
   a command;
-- for the whole body when variables may be created that plume can't see:
+- but for [misspelled names](#unknown-variable), for the whole body when
+  variables may be created that plume can't see:
   `eval` or `uplevel` of a script that isn't braced, `dict with`, `source`,
   `info vars`, `set $name` and other computed variable names, a script
   argument plume can't read (`catch $body`, `if 1 $script`), or a call of a
   known command whose `{*}` or computed words may hide a variable name;
-- for the whole body when it calls a proc, of this file or one it sees, that
-  links names or runs code in its caller's frame, by itself or through the
+- but for misspelled names, for the whole body when it calls a proc, of this
+  file or one it sees, that links names or runs code in its caller's frame, by itself or through the
   procs and methods it calls (see [the workspace](workspace.md#procs));
 - for a variable that some method sets in its caller under a literal name,
   in a body that calls a computed method (`$obj $method`, `{*}$call`).

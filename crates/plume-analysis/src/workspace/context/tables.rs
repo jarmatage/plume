@@ -63,6 +63,8 @@ pub(super) struct Tables {
     pub(super) reconfigured: BTreeSet<String>,
     /// [`FileContext::linked_from_callers`].
     pub(super) linked_from_callers: BTreeSet<String>,
+    /// [`FileContext::may_be_set_in_callers`].
+    pub(super) words_for_callers: BTreeSet<String>,
     /// What [`FileContext::may_be_unseen_proc`] and
     /// [`FileContext::may_be_renamed`] answer for.
     pub(super) redefined: Redefined,
@@ -246,6 +248,11 @@ impl Tables {
             for name in &s.linked_from_callers {
                 if !t.linked_from_callers.contains(name) {
                     t.linked_from_callers.insert(name.clone());
+                }
+            }
+            for word in &s.words_for_callers {
+                if !t.words_for_callers.contains(word) {
+                    t.words_for_callers.insert(word.clone());
                 }
             }
             t.unknowable.methods |= may_define_unread(graph, at, auto_path_unknown);

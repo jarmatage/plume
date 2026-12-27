@@ -1,13 +1,14 @@
 //! `unknown-variable`: a proc, method or lambda body reads a variable that
 //! nothing in it sets, links or declares; and, in a file the workspace
 //! reaches, global or namespace code reads a variable that no visible file
-//! defines. In any other file, global or namespace code reads a
-//! name that is all but one the file sets: a warning, from `standard` on.
+//! defines. In any other file, global or namespace code, and a body in which
+//! plume can't see every variable, reads a name that is all but one of its own:
+//! a warning, from `standard` on.
 
 use plume_analysis::{Guard, ScopeKind, VarEvent, VarEventKind};
 
 use super::flow::Flow;
-use super::misspelled_variable::{Names, meant};
+use super::misspelled_variable::{Names, Near, meant};
 use super::var_names::{Declared, ScopeNames, classes_by_name, declared, has_definer, scope_names};
 use crate::context::Ctx;
 use crate::{Severity, TCL_GLOBALS};
@@ -39,10 +40,11 @@ pub(crate) fn run(cx: &mut Ctx) {
             global_scope(cx, &flow, &names, &mut text);
             continue;
         }
+        let declared = declared(cx, &classes, s);
         if cx.dynamic_writes(s) {
+            unseen_writes(cx, &flow, &names, &declared, &mut text);
             continue;
         }
-        let declared = declared(cx, &classes, s);
         for (name, events) in &names.names {
             if has_definer(&names, &declared, name) {
                 continue;
@@ -53,6 +55,27 @@ pub(crate) fn run(cx: &mut Ctx) {
                 }
                 report(cx, event, name);
             }
+        }
+    }
+}
+
+/// A proc-like scope where variables may be created that plume can't see: a
+/// read of a variable that nothing in it defines is a warning when the name is
+/// one the scope has, [misspelled](meant).
+fn unseen_writes(
+    cx: &mut Ctx,
+    flow: &Flow,
+    names: &ScopeNames,
+    declared: &Declared,
+    text: &mut Option<Names>,
+) {
+    let mut near = None;
+    for (name, events) in &names.names {
+        if has_definer(names, declared, name) || provided(cx, name) {
+            continue;
+        }
+        for event in events {
+            misspelled(cx, flow, names, &mut near, text, event);
         }
     }
 }
@@ -82,30 +105,49 @@ fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option
         }
         let unknown = !dynamic && !defined(cx, namespace, name);
         for event in events {
-            // A child interpreter's variables are its own,
-            // and a read whose error is caught is a probe.
-            let foreign = model
-                .commands
-                .get(event.command)
-                .is_some_and(|c| c.placement.foreign);
-            if event.kind != VarEventKind::Read || foreign || flow.caught(event) {
-                continue;
-            }
-            if unknown && !guarded(cx, event) {
+            if unknown && may_fail(cx, flow, event) && !guarded(cx, event) {
                 report(cx, event, name);
-            } else if !tested(cx, event)
-                && let Some(meant) = meant(cx, names, &mut near, text, event)
-            {
-                cx.report_with_severity(
-                    RULE,
-                    Severity::Warning,
-                    event.range,
-                    format!("can't read \"{name}\": no such variable; did you mean \"{meant}\"?"),
-                    None,
-                );
+            } else {
+                misspelled(cx, flow, names, &mut near, text, event);
             }
         }
     }
+}
+
+/// Whether `event` is a read in this interpreter whose error nothing catches:
+/// a child interpreter's variables are its own, and a read whose error is
+/// caught is a probe.
+fn may_fail(cx: &Ctx, flow: &Flow, event: &VarEvent) -> bool {
+    let command = cx.model.commands.get(event.command);
+    event.kind == VarEventKind::Read
+        && !command.is_some_and(|c| c.placement.foreign)
+        && !flow.caught(event)
+}
+
+/// Warns of `event` when it reads a variable of the scope of `names` under a
+/// [misspelled](meant) name that nothing asks for.
+fn misspelled<'n>(
+    cx: &mut Ctx,
+    flow: &Flow,
+    names: &ScopeNames<'n>,
+    near: &mut Option<Near<'n>>,
+    text: &mut Option<Names>,
+    event: &VarEvent,
+) {
+    if !may_fail(cx, flow, event) || tested(cx, event) {
+        return;
+    }
+    let Some(meant) = meant(cx, names, near, text, event) else {
+        return;
+    };
+    let name = &event.name;
+    cx.report_with_severity(
+        RULE,
+        Severity::Warning,
+        event.range,
+        format!("can't read \"{name}\": no such variable; did you mean \"{meant}\"?"),
+        None,
+    );
 }
 
 /// Whether `name` is a variable that Tcl or Tk provides, or a

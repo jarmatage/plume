@@ -109,6 +109,56 @@ fn info_exists_guards_what_it_tests() {
     );
 }
 
+/// Bodies in which plume can't see every variable.
+#[test]
+fn misspelled_variables_of_unseen_scopes() {
+    const R: &str = "unknown-variable";
+    for src in [
+        "proc p {s clock_period} {eval $s; puts $clock_perod}\n",
+        "proc p {f} {set clock_period 2; source $f; puts $clock_perod}\n",
+        "proc p {} {global clock_period; uplevel 1 $x; puts $clock_perod}\n",
+        "proc p {n} {upvar 1 $n clock_period; info locals; puts $clock_perod}\n",
+        // A call of a proc that reaches its caller.
+        "proc set_up {n} {upvar 1 $n v; uplevel 1 {set other 1}}\nproc p {clock_period} {set_up x; puts $clock_perod}\n",
+        // Another name is tested, and another one set in a caller.
+        "proc p {s clock_period} {eval $s; if {[info exists x]} {puts $clock_perod}}\n",
+        "oo::class create C {method m {clock_period} {info locals; puts $clock_perod}}\n",
+        "apply {{s clock_period} {eval $s; puts $clock_perod}} a b\n",
+    ] {
+        let at = common::position(src, src.find("$clock_perod").unwrap().try_into().unwrap());
+        let finding = format!(
+            "{at} can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"
+        );
+        check(R, src, &[&finding]);
+    }
+    clean(
+        R,
+        &[
+            // Named elsewhere in the file, tested, caught, or another
+            // interpreter's.
+            "proc p {s clock_period} {eval $s; puts $clock_perod; puts $clock_perod}\n",
+            "proc set_up {} {uplevel 1 {set clock_perod 1}}\nproc p {clock_period} {set_up; puts $clock_perod}\n",
+            "proc p {s clock_period} {eval $s; if {[info exists clock_perod]} {puts $clock_perod}}\n",
+            "proc p {s n clock_period} {eval $s; if {[info exists $n]} {puts $clock_perod}}\n",
+            "proc p {s clock_period} {eval $s; catch {puts $clock_perod}}\n",
+            "proc p {s clock_period} {eval $s; my_tool clock_perod; puts $clock_perod}\n",
+            // A computed name may be any.
+            "proc p {n clock_period} {set $n 1; puts $clock_perod}\n",
+            // Not a slip, or not of a variable the body has.
+            "proc p {s} {eval $s; puts $clock_perod}\n",
+            "proc q {clock_period} {puts $clock_period}\nproc p {s} {eval $s; puts $clock_perod}\n",
+            "proc p {s corners} {eval $s; puts $corner}\n",
+            "proc p {s max_slack} {eval $s; puts $max_stack}\n",
+            "proc p {s} {eval $s; puts $clock_perod; set clock_period 1}\n",
+            // Tcl's own, which the script may link.
+            "proc p {s tcl_versoin} {eval $s; puts $tcl_version}\n",
+            // A class plume can't see may declare it.
+            "oo::define C method m {s clock_period} {eval $s; puts $clock_perod}\n",
+            "oo::class create C {variable clock_perod; method m {s clock_period} {eval $s; puts $clock_perod}}\n",
+        ],
+    );
+}
+
 /// Global and namespace code of a file on its own: only a name that is all
 /// but one the file sets is reported.
 #[test]

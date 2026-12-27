@@ -306,6 +306,14 @@ impl FileContext {
         self.tables.linked_from_callers.contains(name)
     }
 
+    /// Whether a visible file may set or link the variable `name` in a
+    /// caller's frame under that name: an `uplevel`, `upvar` or `tailcall` in
+    /// it has the word. A name put together at run time isn't seen.
+    #[must_use]
+    pub fn may_be_set_in_callers(&self, name: &str) -> bool {
+        self.tables.words_for_callers.contains(name)
+    }
+
     /// Whether a visible file may give the bundled ensemble `name` (without
     /// a leading `::`) other subcommands
     /// ([`FileModel::reconfigured`](crate::FileModel::reconfigured)).
