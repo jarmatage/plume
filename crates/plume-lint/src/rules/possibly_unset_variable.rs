@@ -5,51 +5,45 @@
 use plume_analysis::{VarEvent, VarEventKind};
 
 use super::flow::Flow;
-use super::var_names::{classes_by_name, declared, defines, has_definer, scope_names};
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx, SetBy};
 
 const RULE: &str = "possibly-unset-variable";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
     let flow = Flow { model };
-    let classes = classes_by_name(model);
-    for names in scope_names(model) {
-        let s = names.scope;
-        let scope = &model.scopes[s];
-        if !model.is_proc_like(s) || cx.dynamic_writes(s) {
+    for names in &*cx.scopes() {
+        if !model.is_proc_like(names.scope) {
             continue;
         }
-        let declared = declared(cx, &classes, s);
-        for (name, events) in &names.names {
+        let declared = cx.declared(names.scope);
+        for (name, variable) in &names.names {
             // Without a definer it's `unknown-variable`'s; a class variable
             // is there when the method starts.
-            if !has_definer(&names, &declared, name) || declared.may_declare(name) {
+            if matches!(variable.set_by, SetBy::Nothing) || declared.declares(name) {
                 continue;
             }
-            let definers: Vec<&VarEvent> = events.iter().copied().filter(|e| defines(e)).collect();
-            for read in events {
-                if read.kind != VarEventKind::Read {
-                    continue;
+            let events = variable.events.iter().copied();
+            let definers: Vec<&VarEvent> = events.clone().filter(|e| defines(e)).collect();
+            for read in events.filter(|e| e.kind == VarEventKind::Read) {
+                let claim = Claim::PossiblyUnset(read);
+                if cx.worth_finding(&claim) && !definers.iter().any(|d| flow.dominates(d, read)) {
+                    let message = || format!("\"{name}\" may be unset here");
+                    cx.report_if_sure(&claim, RULE, read.range, message, None);
                 }
-                let start = read.range.start();
-                if scope
-                    .guarded
-                    .iter()
-                    .any(|g| g.range.start() <= start && start < g.range.end())
-                {
-                    continue;
-                }
-                if cx.caught(read) || definers.iter().any(|d| flow.dominates(d, read)) {
-                    continue;
-                }
-                cx.report(
-                    RULE,
-                    read.range,
-                    format!("\"{name}\" may be unset here"),
-                    None,
-                );
             }
         }
     }
+}
+
+/// Whether an event gives its variable a value or a binding: a write, a
+/// link, a parameter, or a possible write.
+fn defines(event: &VarEvent) -> bool {
+    matches!(
+        event.kind,
+        VarEventKind::Write { .. }
+            | VarEventKind::Link
+            | VarEventKind::Param
+            | VarEventKind::PossibleWrite
+    )
 }

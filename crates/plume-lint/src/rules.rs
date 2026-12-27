@@ -41,7 +41,6 @@ mod unknown_variable;
 mod unopened_quote;
 mod unused_parameter;
 mod unused_variable;
-mod var_names;
 
 use crate::Severity;
 use crate::context::Ctx;

@@ -9,15 +9,19 @@ mod commands;
 mod doubt;
 mod methods;
 mod runs;
+mod scopes;
 mod variables;
 
 pub use doubt::DOUBTS;
 pub(crate) use doubt::{Claim, Doubt};
 pub(crate) use methods::Call;
+pub(crate) use scopes::{ScopeNames, SetBy};
+pub(crate) use variables::may_use;
 
 use methods::MethodFacts;
+use scopes::Declared;
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -78,6 +82,17 @@ pub(crate) struct Ctx<'a> {
     asked_for: OnceCell<HashSet<&'a str>>,
     /// The math functions the file may define, gathered at their first use.
     functions: OnceCell<HashSet<String>>,
+    /// [`Ctx::scopes`], gathered at their first use.
+    scopes: OnceCell<Rc<[ScopeNames<'a>]>>,
+    /// What [`Ctx::declared`] found.
+    declared: RefCell<HashMap<ScopeId, Rc<Declared<'a>>>>,
+    /// [`Ctx::first_unknown_calls`], found at their first use.
+    unknown_calls: OnceCell<HashMap<ScopeId, CommandId>>,
+    /// [`Ctx::computed_calls`], found at their first use.
+    computed_calls: OnceCell<HashMap<ScopeId, CommandId>>,
+    /// The `unset` that [`Ctx::stays_unset`] was last asked about, and its
+    /// answer.
+    set_again: Cell<Option<(TextRange, Option<Doubt>)>>,
     /// The lines of the text, for the reasons.
     lines: OnceCell<LineIndex>,
     diagnostics: Vec<Diagnostic>,
@@ -120,6 +135,11 @@ impl<'a> Ctx<'a> {
             first_stop: OnceCell::new(),
             asked_for: OnceCell::new(),
             functions: OnceCell::new(),
+            scopes: OnceCell::new(),
+            declared: RefCell::default(),
+            unknown_calls: OnceCell::new(),
+            computed_calls: OnceCell::new(),
+            set_again: Cell::new(None),
             lines: OnceCell::new(),
             diagnostics: Vec::new(),
             quiet: None,
@@ -198,14 +218,17 @@ impl<'a> Ctx<'a> {
     }
 
     /// The findings, and the places where a rule stayed quiet: one for each
-    /// rule and range, with the first reason, and none where the rule reported
-    /// something after all.
+    /// rule and range, and none where the rule reported something after all. The
+    /// last reason counts: a rule that isn't sure of a mistake may go on to a
+    /// surer sign of one.
     pub(crate) fn into_findings(self) -> (Vec<Diagnostic>, Vec<Quiet>) {
         let mut quiet = self.quiet.unwrap_or_default();
         if !quiet.is_empty() {
             let reported = self.diagnostics.iter().map(|d| (d.rule, d.range));
             let mut seen: HashSet<_> = reported.collect();
+            quiet.reverse();
             quiet.retain(|q| seen.insert((q.rule, q.range)));
+            quiet.reverse();
         }
         (self.diagnostics, quiet)
     }
@@ -238,21 +261,6 @@ impl<'a> Ctx<'a> {
             .or_default()
             .insert(name.clone(), Rc::clone(&found));
         found
-    }
-
-    /// The `variable` declarations every visible file makes for the class
-    /// of method scope `s`, when the workspace knows them all:
-    /// `None` outside a workspace, for a scope that isn't a method of
-    /// a class, and for a class created nowhere visible or with a
-    /// declaration plume can't read.
-    pub(crate) fn class_variables(&self, s: ScopeId) -> Option<Vec<String>> {
-        let ScopeKind::Method {
-            class: Some(class), ..
-        } = &self.model.scopes.get(s)?.kind
-        else {
-            return None;
-        };
-        self.context.class("::", &format!("::{class}"))?.variables
     }
 
     /// The proc, method and lambda scopes with a call that may link names
@@ -362,28 +370,6 @@ impl<'a> Ctx<'a> {
             .is_bundled(name.strip_prefix("::").unwrap_or(name));
         context.call_reaches(namespace, name, computes)
             && (!bundled || context.may_be_proc(namespace, name))
-    }
-
-    /// Whether scope `s` may create variables plume can't see: its
-    /// `dynamic_writes`, a call that reaches into it, or a
-    /// `class_dependent` method whose class's declarations the workspace
-    /// doesn't know.
-    pub(crate) fn dynamic_writes(&self, s: ScopeId) -> bool {
-        self.model.scopes.get(s).is_some_and(|scope| {
-            scope.dynamic_writes.is_some()
-                || self.reached().contains_key(&s)
-                || (scope.class_dependent && self.class_variables(s).is_none())
-        })
-    }
-
-    /// Whether scope `s` may read variables plume can't see, as
-    /// [`Ctx::dynamic_writes`] for `dynamic_reads`.
-    pub(crate) fn dynamic_reads(&self, s: ScopeId) -> bool {
-        self.model.scopes.get(s).is_some_and(|scope| {
-            scope.dynamic_reads.is_some()
-                || self.reached().contains_key(&s)
-                || (scope.class_dependent && self.class_variables(s).is_none())
-        })
     }
 
     /// Whether the file has code plume can't read that may declare class

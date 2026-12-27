@@ -594,7 +594,385 @@ const CALLS: &[Row] = &[
     ),
 ];
 
-const TABLES: &[&[Row]] = &[COMMANDS, NAMES, CALLS];
+const VARIABLES: &[Row] = &[
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[("/w/a.tcl", "proc p {} {\n    eval $c\n    puts $x\n}\n")],
+        "3:10 can't read \"x\": no such variable (line 2 runs a script that plume can't read)",
+        &[("/w/a.tcl", "proc p {} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[("/w/a.tcl", "proc p {} {\n    set $n 1\n    puts $x\n}\n")],
+        "3:10 can't read \"x\": no such variable (line 2 names a variable that plume can't read)",
+        &[("/w/a.tcl", "proc p {} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    source b.tcl\n    puts $x\n}\n",
+        )],
+        "3:10 can't read \"x\": no such variable (line 2 sources a file here)",
+        &[("/w/a.tcl", "proc p {} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    dict with d {}\n    puts $x\n}\n",
+        )],
+        "3:10 can't read \"x\": no such variable (line 2 sets a variable for each key of a dictionary)",
+        &[("/w/a.tcl", "proc p {} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[("/w/a.tcl", "proc p {} {\n    info locals\n    puts $x\n}\n")],
+        "3:10 can't read \"x\": no such variable (line 2 asks for the names of the variables)",
+        &[("/w/a.tcl", "proc p {} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    array set a $l\n    puts $x\n}\n",
+        )],
+        "3:10 can't read \"x\": no such variable (line 2 sets an array to a list that plume can't read)",
+        &[("/w/a.tcl", "proc p {} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc up {s} {uplevel 1 $s}\nproc p {} {\n    up $s\n    puts $x\n}\n",
+        )],
+        "4:10 can't read \"x\": no such variable (line 3 calls \"up\", which may use any variable here)",
+        &[(
+            "/w/a.tcl",
+            "proc up {s} {uplevel 1 $s}\nproc p {} {\n    puts $x\n}\n",
+        )],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[
+            (
+                "/w/a.tcl",
+                "source [file join [file dirname [info script]] b.tcl]\nproc p {} {\n    up $s\n    puts $x\n}\n",
+            ),
+            ("/w/b.tcl", "proc up {s} {uplevel 1 $s}\n"),
+        ],
+        "4:10 can't read \"x\": no such variable (line 3 calls \"up\", which may use any variable here)",
+        &[
+            (
+                "/w/a.tcl",
+                "source [file join [file dirname [info script]] b.tcl]\nproc p {} {\n    up $s\n    puts $x\n}\n",
+            ),
+            ("/w/b.tcl", "proc up {s} {}\n"),
+        ],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[("/w/a.tcl", "proc p $a {\n    puts $x\n}\n")],
+        "2:10 can't read \"x\": no such variable (plume can't read the parameters of this body)",
+        &[("/w/a.tcl", "proc p {a} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "oo::class create $c {\n    method m {} {puts $x}\n}\n",
+        )],
+        "2:23 can't read \"x\": no such variable (plume can't name the class of this method)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create c {\n    method m {} {puts $x}\n}\n",
+        )],
+    ),
+    row(
+        "unseen-variables",
+        "unused-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {t} {\n    set x [clock seconds]\n    subst $t\n}\n",
+        )],
+        "2:9 variable \"x\" is set but never read (line 3 substitutes a text that plume can't read)",
+        &[(
+            "/w/a.tcl",
+            "proc p {t} {\n    set x [clock seconds]\n    puts $t\n}\n",
+        )],
+    ),
+    row(
+        "unseen-variables",
+        "unused-parameter",
+        &[("/w/a.tcl", "proc p {x} {\n    eval $c\n}\n")],
+        "1:9 parameter \"x\" is never used (line 2 runs a script that plume can't read)",
+        &[("/w/a.tcl", "proc p {x} {\n    list\n}\n")],
+    ),
+    row(
+        "class-unknown",
+        "unknown-variable",
+        &[("/w/a.tcl", "oo::define C {\n    method m {} {puts $x}\n}\n")],
+        "2:23 can't read \"x\": no such variable (the class may have variables that plume can't see)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {\n    method m {} {puts $x}\n}\n",
+        )],
+    ),
+    row(
+        "globals-unknown",
+        "unknown-variable",
+        &[("/w/a.tcl", "puts $x\n")],
+        "1:6 can't read \"x\": no such variable (plume doesn't see every script that may set it)",
+        &[
+            ("/w/a.tcl", "puts $x\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+    ),
+    row(
+        "possibly-set",
+        "unknown-variable",
+        &[("/w/a.tcl", "proc p {} {\n    frob x\n    puts $x\n}\n")],
+        "3:10 can't read \"x\": no such variable (line 2 may set it)",
+        &[("/w/a.tcl", "proc p {} {\n    frob y\n    puts $x\n}\n")],
+    ),
+    row(
+        "other-interpreter",
+        "unknown-variable",
+        &[
+            ("/w/a.tcl", "interp eval $i {\n    puts $x\n}\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+        "2:10 can't read \"x\": no such variable (line 1 runs it in another interpreter)",
+        &[
+            ("/w/a.tcl", "puts $x\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+    ),
+    row(
+        "caught",
+        "unknown-variable",
+        &[
+            ("/w/a.tcl", "catch {puts $x}\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+        "1:13 can't read \"x\": no such variable (\"catch\" on line 1 catches the error)",
+        &[
+            ("/w/a.tcl", "puts $x\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+    ),
+    row(
+        "guarded",
+        "unknown-variable",
+        &[
+            ("/w/a.tcl", "if {[info exists y]} {\n    puts $x\n}\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+        "2:10 can't read \"x\": no such variable (line 1 asks whether a variable exists)",
+        &[
+            ("/w/a.tcl", "puts $x\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+    ),
+    row(
+        "tested",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    if {[info exists x]} {puts $x}\n}\n",
+        )],
+        "2:32 can't read \"x\": no such variable (line 2 asks whether it exists)",
+        &[("/w/a.tcl", "proc p {} {\n    if {1} {puts $x}\n}\n")],
+    ),
+    row(
+        "set-together",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    frob\n    if {[info exists y]} {puts $x}\n}\n",
+        )],
+        "3:32 can't read \"x\": no such variable (\"frob\" on line 2 may set it with the variable that is tested)",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    if {[info exists y]} {puts $x}\n}\n",
+        )],
+    ),
+    row(
+        "named-elsewhere",
+        "unknown-variable",
+        &[
+            (
+                "/w/a.tcl",
+                "source $f\nset clock_period a\nputs $clock_perod\n",
+            ),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\nset clock_perod 1\n",
+            ),
+        ],
+        "3:6 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"? (another file has a variable of this name)",
+        &[
+            (
+                "/w/a.tcl",
+                "source $f\nset clock_period a\nputs $clock_perod\n",
+            ),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+    ),
+    row(
+        "sourced-in-proc",
+        "unknown-variable",
+        &[
+            ("/w/a.tcl", "set clock_period a\nputs $clock_perod\n"),
+            (
+                "/w/main.tcl",
+                "proc go {} {source [file join [file dirname [info script]] a.tcl]}\n",
+            ),
+        ],
+        "2:6 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"? (a proc sources this file, and may set it)",
+        &[("/w/a.tcl", "set clock_period a\nputs $clock_perod\n")],
+    ),
+    row(
+        "dict-with",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {d} {\n    set clock_period a\n    dict with d {\n        puts $clock_perod\n    }\n}\n",
+        )],
+        "4:14 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"? (line 3 sets a variable for each key of a dictionary)",
+        &[(
+            "/w/a.tcl",
+            "proc p {d} {\n    set clock_period a\n    eval $c\n    puts $clock_perod\n}\n",
+        )],
+    ),
+    row(
+        "set-in-callers",
+        "unknown-variable",
+        &[
+            (
+                "/w/a.tcl",
+                "source [file join [file dirname [info script]] b.tcl]\nproc p {c} {\n    eval $c\n    set clock_period a\n    puts $clock_perod\n}\n",
+            ),
+            ("/w/b.tcl", "proc up {} {uplevel 1 {set clock_perod 1}}\n"),
+        ],
+        "5:10 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"? (a proc may set it in its caller)",
+        &[
+            (
+                "/w/a.tcl",
+                "source [file join [file dirname [info script]] b.tcl]\nproc p {c} {\n    eval $c\n    set clock_period a\n    puts $clock_perod\n}\n",
+            ),
+            ("/w/b.tcl", ""),
+        ],
+    ),
+    row(
+        "set-again",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x 1\n    unset x\n    frob x\n    puts $x\n}\n",
+        )],
+        "5:10 can't read \"x\": no such variable; it is unset above (line 4 may set it after that)",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x 1\n    unset x\n    puts $x\n}\n",
+        )],
+    ),
+    row(
+        "caught",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x 1\n    unset x\n    catch {puts $x}\n}\n",
+        )],
+        "4:17 can't read \"x\": no such variable; it is unset above (\"catch\" on line 4 catches the error)",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x 1\n    unset x\n    puts $x\n}\n",
+        )],
+    ),
+    row(
+        "guarded",
+        "possibly-unset-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {a} {\n    if {$a} {set x 1}\n    if {[info exists y]} {puts $x}\n}\n",
+        )],
+        "3:32 \"x\" may be unset here (line 3 asks whether a variable exists)",
+        &[(
+            "/w/a.tcl",
+            "proc p {a} {\n    if {$a} {set x 1}\n    puts $x\n}\n",
+        )],
+    ),
+    row(
+        "may-be-read",
+        "unused-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x [clock seconds]\n    frob x\n}\n",
+        )],
+        "2:9 variable \"x\" is set but never read (line 3 may read it)",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x [clock seconds]\n    frob y\n}\n",
+        )],
+    ),
+    row(
+        "may-be-read",
+        "unused-parameter",
+        &[("/w/a.tcl", "proc p {x} {\n    frob {$x}\n}\n")],
+        "1:9 parameter \"x\" is never used (line 2 may read it)",
+        &[("/w/a.tcl", "proc p {x} {\n    frob y\n}\n")],
+    ),
+    row(
+        "linked-by-callee",
+        "unused-variable",
+        &[(
+            "/w/a.tcl",
+            "proc up {} {upvar 1 x v; puts $v}\nproc p {cmd} {\n    set x [clock seconds]\n    $cmd\n}\n",
+        )],
+        "3:9 variable \"x\" is set but never read (line 4 calls a computed command, which may read it)",
+        &[(
+            "/w/a.tcl",
+            "proc p {cmd} {\n    set x [clock seconds]\n    $cmd\n}\n",
+        )],
+    ),
+];
+
+const TABLES: &[&[Row]] = &[COMMANDS, NAMES, CALLS, VARIABLES];
 
 fn context(files: &[(&str, &str)]) -> FileContext {
     let paths: Vec<PathBuf> = files.iter().map(|(path, _)| PathBuf::from(path)).collect();

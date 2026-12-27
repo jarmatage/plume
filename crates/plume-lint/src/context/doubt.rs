@@ -5,7 +5,7 @@
 //! that a setting names a variable, is none: then there is no mistake, and the
 //! rule doesn't get this far.
 
-use plume_analysis::{CommandId, ProcId};
+use plume_analysis::{Cause, CommandId, ProcId, ScopeId, VarEvent};
 use plume_syntax::TextRange;
 
 use super::Ctx;
@@ -37,6 +37,21 @@ pub(crate) enum Claim<'c> {
     BuiltinRedefinition(ProcId),
     /// Nothing loads the package of the proc that the command calls before it.
     BeforeRequire(CommandId),
+    /// Nothing sets the local variable before this read of it.
+    UnsetLocal(&'c VarEvent),
+    /// No visible file sets the global or namespace variable of this read.
+    UnsetGlobal(&'c VarEvent),
+    /// Nobody can have meant the variable of this read, whose name is all but
+    /// one that the scope sets.
+    MisspelledVariable(&'c VarEvent),
+    /// The `unset` in the first event holds until the read in the second.
+    UnsetAbove(&'c VarEvent, &'c VarEvent),
+    /// The variable of this read, set on some paths, isn't on every path.
+    PossiblyUnset(&'c VarEvent),
+    /// Nothing reads the variable of the body.
+    UnusedVariable(ScopeId, &'c str),
+    /// Nothing uses the parameter of the body.
+    UnusedParameter(ScopeId, &'c str),
     /// Nothing defines the math function that an expression of the command
     /// calls.
     UnknownFunction(CommandId, &'c str),
@@ -102,6 +117,34 @@ doubts! {
     AfterReturn(CommandId) = "after-return",
     /// This code may load any package; without a range, that of another file.
     AnythingLoaded(Option<TextRange>) = "anything-loaded",
+    /// The scope may set or read variables that plume can't see.
+    UnseenVariables(Cause) = "unseen-variables",
+    /// The class of the method may declare variables that plume can't see.
+    ClassUnknown = "class-unknown",
+    /// Other files may set globals that plume can't see.
+    GlobalsUnknown = "globals-unknown",
+    /// This code may set the variable.
+    PossiblySet(TextRange) = "possibly-set",
+    /// This command asks `info exists` for the variable.
+    Tested(TextRange) = "tested",
+    /// This command asks `info exists`, maybe for one that is set with it.
+    Guarded(TextRange) = "guarded",
+    /// This command may set the variable together with one that is tested.
+    SetTogether(CommandId) = "set-together",
+    /// This `dict with` may set the variable.
+    DictWith(CommandId) = "dict-with",
+    /// Another file has a global of the name.
+    NamedElsewhere = "named-elsewhere",
+    /// A proc may set the variable in its caller.
+    SetInCallers = "set-in-callers",
+    /// The file runs in a proc, which has variables of its own.
+    SourcedInProc = "sourced-in-proc",
+    /// This code may set the variable after it is unset.
+    SetAgain(TextRange) = "set-again",
+    /// This code may read the variable.
+    MayBeRead(TextRange) = "may-be-read",
+    /// This command may be a proc that reads the variable of its caller.
+    LinkedByCallee(CommandId) = "linked-by-callee",
     /// This command makes every call valid, or defines a command under a name
     /// plume can't read; without one, a command of another file.
     UnknownHandler(Option<CommandId>) = "unknown-handler",
@@ -128,6 +171,13 @@ impl Ctx<'_> {
             Claim::Redefinition(id) => self.unconditional(self.model.procs[id].command),
             Claim::BuiltinRedefinition(id) => self.loaded_as_far_as(self.model.procs[id].command),
             Claim::BeforeRequire(id) => self.before_require(id),
+            Claim::UnsetLocal(read) => self.unset_local(read),
+            Claim::UnsetGlobal(read) => self.unset_global(read),
+            Claim::MisspelledVariable(read) => self.misspelled_variable(read),
+            Claim::UnsetAbove(unset, read) => self.unset_above(unset, read),
+            Claim::PossiblyUnset(read) => self.possibly_unset(read),
+            Claim::UnusedVariable(s, name) => self.unused_variable(s, name),
+            Claim::UnusedParameter(s, name) => self.unused_parameter(s, name),
             Claim::UnknownFunction(id, name) => self.unknown_function(id, name),
             Claim::UnknownCommand(id) => self.unknown_command(id),
             Claim::MisspelledCommand(id) => self.misspelled_command(id),
@@ -135,8 +185,15 @@ impl Ctx<'_> {
         }
     }
 
+    /// Whether a rule needs to look for the mistake that rests on `claim`: it
+    /// would be reported, or the reason why not. For a mistake that costs
+    /// more to find than the claim does to ask.
+    pub(crate) fn worth_finding(&self, claim: &Claim) -> bool {
+        self.explains() || self.sure(claim).is_ok()
+    }
+
     /// Reports a finding of `rule` with the rule's own severity if plume is
-    /// sure of `claim`, and else keeps the doubt.
+    /// sure of `claim`, and else keeps the doubt. Tells whether it is sure.
     pub(crate) fn report_if_sure(
         &mut self,
         claim: &Claim,
@@ -144,12 +201,16 @@ impl Ctx<'_> {
         range: TextRange,
         message: impl FnOnce() -> String,
         fix: Option<Fix>,
-    ) {
+    ) -> bool {
         match self.sure(claim) {
-            Ok(()) => self.report(rule, range, message(), fix),
+            Ok(()) => {
+                self.report(rule, range, message(), fix);
+                true
+            }
             Err(doubt) => {
                 let severity = crate::rule(rule).map_or(Severity::Warning, |r| r.severity);
                 self.quiet(rule, severity, range, message, doubt);
+                false
             }
         }
     }
@@ -250,6 +311,39 @@ impl Ctx<'_> {
             Doubt::AnythingLoaded(None) => {
                 "a file that loads this one may load any package before".to_owned()
             }
+            Doubt::UnseenVariables(cause) => self.why_unseen(cause),
+            Doubt::ClassUnknown => "the class may have variables that plume can't see".to_owned(),
+            Doubt::GlobalsUnknown => "plume doesn't see every script that may set it".to_owned(),
+            Doubt::PossiblySet(range) => format!("line {} may set it", self.line(range)),
+            Doubt::Tested(range) => {
+                format!("line {} asks whether it exists", self.line(range))
+            }
+            Doubt::Guarded(range) => {
+                format!("line {} asks whether a variable exists", self.line(range))
+            }
+            Doubt::SetTogether(id) => format!(
+                "{} on line {} may set it with the variable that is tested",
+                self.called(id),
+                self.line_of(id)
+            ),
+            Doubt::DictWith(id) => format!(
+                "line {} sets a variable for each key of a dictionary",
+                self.line_of(id)
+            ),
+            Doubt::NamedElsewhere => "another file has a variable of this name".to_owned(),
+            Doubt::SetInCallers => "a proc may set it in its caller".to_owned(),
+            Doubt::SourcedInProc => "a proc sources this file, and may set it".to_owned(),
+            Doubt::SetAgain(range) => {
+                format!("line {} may set it after that", self.line(range))
+            }
+            Doubt::MayBeRead(range) => {
+                format!("line {} may read it", self.line(range))
+            }
+            Doubt::LinkedByCallee(id) => format!(
+                "line {} calls {}, which may read it",
+                self.line_of(id),
+                self.called(id)
+            ),
             Doubt::UnknownHandler(Some(id)) => {
                 format!("line {} may make any command valid", self.line_of(id))
             }

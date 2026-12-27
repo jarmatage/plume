@@ -9,36 +9,27 @@
 
 use std::collections::HashMap;
 
-use plume_analysis::{CommandId, VarEvent, VarEventKind, VarShape};
+use plume_analysis::{CommandId, VarEvent, VarShape};
 use plume_syntax::TextSize;
 
 use super::flow::Flow;
 use super::near_miss::{MAX_NAME, is_name_char, misspelled_name};
-use super::var_names::ScopeNames;
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx, ScopeNames};
 
 /// The variable that is set in the scope of `names` before `read`,
 /// and that `read` misspells. `near` holds what the scope sets.
 pub(super) fn meant<'n>(
-    cx: &Ctx,
+    cx: &Ctx<'n>,
     names: &ScopeNames<'n>,
     near: &mut Option<Near<'n>>,
     read: &VarEvent,
 ) -> Option<&'n str> {
     let name = read.name.as_str();
-    if read.guessed
-        // Each event is a mention.
-        || names.events(name).len() > 1
+    // Each event is a mention.
+    if names.events(name).len() > 1
         || name.len() > MAX_NAME
         || !name.chars().all(is_name_char)
-        || if cx.model.is_proc_like(names.scope) {
-            cx.context.may_be_set_in_callers(name)
-        } else {
-            // The file's variables are those of a proc body.
-            cx.context.sourced_in_proc
-        }
-        || cx.context.global_named_elsewhere(name)
-        || in_dict_with(cx, read)
+        || !cx.worth_finding(&Claim::MisspelledVariable(read))
     {
         return None;
     }
@@ -48,41 +39,6 @@ pub(super) fn meant<'n>(
         .filter(|set| set.above(cx, read))
         .find_map(|set| Some((set.name, misspelled_name(name, set.name)?)))?;
     cx.names().only_mention(name, part).then_some(meant)
-}
-
-/// Whether `read` is in the body of a `dict with`, where every key of the
-/// dictionary is a variable, and most are read once.
-fn in_dict_with(cx: &Ctx, read: &VarEvent) -> bool {
-    let commands = &cx.model.commands;
-    commands.get(read.command).is_some_and(|c| {
-        c.chain
-            .iter()
-            .any(|&c| commands[c].path == ["dict", "with"])
-    })
-}
-
-/// Whether `event` gives its variable a value under a name written out, in
-/// this interpreter. In a body a parameter and any link do too: the body
-/// means the variable, whether or not it is set by then.
-pub(super) fn sets(cx: &Ctx, event: &VarEvent) -> bool {
-    let Some(command) = cx.model.commands.get(event.command) else {
-        return false;
-    };
-    let written = !event.guessed && !event.range.is_empty() && !command.placement.foreign;
-    // `variable name value`, whose event is a link.
-    let declares = || {
-        let word = command
-            .words
-            .iter()
-            .position(|w| w.text_range() == event.range);
-        command.path == ["variable"] && word.is_some_and(|i| i + 1 < command.words.len())
-    };
-    written
-        && match event.kind {
-            VarEventKind::Write { .. } | VarEventKind::Param => true,
-            VarEventKind::Link => cx.model.is_proc_like(event.scope) || declares(),
-            _ => false,
-        }
 }
 
 /// Whether an event of this shape has to do with an array.
@@ -108,7 +64,7 @@ impl<'n> Set<'n> {
             events
                 .iter()
                 .find(|e| {
-                    sets(cx, e) && (e.shape == VarShape::Neutral || array(e.shape) == array(other))
+                    cx.sets(e) && (e.shape == VarShape::Neutral || array(e.shape) == array(other))
                 })
                 .map(|e| (e.range.start(), e.command))
         };
@@ -149,11 +105,11 @@ pub(super) struct Near<'n> {
 impl<'n> Near<'n> {
     fn new(cx: &Ctx, names: &ScopeNames<'n>) -> Near<'n> {
         let mut by_rest: HashMap<String, Vec<_>> = HashMap::new();
-        for (&name, events) in &names.names {
+        for (&name, variable) in &names.names {
             if name.len() > MAX_NAME {
                 continue;
             }
-            if let Some(set) = Set::of(cx, name, events) {
+            if let Some(set) = Set::of(cx, name, &variable.events) {
                 for rest in rests(name) {
                     by_rest.entry(rest).or_default().push(set);
                 }

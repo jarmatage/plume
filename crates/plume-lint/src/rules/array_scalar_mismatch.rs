@@ -4,15 +4,15 @@
 
 use plume_analysis::{VarEvent, VarEventKind, VarShape};
 
-use super::var_names::scope_names;
 use crate::context::Ctx;
 
 const RULE: &str = "array-scalar-mismatch";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
-    for names in scope_names(model) {
-        for (name, events) in &names.names {
+    for names in &*cx.scopes() {
+        for (name, variable) in &names.names {
+            let events = &variable.events;
             // An `unset` may separate the uses, and a linked variable's
             // shape is decided outside the scope.
             if events

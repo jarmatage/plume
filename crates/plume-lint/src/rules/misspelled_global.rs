@@ -11,7 +11,7 @@ use plume_signatures::{ArgType, Role, VarAccess};
 use plume_syntax::{SyntaxKind, SyntaxNode, TextRange, TextSize};
 
 use super::flow::Flow;
-use super::misspelled_variable::{array, sets};
+use super::misspelled_variable::array;
 use super::near_miss::{MAX_NAME, is_name_char, misspelled_name, near_names};
 use crate::context::Ctx;
 
@@ -103,7 +103,7 @@ fn set_globals(cx: &Ctx) -> HashMap<String, Vec<Set>> {
     // Global code of a file sourced in a proc sets the proc's variables.
     if !cx.context.sourced_in_proc {
         for event in &cx.model.events {
-            if event.scope == 0 && sets(cx, event) {
+            if event.scope == 0 && cx.sets(event) {
                 globals.entry(event.name.clone()).or_default().push(Set {
                     at: event.range.start(),
                     command: event.command,
