@@ -8,7 +8,8 @@
 //! `package require` the workspace doesn't resolve
 //! ([`FileContext::resolved_stops`]). A file with a `proc unknown`, or
 //! that sees a file that makes the command set unknowable
-//! ([`FileContext::commands_unknowable`]), is never checked.
+//! ([`FileContext::commands_unknowable`]), is never checked. Only the `else` or
+//! `elseif` of an `if` that ended on a line above is an error after a stop too.
 //!
 //! [`FileContext::resolved_stops`]: plume_analysis::FileContext::resolved_stops
 //! [`FileContext::commands_unknowable`]: plume_analysis::FileContext::commands_unknowable
@@ -16,11 +17,11 @@
 use std::collections::HashSet;
 
 use plume_analysis::{
-    Command, CommandFacts, FileModel, Target, command_facts, ensembles_own, is_shadowed, qualify,
-    tail,
+    Command, CommandFacts, CommandId, FileModel, Target, command_facts, ensembles_own, is_shadowed,
+    qualify, tail,
 };
 use plume_signatures::math_arity;
-use plume_syntax::{Dialect, SyntaxKind, WordShape};
+use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
 
 use super::expr_nodes::{Functions, expr_nodes, function_name};
 use super::near_miss::{Slip, ends_alike, slip};
@@ -46,12 +47,54 @@ const OTHER_COMMANDS: &[&str] = &[
     "wile",
 ];
 
+/// A command or math function that is called and that nothing defines.
+pub(crate) struct Unknown {
+    /// The name in the call.
+    range: TextRange,
+    name: String,
+    what: What,
+}
+
+/// What is known of an [`Unknown`] name.
+enum What {
+    /// A math function.
+    Function,
+    /// The `else` or `elseif` of an `if` that ended on a line above.
+    Stray,
+    /// The built-in Tcl command it misspells.
+    Builtin(String),
+    /// Nothing.
+    Other,
+}
+
 pub(crate) fn run(cx: &mut Ctx) {
+    for Unknown { range, name, what } in &*cx.unknown_names() {
+        let (severity, message) = match what {
+            What::Function => (
+                Severity::Warning,
+                format!("unknown math function \"{name}\""),
+            ),
+            What::Stray => (
+                Severity::Error,
+                format!(
+                    "unknown command \"{name}\"; it must be on the line of the \"}}\" that ends the \"if\" body"
+                ),
+            ),
+            What::Builtin(meant) => (
+                Severity::Error,
+                format!("unknown command \"{name}\"; did you mean \"{meant}\"?"),
+            ),
+            What::Other => (Severity::Warning, format!("unknown command \"{name}\"")),
+        };
+        cx.report_with_severity(RULE, severity, *range, message, None);
+    }
+}
+
+/// The unknown names of the file, for [`Ctx::unknown_names`].
+pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
     let model = cx.model;
     let facts = Facts::new(model, command_facts(model));
-    if facts.commands.unknown_handler || cx.context.commands_unknowable {
-        return;
-    }
+    let handled = facts.commands.unknown_handler || cx.context.computes_command_names();
     // The first command that may define commands plume can't see.
     let resolved = &cx.context.resolved_stops;
     let unknowable_from = facts
@@ -60,20 +103,17 @@ pub(crate) fn run(cx: &mut Ctx) {
         .iter()
         .map(|(id, _)| *id)
         .find(|&id| !resolved.contains(&model.commands[id].node.text_range()));
+    let all = !facts.commands.unknown_handler && !cx.context.commands_unknowable;
     let mut functions = Functions::default();
     let mut asked = None;
+    let mut strays = HashSet::new();
+    let mut found = Vec::new();
     for (id, command) in model.commands.iter().enumerate() {
-        if let Some(from) = unknowable_from {
-            if id > from {
-                break;
-            }
-            // A body runs when it is called, which may be after the stop.
-            if model.is_proc_like(command.scope) {
-                continue;
-            }
-        }
-        if command.target == Target::Signature {
-            unknown_functions(cx, command, &mut functions);
+        // A body runs when it is called, which may be after the stop.
+        let checked = all
+            && unknowable_from.is_none_or(|from| id <= from && !model.is_proc_like(command.scope));
+        if checked && command.target == Target::Signature {
+            unknown_functions(cx, command, &mut functions, &mut found);
         }
         if command.dialect != Dialect::Tcl || command.target != Target::Unknown {
             continue;
@@ -81,38 +121,59 @@ pub(crate) fn run(cx: &mut Ctx) {
         let (Some(name), Some(word)) = (&command.name, command.words.first()) else {
             continue;
         };
-        if facts.is_known(cx, command, name)
+        // No code plume can't see is likely to define an `else`.
+        let stray = !handled && is_stray(model, command, name, &strays);
+        if !(checked || stray)
+            || facts.is_known(cx, command, name)
             || cx.workspace_knows(command, name)
             || cx.is_data(command)
         {
             continue;
         }
-        let meant = misspelled(cx, name).filter(|_| {
-            !asked
+        let what = if stray {
+            strays.insert(id);
+            What::Stray
+        } else if let Some(meant) = misspelled(cx, name)
+            && !asked
                 .get_or_insert_with(|| asked_for(model))
                 .contains(name.as_str())
+        {
+            What::Builtin(meant.to_owned())
+        } else {
+            What::Other
+        };
+        found.push(Unknown {
+            range: word.text_range(),
+            name: name.clone(),
+            what,
         });
-        match meant {
-            Some(meant) => cx.report_with_severity(
-                RULE,
-                Severity::Error,
-                word.text_range(),
-                format!("unknown command \"{name}\"; did you mean \"{meant}\"?"),
-                None,
-            ),
-            None => cx.report(
-                RULE,
-                word.text_range(),
-                format!("unknown command \"{name}\""),
-                None,
-            ),
-        }
     }
+    found
 }
 
-/// Reports the math functions the expressions of `command` call that Tcl
+/// Whether `command` starts with an `else` or `elseif` that belongs to an
+/// `if`: the command before it in its script is one, or another such `else`
+/// or `elseif`, one of `strays`.
+fn is_stray(model: &FileModel, command: &Command, name: &str, strays: &HashSet<CommandId>) -> bool {
+    matches!(name, "else" | "elseif")
+        && std::iter::successors(command.node.prev_sibling(), SyntaxNode::prev_sibling)
+            .find(|node| node.kind() == SyntaxKind::COMMAND)
+            .and_then(|node| model.command_at(&node))
+            .is_some_and(|before| {
+                strays.contains(&before)
+                    || (model.commands[before].target == Target::Signature
+                        && model.commands[before].name.as_deref() == Some("if"))
+            })
+}
+
+/// Adds the math functions the expressions of `command` call that Tcl
 /// doesn't have and nothing visible defines.
-fn unknown_functions(cx: &mut Ctx, command: &Command, functions: &mut Functions) {
+fn unknown_functions(
+    cx: &Ctx,
+    command: &Command,
+    functions: &mut Functions,
+    found: &mut Vec<Unknown>,
+) {
     for call in expr_nodes(command) {
         if call.kind() != SyntaxKind::FUNC_CALL {
             continue;
@@ -129,12 +190,11 @@ fn unknown_functions(cx: &mut Ctx, command: &Command, functions: &mut Functions)
             && !cx.replaced_signature(command)
             && !cx.is_data(command)
         {
-            cx.report(
-                RULE,
-                name.text_range(),
-                format!("unknown math function \"{}\"", name.text()),
-                None,
-            );
+            found.push(Unknown {
+                range: name.text_range(),
+                name: name.text().to_owned(),
+                what: What::Function,
+            });
         }
     }
 }

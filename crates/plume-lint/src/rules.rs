@@ -34,7 +34,7 @@ mod syntax_error;
 mod trailing_whitespace;
 mod unbraced_body;
 mod unbraced_expr;
-mod unknown_command;
+pub(crate) mod unknown_command;
 mod unknown_method;
 mod unknown_variable;
 mod unopened_quote;

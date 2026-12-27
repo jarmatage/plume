@@ -3093,3 +3093,33 @@ fn misspelled_variables_after_calls_that_reach() {
         assert_eq!(main(b), [] as [&str; 0], "{b}");
     }
 }
+
+/// A stray `else` beside a file that may define commands, or defines it.
+#[test]
+fn stray_else_in_a_workspace() {
+    const MAIN: &str =
+        "source [file join [file dirname [info script]] b.tcl]\nif {$x} {puts a}\nelse {puts b}\n";
+    let main = |b: &str| {
+        ws_findings(
+            &[("/w/a.tcl", MAIN), ("/w/b.tcl", b)],
+            "/w/a.tcl",
+            "unknown-command",
+        )
+    };
+    for b in ["source $f\n", "load libx.so\n"] {
+        assert_eq!(
+            main(b),
+            [
+                "3:1 unknown command \"else\"; it must be on the line of the \"}\" that ends the \"if\" body"
+            ],
+            "{b}"
+        );
+    }
+    for b in [
+        "proc else {body} {}\n",
+        "proc unknown args {}\n",
+        "proc $name {} {}\n",
+    ] {
+        assert_eq!(main(b), [] as [&str; 0], "{b}");
+    }
+}

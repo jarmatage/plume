@@ -148,6 +148,65 @@ fn misspelled_commands_abstain() {
     );
 }
 
+/// An `else` that starts a command, whatever may define commands before it.
+#[test]
+fn stray_else() {
+    let finding = |at: &str, name: &str| {
+        format!(
+            "{at} unknown-command unknown command \"{name}\"; it must be on the line of the \"}}\" that ends the \"if\" body"
+        )
+    };
+    for (src, expected) in [
+        (
+            "if {$x} {\n    a\n}\nelse {\n    b\n}\n",
+            vec![("4:1", "else")],
+        ),
+        (
+            "if {$x} {a}\n# otherwise\n\nelse {b}\n",
+            vec![("4:1", "else")],
+        ),
+        ("if {$x} {a}; else {b}\n", vec![("1:14", "else")]),
+        ("if {$x} {a} else {b}\nelse {c}\n", vec![("2:1", "else")]),
+        (
+            "if {$x} {a}\nelseif {$y} {b}\nelse {c}\n",
+            vec![("2:1", "elseif"), ("3:1", "else")],
+        ),
+        (
+            "proc p {x} {\n    if {$x} {a}\n    else {b}\n}\n",
+            vec![("3:5", "else")],
+        ),
+        (
+            "source $f\nproc p {x} {\n    if {$x} {a}\n    else {b}\n}\nif {$x} {a}\nelse {b}\n",
+            vec![("4:5", "else"), ("7:1", "else")],
+        ),
+        (
+            "package require Tk\nif {$x} {a}\nelse {b}\n",
+            vec![("3:1", "else")],
+        ),
+    ] {
+        let expected: Vec<String> = expected.iter().map(|(at, n)| finding(at, n)).collect();
+        assert_eq!(common::findings(src), expected, "{src}");
+    }
+    let quiet = [
+        "if {$x} {a} \\\nelse {b}\n",
+        "proc else {body} {}\nif {$x} {a}\nelse {b}\n",
+        "interp alias {} else {} my_else\nif {$x} {a}\nelse {b}\n",
+        "proc unknown args {}\nif {$x} {a}\nelse {b}\n",
+        "proc ::t::if args {}\nnamespace eval t {\n    if {$x} {a}\n    else {b}\n}\n",
+        "proc my_tool body {}\nmy_tool {\n    if {$x} {a}\n    else {b}\n}\n",
+        // Of no `if`: any unknown command.
+        "while {$x} {a}\nelse {b}\n",
+        "else {b}\n",
+        "if {$x} {a}\nputs x\nelse {b}\n",
+        "if {$x} {a}\nset y [else {b}]\n",
+    ];
+    for src in quiet {
+        let mut found = common::findings(src);
+        found.retain(|f| f.contains(" unknown-command "));
+        assert_eq!(found, [] as [&str; 0], "{src}");
+    }
+}
+
 #[test]
 fn unknown_command_is_off_by_default() {
     assert_eq!(common::findings("foo a\n"), [] as [&str; 0]);

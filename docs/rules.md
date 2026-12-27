@@ -414,7 +414,8 @@ of a command that a proc of the file, or of a file it sees, redefines
 
 ## `unknown-command`
 
-**Severity:** warning, or error for a misspelled Tcl command.
+**Severity:** warning, or error for a misspelled Tcl command and a stray
+`else`.
 **Mode:** strict; the errors in standard too.
 
 Reports a call of a command that nothing defines: not a built-in, not a
@@ -458,7 +459,22 @@ It stays an ordinary unknown command, for `strict`, when the name:
 - is close only to a command of your project or of a package: a wrapper is
   often named almost like the command it wraps.
 
-**Stays quiet**, for errors and warnings alike:
+An `else` or `elseif` on a line of its own is a command to Tcl, which ends the
+script there, so it is an error too when an `if` is the command before it:
+
+```tcl
+if {$fast} {
+    set effort low
+}
+else {                      ;# unknown command "else"
+    set effort high
+}
+```
+
+It is reported wherever it stands, unless the file or one it sees defines the
+name or handles unknown commands (`proc unknown`).
+
+**Stays quiet**, for all other errors and warnings alike:
 - from the first command that may define commands plume can't see,
   onwards: a `source` it can't follow (a computed path, or a missing
   file), `load`, `auto_load`, an `interp alias` with a computed target, a
