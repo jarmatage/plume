@@ -8,8 +8,8 @@ use plume_signatures::{ArgType, Level, SigBody, level};
 use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, WordShape, command_words, parse, word_shape};
 
 use crate::model::{
-    BodyCommand, Command, CommandId, Param, ProcDef, ProcId, ProcIndex, Reach, ScopeId, ScopeKind,
-    TailCall, Target, VarEventKind, value_at,
+    BodyCommand, Cause, Command, CommandId, Param, ProcDef, ProcId, ProcIndex, Reach, ScopeId,
+    ScopeKind, TailCall, Target, VarEventKind, value_at,
 };
 use crate::names::{namespace_of, var_name_parts};
 use crate::shadow::{Shadowed, is_shadowed};
@@ -27,9 +27,9 @@ pub(super) struct Reaches {
 
 /// A call of one of the file's procs.
 struct ProcCall {
-    /// The scope it runs in; `None` in a body that opens none
-    /// ([`BodyCommand`]).
-    scope: Option<ScopeId>,
+    /// The scope it runs in, and the command that makes it or holds the script
+    /// that does; `None` in a body that opens no scope ([`BodyCommand`]).
+    at: Option<(ScopeId, CommandId)>,
     /// The proc whose body makes it.
     caller: Option<ProcId>,
     callee: ProcId,
@@ -106,7 +106,7 @@ impl Events<'_> {
                         continue;
                     };
                     let outer = model.commands[owner].scope;
-                    self.dynamic(outer, true, true);
+                    self.dynamic(outer, true, true, Cause::Command(owner));
                     if let ScopeKind::Proc(p) = model.scopes[outer].kind {
                         reach[p].merge(Reach::up(up.through_call(false).levels));
                     }
@@ -140,10 +140,10 @@ impl Events<'_> {
             }
         }
         for call in calls {
-            if let Some(scope) = call.scope
+            if let Some((scope, id)) = call.at
                 && reach[call.callee].reaches(call.computes_argument)
             {
-                self.dynamic(scope, true, true);
+                self.dynamic(scope, true, true, Cause::Command(id));
             }
         }
         Reaches {
@@ -221,34 +221,37 @@ impl Events<'_> {
     /// the proc its name resolves to from the holder's namespace.
     fn proc_calls(&self, word_bodies: &[BodyCommand]) -> Vec<ProcCall> {
         let model = self.model;
-        let of_scope = |scope: ScopeId, callee: ProcId, shapes: &[WordShape]| ProcCall {
-            scope: Some(scope),
-            caller: match model.scopes[scope].kind {
-                ScopeKind::Proc(p) => Some(p),
-                _ => None,
-            },
-            callee,
-            computes_argument: computes_argument(shapes),
+        let of_scope = |id: CommandId, callee: ProcId, shapes: &[WordShape]| {
+            let scope = model.commands[id].scope;
+            ProcCall {
+                at: Some((scope, id)),
+                caller: match model.scopes[scope].kind {
+                    ScopeKind::Proc(p) => Some(p),
+                    _ => None,
+                },
+                callee,
+                computes_argument: computes_argument(shapes),
+            }
         };
         let mut calls: Vec<ProcCall> = model
             .commands
             .iter()
-            .filter_map(|c| match c.target {
-                Target::Proc(q) => Some(of_scope(c.scope, q, &c.shapes)),
+            .enumerate()
+            .filter_map(|(id, c)| match c.target {
+                Target::Proc(q) => Some(of_scope(id, q, &c.shapes)),
                 _ => None,
             })
             .collect();
         let procs = ProcIndex::new(&model.procs);
         calls.extend(self.possible_commands.iter().filter_map(|c| {
             let name = value_at(&c.shapes, 0).filter(|_| c.path.is_empty())?;
-            let holder = &model.commands[c.holder];
-            let q = procs.resolve(&holder.namespace, name)?;
-            Some(of_scope(holder.scope, q, &c.shapes))
+            let q = procs.resolve(&model.commands[c.holder].namespace, name)?;
+            Some(of_scope(c.holder, q, &c.shapes))
         }));
         calls.extend(word_bodies.iter().filter_map(|c| {
             let name = value_at(&c.shapes, 0).filter(|_| c.path.is_empty())?;
             Some(ProcCall {
-                scope: None,
+                at: None,
                 caller: Some(c.proc),
                 callee: procs.resolve(&c.namespace, name)?,
                 computes_argument: computes_argument(&c.shapes),

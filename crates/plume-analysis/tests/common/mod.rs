@@ -434,10 +434,10 @@ pub fn scopes(src: &str) -> Vec<String> {
                 ScopeKind::Opaque => "opaque".to_owned(),
             };
             let mut line = format!("{id} {kind}");
-            if s.dynamic_writes {
+            if s.dynamic_writes.is_some() {
                 line.push_str(" dw");
             }
-            if s.dynamic_reads {
+            if s.dynamic_reads.is_some() {
                 line.push_str(" dr");
             }
             if s.class_dependent {

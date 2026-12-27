@@ -156,7 +156,7 @@ impl Navigation<'_> {
             return None;
         }
         let scope = self.model.scopes.get(occurrence.scope)?;
-        (scope.dynamic_reads || scope.dynamic_writes || scope.class_dependent)
+        (scope.dynamic_reads.is_some() || scope.dynamic_writes.is_some() || scope.class_dependent)
             .then(|| self.scope_site(occurrence.scope))
             .flatten()
     }

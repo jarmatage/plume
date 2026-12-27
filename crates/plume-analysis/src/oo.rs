@@ -318,7 +318,7 @@ pub(crate) fn receivers(model: &FileModel) -> HashMap<CommandId, NameRef> {
         };
         // A class may declare the variable for its methods.
         let scope = &model.scopes[command.scope];
-        if scope.dynamic_writes || scope.class_dependent {
+        if scope.dynamic_writes.is_some() || scope.class_dependent {
             continue;
         }
         if let Some(Typed {

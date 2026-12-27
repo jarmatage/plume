@@ -430,8 +430,8 @@ impl Builder<'_> {
                 kind,
                 body: node.clone(),
                 params,
-                dynamic_writes: false,
-                dynamic_reads: false,
+                dynamic_writes: None,
+                dynamic_reads: None,
                 class_dependent: false,
                 guarded: Vec::new(),
             });

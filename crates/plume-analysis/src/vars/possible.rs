@@ -14,7 +14,7 @@ use plume_syntax::{
 };
 
 use crate::build::{never_run_text, reconfigures};
-use crate::model::{CommandId, PossibleCommand, PossibleScript, VarEventKind, VarShape};
+use crate::model::{Cause, CommandId, PossibleCommand, PossibleScript, VarEventKind, VarShape};
 use crate::names::is_identifier;
 use crate::shadow::{Shadowed, is_shadowed, script_dialect};
 
@@ -158,7 +158,7 @@ impl Events<'_> {
                 binding,
             };
             let (writes, reads) = self.abstains(&call, &path, self.model.is_proc_like(scope));
-            self.dynamic(scope, writes, reads);
+            self.dynamic(scope, writes, reads, Cause::Command(id));
         }
         // As in the file's own scripts, `my` and `next` run methods plume
         // can't see into.

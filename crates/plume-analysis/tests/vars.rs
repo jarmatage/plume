@@ -3,6 +3,7 @@
 mod common;
 
 use common::{events, model, scopes};
+use plume_analysis::Cause;
 
 #[track_caller]
 fn check_events(src: &str, expected: &[&str]) {
@@ -1180,5 +1181,87 @@ fn commands_of_possible_scripts() {
             ("fic", "helper z", ""),
             ("fic", "proc::none", ""),
         ]
+    );
+}
+
+/// Why scope `id` may create, and may read, variables plume can't see: a
+/// command as the line it starts on and its first word.
+#[track_caller]
+fn check_causes(src: &str, id: usize, writes: &str, reads: &str) {
+    let model = model(src);
+    let cause = |cause: Option<Cause>| match cause {
+        None => String::new(),
+        Some(Cause::Params) => "params".to_owned(),
+        Some(Cause::NoClass) => "no class".to_owned(),
+        Some(Cause::Command(id)) => {
+            let command = &model.commands[id];
+            let start = usize::from(command.node.text_range().start());
+            let line = src[..start].matches('\n').count() + 1;
+            format!("{line} {}", command.words[0].text())
+        }
+    };
+    let scope = &model.scopes[id];
+    assert_eq!(cause(scope.dynamic_writes), writes, "writes: {src:?}");
+    assert_eq!(cause(scope.dynamic_reads), reads, "reads: {src:?}");
+}
+
+#[test]
+fn causes() {
+    check_causes("proc p {} {set x 1}", 1, "", "");
+    check_causes(
+        "proc p {} {\n    eval $c\n    eval $d\n}",
+        1,
+        "2 eval",
+        "2 eval",
+    );
+    // Each flag has a cause of its own.
+    check_causes(
+        "proc p {n} {\n    set $n 1\n    subst $n\n    eval $n\n}",
+        1,
+        "2 set",
+        "3 subst",
+    );
+    // A command in another's script.
+    check_causes(
+        "proc p {n} {\n    if 1 {\n        set $n 1\n    }\n}",
+        1,
+        "3 set",
+        "",
+    );
+    // A script that may run in the scope, by the command that holds it.
+    check_causes(
+        "proc p {} {\n    frob {\n        eval $c\n    }\n}",
+        1,
+        "2 frob",
+        "2 frob",
+    );
+    // A call of a proc that reaches its caller, though it stands before the
+    // commands that are looked at first.
+    check_causes(
+        "proc up {s} {uplevel 1 $s}\nproc p {s} {\n    up $s\n    eval $s\n}",
+        2,
+        "3 up",
+        "3 up",
+    );
+    check_causes(
+        "proc up {s} {uplevel 1 $s}\nproc p {s} {\n    frob {up $s}\n}",
+        2,
+        "3 frob",
+        "3 frob",
+    );
+    // A lambda that reaches the scope that applies it.
+    check_causes(
+        "proc p {s} {\n    apply {{s} {uplevel 1 $s}} $s\n}",
+        1,
+        "2 apply",
+        "2 apply",
+    );
+    // What holds for the whole scope goes before its commands.
+    check_causes("proc p $a {\n    eval $c\n}", 1, "params", "params");
+    check_causes(
+        "oo::class create $c {\n    method m {} {\n        eval $c\n    }\n}",
+        1,
+        "no class",
+        "no class",
     );
 }

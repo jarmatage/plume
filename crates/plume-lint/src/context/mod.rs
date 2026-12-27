@@ -50,7 +50,7 @@ pub(crate) struct Ctx<'a> {
     /// [`Ctx::computed_method_calls`], found at their first use.
     computed_methods: OnceCell<HashSet<ScopeId>>,
     /// [`Ctx::reached`], built at its first use.
-    reached: OnceCell<HashSet<ScopeId>>,
+    reached: OnceCell<HashMap<ScopeId, CommandId>>,
     /// [`Ctx::runs_unread_code`], found at its first use.
     unread_code: OnceCell<bool>,
     /// [`Ctx::computed_command_names`], found at its first use.
@@ -257,9 +257,10 @@ impl<'a> Ctx<'a> {
 
     /// The proc, method and lambda scopes with a call that may link names
     /// or run code in them ([`FileContext::call_reaches`]), or call a method
-    /// that does through a computed name (`$o m`): of the file's own commands, and of
-    /// its possible scripts, by the holder's scope.
-    fn reached(&self) -> &HashSet<ScopeId> {
+    /// that does through a computed name (`$o m`), each with the first such
+    /// call: of the file's own commands, and of its possible scripts, by the
+    /// holder.
+    fn reached(&self) -> &HashMap<ScopeId, CommandId> {
         self.reached.get_or_init(|| {
             let model = self.model;
             let context = self.own_calls.as_ref().unwrap_or(self.context);
@@ -268,20 +269,18 @@ impl<'a> Ctx<'a> {
                 .iter()
                 .enumerate()
                 .filter(|(_, c)| c.target != Target::Signature)
-                .map(|(id, c)| (c, c.shapes.as_slice(), model.receiver_class(id)));
+                .map(|(id, c)| (id, c.shapes.as_slice(), model.receiver_class(id)));
             let possible = model
                 .possible_commands
                 .iter()
                 .filter(|c| c.path.is_empty())
-                .filter_map(|c| {
-                    let holder = model.commands.get(c.holder)?;
-                    Some((holder, c.shapes.as_slice(), None))
-                });
-            let mut reached = HashSet::new();
-            for (at, shapes, receiver) in own.chain(possible) {
+                .map(|c| (c.holder, c.shapes.as_slice(), None));
+            let mut reached = HashMap::new();
+            for (id, shapes, receiver) in own.chain(possible) {
+                let at = &model.commands[id];
                 if at.placement.foreign
                     || !model.is_proc_like(at.scope)
-                    || reached.contains(&at.scope)
+                    || reached.contains_key(&at.scope)
                 {
                     continue;
                 }
@@ -305,7 +304,7 @@ impl<'a> Ctx<'a> {
                         })
                 };
                 if into_frame {
-                    reached.insert(at.scope);
+                    reached.insert(at.scope, id);
                 }
             }
             reached
@@ -371,8 +370,8 @@ impl<'a> Ctx<'a> {
     /// doesn't know.
     pub(crate) fn dynamic_writes(&self, s: ScopeId) -> bool {
         self.model.scopes.get(s).is_some_and(|scope| {
-            scope.dynamic_writes
-                || self.reached().contains(&s)
+            scope.dynamic_writes.is_some()
+                || self.reached().contains_key(&s)
                 || (scope.class_dependent && self.class_variables(s).is_none())
         })
     }
@@ -381,8 +380,8 @@ impl<'a> Ctx<'a> {
     /// [`Ctx::dynamic_writes`] for `dynamic_reads`.
     pub(crate) fn dynamic_reads(&self, s: ScopeId) -> bool {
         self.model.scopes.get(s).is_some_and(|scope| {
-            scope.dynamic_reads
-                || self.reached().contains(&s)
+            scope.dynamic_reads.is_some()
+                || self.reached().contains_key(&s)
                 || (scope.class_dependent && self.class_variables(s).is_none())
         })
     }

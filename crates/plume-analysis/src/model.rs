@@ -317,10 +317,10 @@ pub struct Scope {
     pub body: SyntaxNode,
     /// `None`: unknown (e.g. `tcl::OptProc`); `Some(vec![])` for none.
     pub params: Option<Vec<Param>>,
-    /// Variables may be created that plume can't see.
-    pub dynamic_writes: bool,
-    /// Variables may be read that plume can't see.
-    pub dynamic_reads: bool,
+    /// Why variables may be created that plume can't see.
+    pub dynamic_writes: Option<Cause>,
+    /// Why variables may be read that plume can't see.
+    pub dynamic_reads: Option<Cause>,
     /// A method of a class this file doesn't create, or whose `variable`
     /// declarations it can't read: the class may declare any variable for
     /// it, which another file may show. Set instead of both
@@ -329,6 +329,18 @@ pub struct Scope {
     pub class_dependent: bool,
     /// Commands whose expression calls `info exists` or `array exists`.
     pub guarded: Vec<Guard>,
+}
+
+/// Why plume can't see every variable of a scope: what holds for all of it
+/// first, then its commands in source order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Cause {
+    /// The parameters are computed.
+    Params,
+    /// A method of a class that plume can't name.
+    NoClass,
+    /// This command may set or read any variable, or a script that it holds.
+    Command(CommandId),
 }
 
 /// A command whose expression calls `info exists` or `array exists`, so that

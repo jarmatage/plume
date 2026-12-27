@@ -36,8 +36,8 @@ use plume_syntax::{
 
 use crate::build::never_run_text;
 use crate::model::{
-    CommandId, FileModel, Guard, PossibleCommand, PossibleScript, ScopeId, ScopeKind, Target,
-    VarEvent, VarEventKind, VarShape,
+    Cause, CommandId, FileModel, Guard, PossibleCommand, PossibleScript, ScopeId, ScopeKind,
+    Target, VarEvent, VarEventKind, VarShape,
 };
 use crate::names::{is_identifier, var_name_parts};
 use crate::shadow::Shadow;
@@ -107,8 +107,8 @@ pub(crate) fn add_events(
     } = cx;
     events.sort_by_key(|e| e.range.start());
     for (scope, f) in model.scopes.iter_mut().zip(flags) {
-        scope.dynamic_writes |= f.writes;
-        scope.dynamic_reads |= f.reads;
+        scope.dynamic_writes = f.writes;
+        scope.dynamic_reads = f.reads;
         scope.class_dependent |= f.class_dependent;
         scope.guarded = f.guarded;
     }
@@ -128,8 +128,8 @@ pub(crate) fn add_events(
 
 #[derive(Debug, Clone, Default)]
 struct Flags {
-    writes: bool,
-    reads: bool,
+    writes: Option<Cause>,
+    reads: Option<Cause>,
     class_dependent: bool,
     guarded: Vec<Guard>,
 }
@@ -204,10 +204,15 @@ impl Events<'_> {
         }
     }
 
-    fn dynamic(&mut self, scope: ScopeId, writes: bool, reads: bool) {
+    fn dynamic(&mut self, scope: ScopeId, writes: bool, reads: bool, cause: Cause) {
         let f = &mut self.flags[scope];
-        f.writes |= writes;
-        f.reads |= reads;
+        let first = |known: Option<Cause>| Some(known.map_or(cause, |known| known.min(cause)));
+        if writes {
+            f.writes = first(f.writes);
+        }
+        if reads {
+            f.reads = first(f.reads);
+        }
     }
 
     /// One `Param` event per parameter of each proc-like scope.
@@ -466,7 +471,7 @@ impl Events<'_> {
             binding,
         };
         let (writes, reads) = self.abstains(&call, &path, model.is_proc_like(c.scope));
-        self.dynamic(c.scope, writes, reads);
+        self.dynamic(c.scope, writes, reads, Cause::Command(id));
         let tests: Vec<Option<String>> = binding
             .roles
             .iter()
@@ -693,8 +698,10 @@ impl Events<'_> {
         for (s, scope) in model.scopes.iter().enumerate() {
             let unknown_params = model.is_proc_like(s) && scope.params.is_none();
             match &scope.kind {
-                _ if unknown_params => self.dynamic(s, true, true),
-                ScopeKind::Method { class: None, .. } => self.dynamic(s, true, true),
+                _ if unknown_params => self.dynamic(s, true, true, Cause::Params),
+                ScopeKind::Method { class: None, .. } => {
+                    self.dynamic(s, true, true, Cause::NoClass);
+                }
                 ScopeKind::Method {
                     class: Some(name), ..
                 } if !readable.contains(name.as_str()) => {
