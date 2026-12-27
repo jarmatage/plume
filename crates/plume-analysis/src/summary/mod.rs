@@ -519,7 +519,7 @@ fn initial_summary(
         linked_from_callers: model.linked_from_callers.clone(),
         globals,
         indirection: Indirection {
-            unknown_handler: facts.unknown_handler,
+            unknown_handler: facts.unknown_handler.is_some(),
             ..Indirection::default()
         },
         stops: facts

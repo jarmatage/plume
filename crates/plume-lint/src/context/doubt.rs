@@ -25,16 +25,26 @@ pub(crate) enum Claim<'c> {
     /// The same, and the math function that an expression of the command calls
     /// is the bundled one.
     FunctionCall(CommandId, &'c str),
+    /// Nothing defines the math function that an expression of the command
+    /// calls.
+    UnknownFunction(CommandId, &'c str),
+    /// Nothing defines the command that this one calls.
+    UnknownCommand(CommandId),
+    /// Nobody can have meant the command that this one calls, a name that is
+    /// all but a known one's: code plume can't see is unlikely to define it.
+    MisspelledCommand(CommandId),
+    /// The `else` that this command starts with belongs to an `if`.
+    StrayElse(CommandId),
 }
 
 /// Declares [`Doubt`] and the name of each of its variants.
 macro_rules! doubts {
-    ($($(#[$doc:meta])* $variant:ident $(($cause:ty))? = $name:literal,)*) => {
+    ($($(#[$doc:meta])* $variant:ident $(($($cause:ty),*))? = $name:literal,)*) => {
         /// Why plume isn't sure of a [`Claim`], with the command or the text of
         /// the file that is the cause, where there is one.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub(crate) enum Doubt {
-            $($(#[$doc])* $variant $(($cause))?,)*
+            $($(#[$doc])* $variant $(($($cause),*))?,)*
         }
 
         /// The name of every reason that [`explain_in`](crate::explain_in) may
@@ -60,6 +70,14 @@ doubts! {
     Data(CommandId) = "data",
     /// This command catches the error.
     Caught(CommandId) = "caught",
+    /// This command makes every call valid, or defines a command under a name
+    /// plume can't read; without one, a command of another file.
+    UnknownHandler(Option<CommandId>) = "unknown-handler",
+    /// Another file may define commands plume can't see.
+    CommandsUnknowable = "commands-unknowable",
+    /// The second command, which may define commands plume can't see, comes
+    /// before the first, or may before its body runs.
+    AfterStop(CommandId, CommandId) = "after-stop",
     /// Something may define the math function.
     FunctionDefined = "function-defined",
 }
@@ -73,6 +91,10 @@ impl Ctx<'_> {
             Claim::Subcommand(id) => self.subcommand(id),
             Claim::Argument(id) => self.argument(id),
             Claim::FunctionCall(id, name) => self.function_call(id, name),
+            Claim::UnknownFunction(id, name) => self.unknown_function(id, name),
+            Claim::UnknownCommand(id) => self.unknown_command(id),
+            Claim::MisspelledCommand(id) => self.misspelled_command(id),
+            Claim::StrayElse(id) => self.stray_else(id),
         }
     }
 
@@ -105,7 +127,33 @@ impl Ctx<'_> {
         message: impl FnOnce() -> String,
         doubt: Doubt,
     ) {
-        if self.quiet.is_none() || !self.options.rules.reports(rule, severity) {
+        if self.options.rules.reports(rule, severity) {
+            self.keep(rule, severity, range, message, doubt);
+        }
+    }
+
+    /// [`Ctx::quiet`] for a finding of [`Ctx::report_likely_error`].
+    pub(crate) fn quiet_likely_error(
+        &mut self,
+        rule: &'static str,
+        range: TextRange,
+        message: impl FnOnce() -> String,
+        doubt: Doubt,
+    ) {
+        if self.options.rules.reports(rule, Severity::Error) {
+            self.keep(rule, Severity::Warning, range, message, doubt);
+        }
+    }
+
+    fn keep(
+        &mut self,
+        rule: &'static str,
+        severity: Severity,
+        range: TextRange,
+        message: impl FnOnce() -> String,
+        doubt: Doubt,
+    ) {
+        if self.quiet.is_none() {
             return;
         }
         let quiet = Quiet {
@@ -139,12 +187,20 @@ impl Ctx<'_> {
                     self.line_of(id)
                 )
             }
+            Doubt::UnknownHandler(Some(id)) => {
+                format!("line {} may make any command valid", self.line_of(id))
+            }
+            Doubt::UnknownHandler(None) => "another file may make any command valid".to_owned(),
+            Doubt::CommandsUnknowable => {
+                "another file loads code that plume can't read, which may define it".to_owned()
+            }
+            Doubt::AfterStop(id, stop) => self.why_stopped(id, stop),
             Doubt::FunctionDefined => "a script may define the function".to_owned(),
         }
     }
 
     /// The line that command `id` starts on.
-    fn line_of(&self, id: CommandId) -> u32 {
+    pub(super) fn line_of(&self, id: CommandId) -> u32 {
         self.line(self.model.commands[id].node.text_range())
     }
 

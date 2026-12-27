@@ -18,13 +18,13 @@ pub(crate) fn run(cx: &mut Ctx) {
     for unknown in &*cx.unknown_names() {
         if let What::Proc(meant) = &unknown.what {
             let name = &unknown.name;
-            cx.report_with_severity(
-                RULE,
-                Severity::Warning,
-                unknown.range,
-                format!("unknown command \"{name}\"; did you mean \"{meant}\"?"),
-                None,
-            );
+            let message = format!("unknown command \"{name}\"; did you mean \"{meant}\"?");
+            match unknown.doubt {
+                Some(doubt) => {
+                    cx.quiet(RULE, Severity::Warning, unknown.range, || message, doubt);
+                }
+                None => cx.report(RULE, unknown.range, message, None),
+            }
         }
     }
 }

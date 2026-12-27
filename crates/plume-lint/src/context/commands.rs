@@ -1,9 +1,10 @@
 //! What a command runs, and whether it runs at all.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use plume_analysis::{
-    Command, CommandId, Resolved, Target, command_facts, redefined_commands, tail,
+    Command, CommandFacts, CommandId, Resolved, Stop, Target, command_facts, redefined_commands,
+    tail,
 };
 use plume_syntax::{SyntaxKind, TextRange, WordShape};
 
@@ -33,7 +34,7 @@ impl Ctx<'_> {
     pub(super) fn argument(&self, id: CommandId) -> Result<(), Doubt> {
         self.subcommand(id)?;
         self.code(id)?;
-        self.catcher(id).map_or(Ok(()), |c| Err(Doubt::Caught(c)))
+        self.uncaught(id)
     }
 
     pub(super) fn function_call(&self, id: CommandId, name: &str) -> Result<(), Doubt> {
@@ -44,17 +45,136 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    pub(super) fn unknown_function(&self, id: CommandId, name: &str) -> Result<(), Doubt> {
+        if self.may_define_function(&self.model.commands[id], name) {
+            return Err(Doubt::FunctionDefined);
+        }
+        self.bundled(id)?;
+        self.code(id)?;
+        self.commands_known(id)
+    }
+
+    pub(super) fn unknown_command(&self, id: CommandId) -> Result<(), Doubt> {
+        self.commands_known(id)?;
+        self.code(id)
+    }
+
+    pub(super) fn misspelled_command(&self, id: CommandId) -> Result<(), Doubt> {
+        self.unhandled()?;
+        self.uncaught(id)?;
+        self.code(id)
+    }
+
+    pub(super) fn stray_else(&self, id: CommandId) -> Result<(), Doubt> {
+        self.unhandled()?;
+        self.code(id)
+    }
+
+    /// Whether nothing makes every command valid, in the file or in one that
+    /// it sees.
+    fn unhandled(&self) -> Result<(), Doubt> {
+        if let Some(handler) = self.command_facts().unknown_handler {
+            return Err(Doubt::UnknownHandler(Some(handler)));
+        }
+        if self.context.computes_command_names() {
+            return Err(Doubt::UnknownHandler(None));
+        }
+        Ok(())
+    }
+
+    /// Whether plume sees every command that is defined when command `id` runs.
+    fn commands_known(&self, id: CommandId) -> Result<(), Doubt> {
+        self.unhandled()?;
+        if self.context.commands_unknowable {
+            return Err(Doubt::CommandsUnknowable);
+        }
+        match self.first_stop() {
+            // A body runs when it is called, which may be after the stop.
+            Some(stop) if id > stop || self.model.is_proc_like(self.model.commands[id].scope) => {
+                Err(Doubt::AfterStop(id, stop))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The first command that may define commands plume can't see.
+    fn first_stop(&self) -> Option<CommandId> {
+        *self.first_stop.get_or_init(|| {
+            let resolved = &self.context.resolved_stops;
+            let mut stops = self.command_facts().stops.iter().map(|(stop, _)| *stop);
+            stops.find(|&stop| {
+                let range = self.model.commands[stop].node.text_range();
+                !resolved.contains(&range)
+            })
+        })
+    }
+
+    /// What the command `stop` does that may define the command `id` calls.
+    pub(super) fn why_stopped(&self, id: CommandId, stop: CommandId) -> String {
+        let stops = &self.command_facts().stops;
+        let kind = stops.iter().find(|(at, _)| *at == stop).map(|(_, s)| s);
+        let does = match kind {
+            Some(Stop::Source) | None => "sources a file that plume can't follow".to_owned(),
+            Some(Stop::Load) => "loads a binary library".to_owned(),
+            Some(Stop::Require(Some(name))) => {
+                format!("requires the package \"{name}\", which plume can't read")
+            }
+            Some(Stop::Require(None)) => "requires a package that plume can't name".to_owned(),
+            Some(Stop::Import) => "imports commands that plume can't see".to_owned(),
+            Some(Stop::Alias) => "gives a name to a command that plume can't see".to_owned(),
+            Some(Stop::AutoLoad) => "loads commands that plume can't see".to_owned(),
+        };
+        let later = if stop > id {
+            ", and the body around this may run after it"
+        } else {
+            ""
+        };
+        format!("line {} {does}{later}", self.line_of(stop))
+    }
+
+    pub(super) fn command_facts(&self) -> &CommandFacts {
+        self.commands.get_or_init(|| command_facts(self.model))
+    }
+
+    /// The last parts of the names of the commands that the file creates,
+    /// other than by a `proc` whose namespace plume knows.
+    pub(crate) fn created_commands(&self) -> &BTreeSet<String> {
+        &self.command_facts().created
+    }
+
+    /// Whether the file asks `info commands` or `info procs` for a command
+    /// with the tail `name`: it knows that the command may not be there.
+    pub(crate) fn asks_for_command(&self, name: &str) -> bool {
+        let model = self.model;
+        let names = self.asked_for.get_or_init(|| {
+            let own = model.commands.iter().map(|c| (&c.path, &c.shapes));
+            let possible = model.possible_commands.iter().map(|c| (&c.path, &c.shapes));
+            own.chain(possible)
+                .filter(|(path, _)| {
+                    matches!(path.as_slice(), [info, what] if info == "info" && (what == "commands" || what == "procs"))
+                })
+                .filter_map(|(_, shapes)| shapes.get(2).and_then(WordShape::value).map(tail))
+                .collect()
+        });
+        names.contains(name)
+    }
+
+    /// Whether nothing catches the errors of command `id`.
+    fn uncaught(&self, id: CommandId) -> Result<(), Doubt> {
+        self.catcher(id).map_or(Ok(()), |c| Err(Doubt::Caught(c)))
+    }
+
     /// Whether command `id` is code and not data.
     fn code(&self, id: CommandId) -> Result<(), Doubt> {
         let holder = self.data_of(&self.model.commands[id]);
         holder.map_or(Ok(()), |holder| Err(Doubt::Data(holder)))
     }
 
-    /// Whether the file, or one it sees, may define the math function `name`
+    /// Whether the file, or one it sees, defines the math function `name`
     /// that an expression of `command` calls. `foo(1)` runs
     /// `tcl::mathfunc::foo` in the namespace of the expression or the global
     /// one.
-    pub(crate) fn may_define_function(&self, command: &Command, name: &str) -> bool {
+    pub(crate) fn defines_function(&self, command: &Command, name: &str) -> bool {
         let model = self.model;
         // The last parts of the names of the procs and other commands it makes.
         let defined = self.functions.get_or_init(|| {
@@ -66,13 +186,18 @@ impl Ctx<'_> {
                 .filter_map(|c| c.shapes.get(1)?.literal.as_deref());
             let mut names: HashSet<String> =
                 own.chain(possible).map(|n| tail(n).to_owned()).collect();
-            names.extend(command_facts(model).created);
+            names.extend(self.created_commands().iter().cloned());
             names
         });
+        defined.contains(name) || self.workspace_knows(command, &format!("tcl::mathfunc::{name}"))
+    }
+
+    /// Whether something may define the math function `name` that an expression
+    /// of `command` calls, though nothing need show it.
+    fn may_define_function(&self, command: &Command, name: &str) -> bool {
         let full = format!("tcl::mathfunc::{name}");
-        defined.contains(name)
+        self.defines_function(command, name)
             || self.computed_command_names()
-            || self.workspace_knows(command, &full)
             || self
                 .context
                 .may_be_proc(call_namespace(command, &full), &full)

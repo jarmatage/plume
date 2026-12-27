@@ -9,16 +9,16 @@ mod commands;
 mod doubt;
 mod variables;
 
-pub(crate) use doubt::Claim;
 pub use doubt::DOUBTS;
+pub(crate) use doubt::{Claim, Doubt};
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use plume_analysis::{
-    Command, FileContext, FileModel, Membership, Parsed, Resolved, ScopeId, ScopeKind, Target,
-    command_facts, runs_unread_code,
+    Command, CommandFacts, CommandId, FileContext, FileModel, Membership, Parsed, Resolved,
+    ScopeId, ScopeKind, Target, runs_unread_code,
 };
 use plume_signatures::Registry;
 use plume_syntax::{Dialect, LineIndex, SyntaxNode, TextRange, WordShape};
@@ -63,6 +63,12 @@ pub(crate) struct Ctx<'a> {
     names: OnceCell<Names>,
     /// [`Ctx::unknown_names`], found at their first use.
     unknown_names: OnceCell<Rc<[Unknown]>>,
+    /// What the file says of its commands, gathered at its first use.
+    commands: OnceCell<CommandFacts>,
+    /// [`Ctx::first_stop`], found at its first use.
+    first_stop: OnceCell<Option<CommandId>>,
+    /// [`Ctx::asks_for_command`]'s names, gathered at their first use.
+    asked_for: OnceCell<HashSet<&'a str>>,
     /// The math functions the file may define, gathered at their first use.
     functions: OnceCell<HashSet<String>>,
     /// The lines of the text, for the reasons.
@@ -102,6 +108,9 @@ impl<'a> Ctx<'a> {
             no_proc: Rc::new(Resolved::Nothing),
             names: OnceCell::new(),
             unknown_names: OnceCell::new(),
+            commands: OnceCell::new(),
+            first_stop: OnceCell::new(),
+            asked_for: OnceCell::new(),
             functions: OnceCell::new(),
             lines: OnceCell::new(),
             diagnostics: Vec::new(),
@@ -173,6 +182,11 @@ impl<'a> Ctx<'a> {
                 fix: None,
             });
         }
+    }
+
+    /// Whether the places where a rule stays quiet are kept.
+    pub(crate) fn explains(&self) -> bool {
+        self.quiet.is_some()
     }
 
     /// The findings, and the places where a rule stayed quiet: one for each
@@ -379,7 +393,7 @@ impl<'a> Ctx<'a> {
     /// command may not be the object's.
     pub(crate) fn computed_command_names(&self) -> bool {
         *self.computed_names.get_or_init(|| {
-            self.context.computes_command_names() || command_facts(self.model).unknown_handler
+            self.context.computes_command_names() || self.command_facts().unknown_handler.is_some()
         })
     }
 

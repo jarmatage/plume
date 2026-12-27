@@ -156,7 +156,169 @@ const COMMANDS: &[Row] = &[
     ),
 ];
 
-const TABLES: &[&[Row]] = &[COMMANDS];
+const NAMES: &[Row] = &[
+    row(
+        "unknown-handler",
+        "unknown-command",
+        &[("/w/a.tcl", "frob x\nproc $n {} {}\n")],
+        "1:1 unknown command \"frob\" (line 2 may make any command valid)",
+        &[("/w/a.tcl", "frob x\n")],
+    ),
+    row(
+        "unknown-handler",
+        "unknown-command",
+        &[("/w/a.tcl", "proc unknown {args} {}\nif 1 {\n}\nelse {\n}\n")],
+        "4:1 unknown command \"else\"; it must be on the line of the \"}\" that ends the \"if\" body (line 1 may make any command valid)",
+        &[("/w/a.tcl", "if 1 {\n}\nelse {\n}\n")],
+    ),
+    row(
+        "unknown-handler",
+        "unknown-command",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "frob x\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc unknown {args} {}\n"),
+        ],
+        "2:1 unknown command \"frob\" (another file may make any command valid)",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "frob x\n"
+                ),
+            ),
+            ("/w/b.tcl", ""),
+        ],
+    ),
+    row(
+        "commands-unknowable",
+        "unknown-command",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "frob x\n"
+                ),
+            ),
+            ("/w/b.tcl", "load lib.so\n"),
+        ],
+        "2:1 unknown command \"frob\" (another file loads code that plume can't read, which may define it)",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "frob x\n"
+                ),
+            ),
+            ("/w/b.tcl", ""),
+        ],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[("/w/a.tcl", "source $file\nfrob x\n")],
+        "2:1 unknown command \"frob\" (line 1 sources a file that plume can't follow)",
+        &[("/w/a.tcl", "frob x\nsource $file\n")],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[("/w/a.tcl", "load lib.so\nfrob x\n")],
+        "2:1 unknown command \"frob\" (line 1 loads a binary library)",
+        &[("/w/a.tcl", "frob x\n")],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[("/w/a.tcl", "package require nosuch\nfrob x\n")],
+        "2:1 unknown command \"frob\" (line 1 requires the package \"nosuch\", which plume can't read)",
+        &[("/w/a.tcl", "package require msgcat\nfrob x\n")],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[("/w/a.tcl", "package require $p\nexpr {frob(1)}\n")],
+        "2:7 unknown math function \"frob\" (line 1 requires a package that plume can't name)",
+        &[("/w/a.tcl", "expr {frob(1)}\n")],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    frob x\n}\nnamespace import $names\n",
+        )],
+        "2:5 unknown command \"frob\" (line 4 imports commands that plume can't see, and the body around this may run after it)",
+        &[("/w/a.tcl", "proc p {} {\n    frob x\n}\n")],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[("/w/a.tcl", "interp alias {} a {} $b\nfrob x\n")],
+        "2:1 unknown command \"frob\" (line 1 gives a name to a command that plume can't see)",
+        &[("/w/a.tcl", "interp alias {} a {} b\nfrob x\n")],
+    ),
+    row(
+        "after-stop",
+        "unknown-command",
+        &[("/w/a.tcl", "auto_load x\nfrob x\n")],
+        "2:1 unknown command \"frob\" (line 1 loads commands that plume can't see)",
+        &[("/w/a.tcl", "frob x\n")],
+    ),
+    row(
+        "data",
+        "unknown-command",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "if 1 {\n    frob x\n}\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc if {args} {}\n"),
+        ],
+        "3:5 unknown command \"frob\" (it is in an argument of \"if\" on line 2, which may not run it)",
+        &[("/w/a.tcl", "if 1 {\n    frob x\n}\n")],
+    ),
+    row(
+        "replaced",
+        "unknown-command",
+        &[(
+            "/w/a.tcl",
+            "rename expr _expr\ninterp alias {} expr {} log\nexpr {frob(1)}\n",
+        )],
+        "3:7 unknown math function \"frob\" (line 1 may give the name \"expr\" to another command)",
+        &[("/w/a.tcl", "expr {frob(1)}\n")],
+    ),
+    row(
+        "caught",
+        "unknown-command",
+        &[("/w/a.tcl", "source $file\ncatch {\n    foreahc a b c\n}\n")],
+        "3:5 unknown command \"foreahc\"; did you mean \"foreach\"? (\"catch\" on line 2 catches the error)",
+        &[("/w/a.tcl", "source $file\nforeahc a b c\n")],
+    ),
+    row(
+        "caught",
+        "misspelled-proc",
+        &[(
+            "/w/a.tcl",
+            "proc read_design {} {}\ncatch {\n    read_desgin\n}\n",
+        )],
+        "3:5 unknown command \"read_desgin\"; did you mean \"read_design\"? (\"catch\" on line 2 catches the error)",
+        &[("/w/a.tcl", "proc read_design {} {}\nread_desgin\n")],
+    ),
+];
+
+const TABLES: &[&[Row]] = &[COMMANDS, NAMES];
 
 fn context(files: &[(&str, &str)]) -> FileContext {
     let paths: Vec<PathBuf> = files.iter().map(|(path, _)| PathBuf::from(path)).collect();
@@ -211,6 +373,26 @@ fn each_reason() {
         })
         .collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// What a mode doesn't report isn't explained: in `standard`, the commands of a
+/// tool give no line.
+#[test]
+fn what_the_mode_does_not_report() {
+    let quiet = |mode| {
+        let none: [&str; 0] = [];
+        let options = options_with(RuleSet::for_mode(mode, &none, &none).unwrap());
+        let src = "source $file\nfrob x\ncatch {foreahc a b c}\n";
+        let files = [("/w/a.tcl", src)];
+        let got = explain_in(src, &REGISTRY, &options, &context(&files));
+        let names = got.quiet.iter().filter(|q| q.rule == "unknown-command");
+        names
+            .map(|q| position(src, q.range.start()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(quiet(Mode::Minimal), [] as [&str; 0]);
+    assert_eq!(quiet(Mode::Standard), ["3:8"]);
+    assert_eq!(quiet(Mode::Strict), ["2:1", "3:8"]);
 }
 
 #[test]

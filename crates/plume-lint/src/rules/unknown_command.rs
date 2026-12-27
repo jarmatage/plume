@@ -5,31 +5,25 @@
 //! misspelled proc of the project, which is `misspelled-proc`'s.
 //!
 //! The rule goes quiet from the first command that may define commands it
-//! can't see (a stop of [`command_facts`]): a `source`, `load` or unbundled
-//! `package require` the workspace doesn't resolve
-//! ([`FileContext::resolved_stops`]). A file with a `proc unknown`, or
-//! that sees a file that makes the command set unknowable
-//! ([`FileContext::commands_unknowable`]), is never checked. Two mistakes show
-//! after a stop too: the `else` or `elseif` of an `if` that ended on a line
-//! above, an error, and a misspelled Tcl command, which is only a warning there.
-//!
-//! [`FileContext::resolved_stops`]: plume_analysis::FileContext::resolved_stops
-//! [`FileContext::commands_unknowable`]: plume_analysis::FileContext::commands_unknowable
+//! can't see, in a file that handles unknown commands, and in one that sees a
+//! file which makes the command set unknowable (`context/commands.rs`). Two
+//! mistakes show after such a command too: the `else` or `elseif` of an `if`
+//! that ended on a line above, an error, and a misspelled Tcl command, which is
+//! only a warning there.
 
 use std::collections::HashSet;
 
 use plume_analysis::{
-    Command, CommandFacts, CommandId, FileModel, Target, command_facts, ensembles_own, is_shadowed,
-    qualify, tail,
+    Command, CommandId, FileModel, Target, ensembles_own, is_shadowed, qualify, tail,
 };
 use plume_signatures::math_arity;
-use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
+use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange};
 
 use super::expr_nodes::{expr_nodes, function_name};
 use super::misspelled_proc;
 use super::near_miss::{Slip, ends_alike, slip};
 use crate::Severity;
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx, Doubt};
 
 const RULE: &str = "unknown-command";
 
@@ -57,12 +51,15 @@ const NOT_SET: &[&str] = &[
     "sit", "slet", "sta",
 ];
 
-/// A command or math function that is called and that nothing defines.
+/// A command or math function that is called and that nothing plume sees
+/// defines.
 pub(crate) struct Unknown {
     /// The name in the call.
     pub(super) range: TextRange,
     pub(super) name: String,
     pub(super) what: What,
+    /// Why it isn't reported.
+    pub(super) doubt: Option<Doubt>,
 }
 
 /// What is known of an [`Unknown`] name.
@@ -84,8 +81,9 @@ pub(super) enum What {
 }
 
 pub(crate) fn run(cx: &mut Ctx) {
-    for Unknown { range, name, what } in &*cx.unknown_names() {
-        let (severity, message) = match what {
+    for unknown in &*cx.unknown_names() {
+        let (range, name) = (unknown.range, &unknown.name);
+        let (severity, message) = match &unknown.what {
             What::Function => (
                 Severity::Warning,
                 format!("unknown math function \"{name}\""),
@@ -98,45 +96,38 @@ pub(crate) fn run(cx: &mut Ctx) {
             ),
             What::Builtin { meant, sure } => {
                 let message = format!("unknown command \"{name}\"; did you mean \"{meant}\"?");
-                if *sure {
-                    (Severity::Error, message)
-                } else {
-                    cx.report_likely_error(RULE, *range, message);
+                if !sure {
+                    match unknown.doubt {
+                        Some(doubt) => cx.quiet_likely_error(RULE, range, || message, doubt),
+                        None => cx.report_likely_error(RULE, range, message),
+                    }
                     continue;
                 }
+                (Severity::Error, message)
             }
             What::Proc(_) => continue,
             What::Other => (Severity::Warning, format!("unknown command \"{name}\"")),
         };
-        cx.report_with_severity(RULE, severity, *range, message, None);
+        match unknown.doubt {
+            Some(doubt) => cx.quiet(RULE, severity, range, || message, doubt),
+            None => cx.report_with_severity(RULE, severity, range, message, None),
+        }
     }
 }
 
-/// The unknown names of the file, for [`Ctx::unknown_names`].
+/// The unknown names of the file, for [`Ctx::unknown_names`]. One that isn't
+/// reported is among them only if the reasons are asked for.
 pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
     let model = cx.model;
-    let facts = Facts::new(model, command_facts(model));
-    let handled = facts.commands.unknown_handler || cx.context.computes_command_names();
-    // The first command that may define commands plume can't see.
-    let resolved = &cx.context.resolved_stops;
-    let unknowable_from = facts
-        .commands
-        .stops
-        .iter()
-        .map(|(id, _)| *id)
-        .find(|&id| !resolved.contains(&model.commands[id].node.text_range()));
-    let all = !facts.commands.unknown_handler && !cx.context.commands_unknowable;
-    // Without that rule, a misspelled proc is any unknown command.
-    let procs = cx.options.rules.contains(misspelled_proc::RULE);
-    let mut asked = None;
+    let facts = Facts::new(cx);
     let mut strays = HashSet::new();
-    let mut found = Vec::new();
+    let mut found = Found {
+        names: Vec::new(),
+        explains: cx.explains(),
+    };
     for (id, command) in model.commands.iter().enumerate() {
-        // A body runs when it is called, which may be after the stop.
-        let checked = all
-            && unknowable_from.is_none_or(|from| id <= from && !model.is_proc_like(command.scope));
-        if checked && command.target == Target::Signature {
-            unknown_functions(cx, command, &mut found);
+        if command.target == Target::Signature {
+            unknown_functions(cx, id, &mut found);
         }
         if command.dialect != Dialect::Tcl || command.target != Target::Unknown {
             continue;
@@ -144,59 +135,67 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
         let (Some(name), Some(word)) = (&command.name, command.words.first()) else {
             continue;
         };
+        if facts.is_known(cx, command, name) || cx.workspace_knows(command, name) {
+            continue;
+        }
+        let range = word.text_range();
         // No code plume can't see is likely to define an `else`.
-        let stray = !handled && is_stray(model, command, name, &strays);
-        // Nor one that is all but a Tcl command, or a proc of the project.
-        if !(checked || stray) && (handled || !cx.names().once(tail(name)) || cx.caught_command(id))
-        {
-            continue;
-        }
-        if facts.is_known(cx, command, name)
-            || cx.workspace_knows(command, name)
-            || cx.is_data(command)
-        {
-            continue;
-        }
-        let mut asked_for = || {
-            asked
-                .get_or_insert_with(|| asked_for(model))
-                .contains(tail(name))
-        };
-        let what = if stray {
+        if is_stray(model, command, name, &strays) {
             strays.insert(id);
-            What::Stray
-        } else if let Some(meant) = misspelled(cx, id, name) {
-            if !asked_for() {
-                What::Builtin {
+            let doubt = cx.sure(&Claim::StrayElse(id)).err();
+            found.add(range, name, What::Stray, doubt);
+            continue;
+        }
+        let doubt = cx.sure(&Claim::UnknownCommand(id)).err();
+        // Most names that plume can't be sure of are a tool's, and there more
+        // than once: only the others are compared with those it knows.
+        let compared = doubt.is_none() || cx.names().once(tail(name));
+        if compared && !cx.asks_for_command(tail(name)) {
+            // Nor is it likely to define one that is all but a Tcl command, or
+            // a proc of the project.
+            if let Some(meant) = misspelled(cx, id, name) {
+                let what = What::Builtin {
                     meant: meant.to_owned(),
-                    sure: checked,
-                }
-            } else if checked {
-                What::Other
-            } else {
+                    sure: doubt.is_none(),
+                };
+                let doubt = doubt.and_then(|_| cx.sure(&Claim::MisspelledCommand(id)).err());
+                found.add(range, name, what, doubt);
                 continue;
             }
-        } else if procs
-            && let Some(meant) =
-                misspelled_proc::meant(cx, name, |meant| facts.is_proc(cx, command, meant))
-            && !asked_for()
-            // A command that a catch probes for, or that the proc wraps.
-            && !cx.caught_command(id)
-            && !in_proc(model, command, &meant)
-        {
-            What::Proc(meant)
-        } else if checked {
-            What::Other
-        } else {
-            continue;
-        };
-        found.push(Unknown {
-            range: word.text_range(),
-            name: name.clone(),
-            what,
-        });
+            // A proc may wrap the command that it is named after.
+            if let Some(meant) = facts
+                .misspelled_proc(cx, command, name)
+                .filter(|meant| !in_proc(model, command, meant))
+            {
+                let unsure = cx.sure(&Claim::MisspelledCommand(id)).err();
+                found.add(range, name, What::Proc(meant), unsure);
+                if unsure.is_none() || doubt.is_some() {
+                    continue;
+                }
+            }
+        }
+        found.add(range, name, What::Other, doubt);
     }
-    found
+    found.names
+}
+
+/// Collects the [`Unknown`] names.
+struct Found {
+    names: Vec<Unknown>,
+    explains: bool,
+}
+
+impl Found {
+    fn add(&mut self, range: TextRange, name: &str, what: What, doubt: Option<Doubt>) {
+        if doubt.is_none() || self.explains {
+            self.names.push(Unknown {
+                range,
+                name: name.to_owned(),
+                what,
+                doubt,
+            });
+        }
+    }
 }
 
 /// Whether `command` is in the body of a proc called `name`, whatever its
@@ -226,9 +225,10 @@ fn is_stray(model: &FileModel, command: &Command, name: &str, strays: &HashSet<C
             })
 }
 
-/// Adds the math functions the expressions of `command` call that Tcl
+/// Adds the math functions the expressions of command `id` call that Tcl
 /// doesn't have and nothing visible defines.
-fn unknown_functions(cx: &Ctx, command: &Command, found: &mut Vec<Unknown>) {
+fn unknown_functions(cx: &Ctx, id: CommandId, found: &mut Found) {
+    let command = &cx.model.commands[id];
     for call in expr_nodes(command) {
         if call.kind() != SyntaxKind::FUNC_CALL {
             continue;
@@ -236,20 +236,13 @@ fn unknown_functions(cx: &Ctx, command: &Command, found: &mut Vec<Unknown>) {
         let Some(name) = function_name(&call) else {
             continue;
         };
-        if math_arity(name.text()).is_none()
-            && cx
-                .registry
-                .get(&format!("tcl::mathfunc::{}", name.text()))
-                .is_none()
-            && !cx.may_define_function(command, name.text())
-            && !cx.replaced_signature(command)
-            && !cx.is_data(command)
+        let text = name.text();
+        if math_arity(text).is_none()
+            && cx.registry.get(&format!("tcl::mathfunc::{text}")).is_none()
+            && !cx.defines_function(command, text)
         {
-            found.push(Unknown {
-                range: name.text_range(),
-                name: name.text().to_owned(),
-                what: What::Function,
-            });
+            let doubt = cx.sure(&Claim::UnknownFunction(id, text)).err();
+            found.add(name.text_range(), text, What::Function, doubt);
         }
     }
 }
@@ -313,24 +306,8 @@ fn misspelled_name<'c>(cx: &Ctx<'c>, name: &str) -> Option<&'c str> {
         .min()
 }
 
-/// The names that the file asks `info commands` or `info procs` for: it
-/// knows that the command may not be there.
-fn asked_for(model: &FileModel) -> HashSet<&str> {
-    let own = model.commands.iter().map(|c| (&c.path, &c.shapes));
-    let possible = model.possible_commands.iter().map(|c| (&c.path, &c.shapes));
-    own.chain(possible)
-        .filter(|(path, _)| {
-            matches!(path.as_slice(), [info, what] if info == "info" && (what == "commands" || what == "procs"))
-        })
-        .filter_map(|(_, shapes)| shapes.get(2).and_then(WordShape::value).map(tail))
-        .collect()
-}
-
 /// What the file defines.
 struct Facts<'m> {
-    /// What it creates, where it stops being knowable, and whether it
-    /// handles unknown commands.
-    commands: CommandFacts,
     /// The qualified names of the file's procs, without a leading `::`.
     procs: HashSet<&'m str>,
     /// Their tails.
@@ -338,17 +315,25 @@ struct Facts<'m> {
 }
 
 impl<'m> Facts<'m> {
-    fn new(model: &'m FileModel, commands: CommandFacts) -> Facts<'m> {
+    fn new(cx: &Ctx<'m>) -> Facts<'m> {
         let mut facts = Facts {
-            commands,
             procs: HashSet::new(),
             proc_tails: HashSet::new(),
         };
-        for q in model.procs.iter().filter_map(|p| p.qualified.as_deref()) {
+        for q in cx.model.procs.iter().filter_map(|p| p.qualified.as_deref()) {
             facts.procs.insert(strip_colons(q));
             facts.proc_tails.insert(tail(q));
         }
         facts
+    }
+
+    /// The proc that `name`, called by `command`, misspells, if the rule for
+    /// those is on: without it, such a name is any unknown command.
+    fn misspelled_proc(&self, cx: &Ctx, command: &Command, name: &str) -> Option<String> {
+        if !cx.options.rules.contains(misspelled_proc::RULE) {
+            return None;
+        }
+        misspelled_proc::meant(cx, name, |meant| self.is_proc(cx, command, meant))
     }
 
     /// Whether a call of `name` in the place of `command` would run a proc of
@@ -368,7 +353,7 @@ impl<'m> Facts<'m> {
         if is_shadowed(&cx.parsed.shadowed, command.dialect, name) {
             return true;
         }
-        if self.commands.created.contains(tail(name)) {
+        if cx.created_commands().contains(tail(name)) {
             return true;
         }
         // A bundled command of the namespace the call runs in (`prefix` in
