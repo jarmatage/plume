@@ -64,7 +64,8 @@ error (a missing file, a bad config or signature file, invalid usage).
   [the rule catalog](rules.md#suppressing-findings).
 - **One line for each finding:** `--format concise` prints
   `PATH:LINE:COL: SEVERITY: RULE MESSAGE`, for scripts and for editors that
-  read a compiler's output, and the line that counts them.
+  read a compiler's output, and the line that counts them. A line break in a
+  message is written `\n`.
 - **GitHub Actions:** `--format github` prints annotations, which GitHub shows
   at their lines in a pull request (ten errors and ten warnings of a step at
   most). In a workflow that has installed plume:

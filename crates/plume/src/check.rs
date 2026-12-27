@@ -515,11 +515,8 @@ fn check_source(
         let p = index.line_col(offset);
         (p.line + 1, p.col + 1)
     };
-    let excerpt = |range: TextRange| {
-        let (start, end) = (index.line_col(range.start()), index.line_col(range.end()));
-        let end = (end.line == start.line).then_some(end.col as usize);
-        Excerpt::new(index.line(range.start()), start.col as usize, end)
-    };
+    let text = linted.text.as_str();
+    let excerpt = |range: TextRange| Excerpt::new(text, range.start().into(), range.end().into());
     linted
         .diagnostics
         .into_iter()

@@ -227,6 +227,18 @@ fn misspelled_procs_abstain() {
             "proc flush_x {} {}\nproc clean {} {}\nclear\n",
             // Another namespace's proc isn't what the call would run.
             "proc flow::helper {} {}\nnamespace eval other {helpr}\n",
+            // The tool's command that the proc wraps, or that a catch probes
+            // for.
+            "proc report_sumary {x} {\n    report_summary -net $x\n}\n",
+            "proc report_sumary {x} {\n    foreach y $x {report_summary $y}\n}\n",
+            "proc report_summary {x} {}\nif {[catch {report_sumary top}]} {report_summary top}\n",
+            "proc report_summary {x} {}\ntry {report_sumary} on error {} {report_summary top}\n",
+            // Plurals of words, and other spellings.
+            "proc get_sizes {} {}\nget_sites\n",
+            "proc remove_filters {} {}\nremove_fillers\n",
+            "proc analyse_power {} {}\nanalyze_power\n",
+            // A comment written for 0.1.0, which had one rule for both.
+            "proc report_summary {} {}\nreport_sumary ;# noqa: unknown-command\n",
             // What `unknown-command` leaves alone.
             "proc report_summary {} {}\nsource $f\nreport_sumary\n",
             "proc report_summary {} {}\nload libx.so\nreport_sumary\n",

@@ -105,7 +105,32 @@ fn info_exists_guards_what_it_tests() {
             "proc p {i} {if {[info exists opt($i)]} {puts $opt($i)}}\n",
             "proc p {} {if {[info exists opt(a)]} {parray opt; puts $opt(b)}}\n",
             "proc p {} {if {[info exists x]} {if {$x} {puts [list $x]}}}\n",
+            // A command plume doesn't know may set both.
+            "proc p {args} {parse_args $args; if {[info exists x]} {puts $x$padding}}\n",
+            "proc p {parser args} {$parser $args; if {[info exists x]} {puts $x$padding}}\n",
         ],
+    );
+    // Not when the body sets what is tested, or the call comes later.
+    for body in [
+        "my_tool a; if {[info exists ::env(A)]} {puts $clock_perod}",
+        "my_tool a; set y 1; if {[info exists y]} {puts $clock_perod}",
+        "if {[info exists x]} {my_tool a; puts $clock_perod}",
+    ] {
+        let src = format!("proc p {{}} {{{body}}}\n");
+        let at = src.find("$clock_perod").unwrap() + 1;
+        let finding = format!("1:{at} can't read \"clock_perod\": no such variable");
+        check(R, &src, &[&finding]);
+    }
+    // Even then a slip shows, and a read that no `info exists` is around.
+    check(
+        R,
+        "proc p {clock_period} {my_tool a; if {[info exists x]} {puts $clock_perod}}\n",
+        &["1:62 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"],
+    );
+    check(
+        R,
+        "proc p {} {my_tool a; puts $clock_perod}\n",
+        &["1:28 can't read \"clock_perod\": no such variable"],
     );
 }
 

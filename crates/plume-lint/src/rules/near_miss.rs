@@ -20,30 +20,30 @@ const WORDS: &[&str] = &[
     "chain", "chip", "chop", "clam", "clean", "clear", "click", "clip", "clock", "clocked",
     "clone", "close", "coast", "code", "cons", "core", "cost", "costs", "count", "course", "cover",
     "cross", "crown", "cworst", "dated", "delay", "derate", "drive", "driver", "east", "edge",
-    "even", "event", "exist", "exit", "fall", "fast", "file", "fill", "fine", "fire", "first",
-    "fist", "flash", "flat", "float", "floor", "flop", "flow", "form", "forms", "frame", "from",
-    "full", "gate", "global", "grid", "groups", "hard", "head", "heat", "hold", "host", "init",
-    "into", "issue", "item", "large", "last", "late", "layer", "layers", "lead", "leaf", "leak",
-    "least", "left", "less", "level", "lift", "light", "limit", "line", "link", "list", "load",
-    "loads", "local", "locale", "logic", "long", "loop", "loops", "loss", "lost", "lower", "macro",
-    "main", "mark", "mask", "master", "match", "mesh", "metal", "micro", "mode", "model", "more",
-    "most", "move", "muster", "name", "near", "nest", "nests", "nets", "next", "node", "none",
-    "nose", "note", "open", "pack", "pads", "pair", "park", "part", "parts", "pass", "past",
-    "patch", "path", "paths", "pest", "phase", "pins", "pitch", "place", "plain", "plan", "plane",
-    "planes", "plate", "plates", "point", "ports", "port", "post", "posts", "power", "prefix",
-    "present", "preset", "print", "pulse", "purse", "quiet", "quite", "ramp", "range", "reach",
-    "read", "real", "region", "report", "reset", "resort", "rest", "ring", "rise", "road", "role",
-    "root", "route", "rule", "runs", "sale", "scale", "scan", "scope", "score", "seal", "seed",
-    "select", "send", "sense", "serial", "series", "shape", "share", "sheet", "shift", "shore",
-    "short", "shot", "side", "signal", "single", "sink", "site", "size", "skew", "slack", "slave",
-    "slew", "slice", "slot", "slow", "smart", "snap", "sort", "span", "spare", "spec", "speed",
-    "spef", "spice", "split", "spot", "stack", "stage", "stages", "stale", "start", "starts",
-    "stat", "state", "states", "stats", "step", "stop", "store", "strap", "straps", "stream",
-    "strip", "strips", "swap", "table", "task", "tech", "temp", "tend", "term", "test", "text",
-    "then", "tile", "time", "title", "total", "trace", "traces", "track", "tracks", "trade",
-    "trail", "tree", "trial", "trim", "trip", "type", "unit", "unite", "units", "united", "unto",
-    "value", "valve", "vault", "vias", "view", "volt", "wafer", "water", "well", "width", "wire",
-    "word", "work", "worst", "write", "zone",
+    "even", "event", "exist", "exit", "fall", "fast", "file", "fill", "filler", "filter", "fine",
+    "fire", "first", "fist", "flash", "flat", "float", "floor", "flop", "flow", "form", "forms",
+    "frame", "from", "full", "gate", "global", "grid", "groups", "hard", "head", "heat", "hold",
+    "host", "init", "into", "issue", "item", "large", "last", "late", "layer", "layers", "lead",
+    "leaf", "leak", "least", "left", "less", "level", "lift", "light", "limit", "line", "link",
+    "list", "load", "loads", "local", "locale", "logic", "long", "loop", "loops", "loss", "lost",
+    "lower", "macro", "main", "mark", "mask", "master", "match", "mesh", "metal", "micro", "mode",
+    "model", "more", "most", "move", "muster", "name", "near", "nest", "nests", "nets", "next",
+    "node", "none", "nose", "note", "open", "pack", "pads", "pair", "park", "part", "parts",
+    "pass", "past", "patch", "path", "paths", "pest", "phase", "pins", "pitch", "place", "plain",
+    "plan", "plane", "planes", "plate", "plates", "point", "ports", "port", "post", "posts",
+    "power", "prefix", "present", "preset", "print", "pulse", "purse", "quiet", "quite", "ramp",
+    "range", "reach", "read", "real", "region", "report", "reset", "resort", "rest", "ring",
+    "rise", "road", "role", "root", "route", "rule", "runs", "sale", "scale", "scan", "scope",
+    "score", "seal", "seed", "select", "send", "sense", "serial", "series", "shape", "share",
+    "sheet", "shift", "shore", "short", "shot", "side", "signal", "single", "sink", "site", "size",
+    "skew", "slack", "slave", "slew", "slice", "slot", "slow", "smart", "snap", "sort", "span",
+    "spare", "spec", "speed", "spef", "spice", "split", "spot", "stack", "stage", "stages",
+    "stale", "start", "starts", "stat", "state", "states", "stats", "step", "stop", "store",
+    "strap", "straps", "stream", "strip", "strips", "swap", "table", "task", "tech", "temp",
+    "tend", "term", "test", "text", "then", "tile", "time", "title", "total", "trace", "traces",
+    "track", "tracks", "trade", "trail", "tree", "trial", "trim", "trip", "type", "unit", "unite",
+    "units", "united", "unto", "value", "valve", "vault", "vias", "view", "volt", "wafer", "water",
+    "well", "width", "wire", "word", "work", "worst", "write", "zone",
 ];
 
 /// The one slip that makes the written name of the meant one.
@@ -157,8 +157,41 @@ pub(super) fn misspelled_part<'w>(written: &'w str, meant: &str) -> Option<&'w s
         Slip::Added(_) | Slip::Dropped(_) => length >= MIN_PART && ends_alike(a, b),
         Slip::Replaced(..) => length >= MIN_REPLACED && ends_alike(a, b),
     };
-    let word = a.to_lowercase();
-    (plausible && word != b.to_lowercase() && !WORDS.contains(&word.as_str())).then_some(a)
+    let (word, other) = (a.to_lowercase(), b.to_lowercase());
+    (plausible && word != other && !is_word(&word) && !spelled_two_ways(&word, &other)).then_some(a)
+}
+
+/// Whether `word` is one of [`WORDS`], or the plural of one.
+fn is_word(word: &str) -> bool {
+    WORDS.contains(&word)
+        || word
+            .strip_suffix('s')
+            .is_some_and(|w| !w.ends_with('s') && WORDS.contains(&w))
+}
+
+/// Whether two words that are one slip apart are the British and the American
+/// spelling of one: `analyse` and `analyze`, `colour` and `color`, `centre` and
+/// `center`, `labelled` and `labeled`. A tool has one, and its wrapper the other.
+fn spelled_two_ways(a: &str, b: &str) -> bool {
+    let (long, short) = if a.len() < b.len() { (b, a) } else { (a, b) };
+    let becomes = |from: &str, to: &str| {
+        long.match_indices(from)
+            .any(|(at, _)| format!("{}{to}{}", &long[..at], &long[at + from.len()..]) == short)
+    };
+    let pairs = [
+        ("s", "z"),
+        ("z", "s"),
+        ("our", "or"),
+        ("centre", "center"),
+        ("center", "centre"),
+        ("metre", "meter"),
+        ("meter", "metre"),
+        ("fibre", "fiber"),
+        ("fiber", "fibre"),
+        ("lled", "led"),
+        ("lling", "ling"),
+    ];
+    pairs.iter().any(|(from, to)| becomes(from, to))
 }
 
 /// The names that `written` may misspell, as [`misspelled_part`] would have it,
@@ -413,6 +446,21 @@ mod tests {
             ("max_stack", "max_slack", None),
             ("trail_dir", "trial_dir", None),
             ("ccworst_spef", "cworst_spef", None),
+            ("get_sites", "get_sizes", None),
+            ("get_tiles", "get_times", None),
+            ("remove_fillers", "remove_filters", None),
+            ("trace_cells", "trace_calls", None),
+            ("cap_pinss", "cap_pins", Some("pinss")),
+            ("mastre", "master", Some("mastre")),
+            // One word, spelled in two ways.
+            ("analyze_grid", "analyse_grid", None),
+            ("optimize", "optimise", None),
+            ("line_colour", "line_color", None),
+            ("line_color", "line_colour", None),
+            ("behaviours", "behaviors", None),
+            ("die_center", "die_centre", None),
+            ("labelled", "labeled", None),
+            ("cancelling", "canceling", None),
             // Short parts, two parts, another first letter.
             ("coreUlx", "coreLlx", None),
             ("max_ns", "min_ns", None),

@@ -73,6 +73,18 @@ fn concise_output_names_the_severity() {
          a.tcl:2:7: error: syntax-error missing close-brace\n\
          Found 2 problems in 1 file.\n"
     );
+    // One line for each, also when the message has two or a name has any.
+    let src = b"switch -foo\nset x 1\n{a\nb\x1b} 1\n";
+    let o = run_stdin(
+        d.path(),
+        &["check", "--mode", "strict", "--format", "concise", "-"],
+        src,
+    );
+    let out = stdout(&o);
+    let (findings, _) = out.trim_end().rsplit_once('\n').unwrap();
+    assert!(findings.lines().count() >= 2, "{out}");
+    assert!(findings.lines().all(|l| l.starts_with("-:")), "{out}");
+    assert!(!out.contains('\x1b'), "{out:?}");
     // Nothing to find.
     let o = run_stdin(d.path(), &["check", "--format", "concise", "-"], b"");
     assert_eq!(stdout(&o), "All checks passed.\n");

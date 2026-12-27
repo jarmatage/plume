@@ -518,16 +518,18 @@ meant, by the conditions for
   sees calls it;
 - one word of it differs, by one letter, with the same first and last letter
   and at least 4 letters (`get_cell` and `get_cells`, or `write_sdc` and
-  `write_sdf`, are two names), and it isn't a word that scripts use, nor in
-  another name of the file;
-- the right name, in its place, would run the proc.
+  `write_sdf`, are two names), and it isn't a word that scripts use, nor
+  another spelling (`analyze` and `analyse`), nor in another name of the file;
+- the right name, in its place, would run the proc;
+- the call isn't in the body of that proc, which may wrap it, nor in a `catch`.
 
 **Stays quiet** wherever [`unknown-command`](#unknown-command) does: after a
 `source` that plume can't follow, for example, and for a name that is closer to
 a built-in Tcl command, which that rule reports.
 
 If the name is a command of your tool, a [signature file](signatures.md) or a
-`noqa` comment says so.
+`noqa` comment says so. A `noqa` of `unknown-command` covers this rule too;
+`ignore = ["unknown-command"]` doesn't.
 
 ## `redefined-builtin`
 
@@ -861,7 +863,9 @@ file plume sees.
   or `array exists` for it (`if {[info exists x]} {...}`, with all its
   branches), or for a computed name (`[info exists $name]`). For the errors in
   global and namespace code, all other variables read in that command count as
-  asked for too, since a tool may set several together;
+  asked for too, since a tool may set several together. So they do in a body,
+  when nothing in it sets the variable that is asked for and it called a
+  command plume doesn't know before;
 - when a call may set the variable: a word that could be a variable name
   (bare, or quoted or braced without substitutions), passed to an unknown
   command, a proc of the file, `my`, or `next`, may be one the callee sets

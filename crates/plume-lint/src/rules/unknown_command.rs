@@ -25,6 +25,7 @@ use plume_signatures::math_arity;
 use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
 
 use super::expr_nodes::{Functions, expr_nodes, function_name};
+use super::flow::Flow;
 use super::misspelled_proc;
 use super::near_miss::{Slip, ends_alike, slip};
 use crate::Severity;
@@ -111,6 +112,7 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
     let all = !facts.commands.unknown_handler && !cx.context.commands_unknowable;
     // Without that rule, a misspelled proc is any unknown command.
     let procs = cx.options.rules.contains(misspelled_proc::RULE);
+    let flow = Flow { model };
     let mut functions = Functions::default();
     let mut asked = None;
     let mut strays = HashSet::new();
@@ -155,6 +157,9 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
             && let Some(meant) =
                 misspelled_proc::meant(cx, name, |meant| facts.is_proc(cx, command, meant))
             && !asked_for()
+            // A command that a catch probes for, or that the proc wraps.
+            && !flow.caught_command(id)
+            && !in_proc(model, command, &meant)
         {
             What::Proc(meant)
         } else {
@@ -167,6 +172,18 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
         });
     }
     found
+}
+
+/// Whether `command` is in the body of a proc called `name`, whatever its
+/// namespace.
+fn in_proc(model: &FileModel, command: &Command, name: &str) -> bool {
+    let at = command.node.text_range().start();
+    model.procs.iter().any(|p| {
+        p.qualified
+            .as_deref()
+            .is_some_and(|q| tail(q) == tail(name))
+            && model.commands[p.command].node.text_range().contains(at)
+    })
 }
 
 /// Whether `command` starts with an `else` or `elseif` that belongs to an

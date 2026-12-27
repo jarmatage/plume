@@ -11,7 +11,8 @@ version may change the rules, the formatting or the configuration.
   `PATH:LINE:COL: SEVERITY: RULE MESSAGE`; the severity is new there too.
 - `plume check --format github` prints annotations for a pull request.
 - `misspelled-proc`, a new rule that is on in `standard`, warns of a call that is
-  one slip away from a proc of the project.
+  one slip away from a proc of the project. A `noqa` of `unknown-command` covers
+  it, but `ignore = ["unknown-command"]` doesn't.
 - `unknown-variable` finds more misspelled variables: `info exists` silences
   only the variables it tests, and a likely misspelling is a warning in procs
   whose variables plume can't all see.

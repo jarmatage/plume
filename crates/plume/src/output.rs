@@ -46,38 +46,57 @@ pub struct Excerpt {
 }
 
 impl Excerpt {
-    /// `line` with a `^` under each character from column `start` up to `end`,
-    /// 0-based, and at least one; `end` is `None` for a range that goes on
-    /// below the line. A long line is cut around the range.
-    pub fn new(line: &str, start: usize, end: Option<usize>) -> Excerpt {
-        let chars: Vec<char> = line.chars().collect();
-        let end = end.unwrap_or(chars.len()).max(start + 1);
-        let (from, to) = if chars.len() <= MAX_LINE {
-            (0, chars.len())
-        } else {
-            let shown = MAX_LINE - 2 * CUT.len();
-            // As much before the range as after it, where both are there.
-            let before = shown.saturating_sub(end - start) / 2;
-            let from = start.saturating_sub(before).min(chars.len() - shown);
-            (from, from + shown)
-        };
+    /// The line of `text` that the range from byte `start` to `end` starts on,
+    /// with a `^` under each of its characters on that line, and at least one.
+    /// A long line is cut around the range, and only what is near it is read.
+    pub fn new(text: &str, start: usize, end: usize) -> Excerpt {
+        let from = text[..start].rfind('\n').map_or(0, |at| at + 1);
+        let to = text[start..].find('\n').map_or(text.len(), |at| start + at);
+        let line = &text[from..to];
+        let (start, end) = (start - from, end.min(to) - from);
+        let (from, to) = shown(line, start, end);
         let mut text = String::new();
         let mut marker = String::new();
         if from > 0 {
             text.push_str(CUT);
             marker.push_str("   ");
         }
-        text.extend(chars[from..to].iter().copied().map(printable));
-        if to < chars.len() {
+        text.extend(line[from..to].chars().map(printable));
+        if to < line.len() {
             text.push_str(CUT);
         }
         // A tab is as wide in the marker as in the line.
-        let before = chars.iter().take(start).skip(from);
-        marker.extend(before.map(|&c| if c == '\t' { '\t' } else { ' ' }));
-        let width = end.min(to.max(start + 1)) - start;
+        let before = line[from..start].chars();
+        marker.extend(before.map(|c| if c == '\t' { '\t' } else { ' ' }));
+        let width = line[start..end.clamp(start, to)].chars().count().max(1);
         marker.extend(std::iter::repeat_n('^', width));
         Excerpt { line: text, marker }
     }
+}
+
+/// The bytes of `line` that an [`Excerpt`] shows for a range in it: all, or as
+/// much before the range as after it, where both are there.
+fn shown(line: &str, start: usize, end: usize) -> (usize, usize) {
+    // The byte offset of the character `count` after or before the one at `at`.
+    let after = |at: usize, count: usize| {
+        let nth = line[at..].char_indices().nth(count);
+        nth.map_or(line.len(), |(i, _)| at + i)
+    };
+    let before = |at: usize, count: usize| match count {
+        0 => at,
+        _ => line[..at]
+            .char_indices()
+            .rev()
+            .nth(count - 1)
+            .map_or(0, |(i, _)| i),
+    };
+    if after(0, MAX_LINE) == line.len() {
+        return (0, line.len());
+    }
+    let most = MAX_LINE - 2 * CUT.len();
+    let width = line[start..end].chars().take(most).count().max(1);
+    let from = before(start, (most - width) / 2).min(before(line.len(), most));
+    (from, after(from, most))
 }
 
 /// `c`, or U+FFFD for a control character other than a tab: a file can't send
@@ -210,7 +229,12 @@ fn render_text(findings: &[Finding]) -> String {
 fn render_concise(findings: &[Finding]) -> String {
     let mut out = String::new();
     for f in findings {
-        finding_line(&mut out, f);
+        let mut line = String::new();
+        finding_line(&mut line, f);
+        // A usage message may have several lines.
+        let line = line.trim_end().replace('\n', "\\n");
+        out.extend(line.chars().map(printable));
+        out.push('\n');
     }
     summary_line(&mut out, findings);
     out
@@ -359,29 +383,24 @@ mod tests {
     }
 
     #[track_caller]
-    fn excerpt(line: &str, start: usize, end: Option<usize>, want: &str, marker: &str) {
-        let got = Excerpt::new(line, start, end);
+    fn excerpt(text: &str, range: (usize, usize), want: &str, marker: &str) {
+        let got = Excerpt::new(text, range.0, range.1);
         assert_eq!((got.line.as_str(), got.marker.as_str()), (want, marker));
     }
 
     #[test]
     fn excerpts() {
-        excerpt("puts $x", 5, Some(7), "puts $x", "     ^^");
-        // Below the line, an empty range, the end of the line.
-        excerpt("if {a {", 3, None, "if {a {", "   ^^^^");
-        excerpt("puts", 2, Some(2), "puts", "  ^");
-        excerpt("puts", 4, None, "puts", "    ^");
-        excerpt("", 0, None, "", "^");
+        excerpt("a\nputs $x\nb", (7, 9), "puts $x", "     ^^");
+        // Over several lines, an empty range, the end of a line.
+        excerpt("if {a {\nb}\n", (3, 10), "if {a {", "   ^^^^");
+        excerpt("puts", (2, 2), "puts", "  ^");
+        excerpt("puts\n", (4, 5), "puts", "    ^");
+        excerpt("puts\n", (5, 5), "", "^");
+        excerpt("", (0, 0), "", "^");
         // Tabs, other control characters, wide ones.
-        excerpt("\tputs\t$x", 6, Some(8), "\tputs\t$x", "\t    \t^^");
-        excerpt(
-            "a\u{1b}[31m\u{7f}b",
-            1,
-            Some(2),
-            "a\u{fffd}[31m\u{fffd}b",
-            " ^",
-        );
-        excerpt("é😀 $x", 3, Some(5), "é😀 $x", "   ^^");
+        excerpt("\tputs\t$x", (6, 8), "\tputs\t$x", "\t    \t^^");
+        excerpt("a\u{1b}[31m\u{7f}b", (1, 2), "a\u{fffd}[31m\u{fffd}b", " ^");
+        excerpt("é😀 $x", (7, 9), "é😀 $x", "   ^^");
     }
 
     #[test]
@@ -399,14 +418,14 @@ mod tests {
             (line.starts_with(CUT), line.ends_with(CUT), marked)
         };
         let of = |a: bool, b: bool, marked: &str| (a, b, marked.to_owned());
-        assert_eq!(shown(&line(16), 3, Some(5)), of(false, false, "34"));
-        assert_eq!(shown(&line(17), 3, Some(5)), of(false, true, "34"));
-        assert_eq!(shown(&line(50), 253, Some(255)), of(true, true, "34"));
-        assert_eq!(shown(&line(17), 168, Some(170)), of(true, false, "89"));
-        assert_eq!(shown(&line(17), 168, None), of(true, false, "89"));
+        assert_eq!(shown(&line(16), 3, 5), of(false, false, "34"));
+        assert_eq!(shown(&line(17), 3, 5), of(false, true, "34"));
+        assert_eq!(shown(&line(50), 253, 255), of(true, true, "34"));
+        assert_eq!(shown(&line(17), 168, 170), of(true, false, "89"));
+        assert_eq!(shown(&"é".repeat(500), 500, 504), of(true, true, "éé"));
         // The end of the line, and a range longer than what is shown.
-        assert_eq!(Excerpt::new(&line(17), 170, None).marker.len(), 158);
-        let (before, after, marked) = shown(&line(50), 100, Some(400));
+        assert_eq!(Excerpt::new(&line(17), 170, 170).marker.len(), 158);
+        let (before, after, marked) = shown(&line(50), 100, 400);
         assert!(before && after);
         assert_eq!(marked, line(16)[..154]);
     }

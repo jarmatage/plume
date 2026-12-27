@@ -5,7 +5,10 @@
 //! plume can't see every variable, reads a name that is all but one of its own:
 //! a warning, from `standard` on.
 
-use plume_analysis::{Guard, ScopeKind, VarEvent, VarEventKind};
+use std::collections::HashMap;
+
+use plume_analysis::{Guard, ScopeId, ScopeKind, Target, VarEvent, VarEventKind};
+use plume_syntax::TextSize;
 
 use super::flow::Flow;
 use super::misspelled_variable::{Near, meant};
@@ -28,6 +31,7 @@ pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
     let classes = classes_by_name(model);
     let flow = Flow { model };
+    let unknown_calls = first_unknown_calls(cx);
     for names in scope_names(model) {
         let s = names.scope;
         // Global and namespace code may read what other files set: it is
@@ -43,6 +47,8 @@ pub(crate) fn run(cx: &mut Ctx) {
             unseen_writes(cx, &flow, &names, &declared);
             continue;
         }
+        let unknown_call = unknown_calls.get(&s);
+        let mut near = None;
         for (name, events) in &names.names {
             if has_definer(&names, &declared, name) {
                 continue;
@@ -51,10 +57,47 @@ pub(crate) fn run(cx: &mut Ctx) {
                 if event.kind != VarEventKind::Read || tested(cx, event) {
                     continue;
                 }
-                report(cx, event, name);
+                // A test of a variable that nothing in the body sets shows that
+                // a command before it does, and it may set others.
+                let unseen = |name: &String| {
+                    !has_definer(&names, &declared, name)
+                        && !provided(cx, name)
+                        && !name.contains("::")
+                };
+                let set_together = guards(cx, event).any(|g| {
+                    unknown_call.is_some_and(|&at| at < g.range.start())
+                        && g.tested.iter().flatten().any(unseen)
+                });
+                if set_together {
+                    misspelled(cx, &flow, &names, &mut near, event);
+                } else {
+                    report(cx, event, name);
+                }
             }
         }
     }
+}
+
+/// Where each scope that asks `info exists` first calls a command that plume
+/// knows nothing about.
+fn first_unknown_calls(cx: &Ctx) -> HashMap<ScopeId, TextSize> {
+    let mut first = HashMap::new();
+    for command in &cx.model.commands {
+        let unknown = match command.target {
+            Target::Dynamic => true,
+            Target::Unknown => command
+                .name
+                .as_deref()
+                .is_none_or(|name| !cx.workspace_knows(command, name)),
+            Target::Signature | Target::Proc(_) => false,
+        };
+        if !cx.model.scopes[command.scope].guarded.is_empty() && unknown {
+            let start = command.node.text_range().start();
+            let at = first.entry(command.scope).or_insert(start);
+            *at = start.min(*at);
+        }
+    }
+    first
 }
 
 /// A proc-like scope where variables may be created that plume can't see: a

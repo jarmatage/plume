@@ -110,12 +110,8 @@ check() {
     [ "$status" -le 1 ] || fail "$name: plume check failed"
 
     # One line per finding, without the summary line and without the directory
-    # that a message may quote. A usage message can have several lines (every
-    # finding starts with `./`); they are joined with a literal `\n`.
-    sed -e '$d' -e "s|$top/||g" "$dir/$name.out" |
-        awk '/^\.\//{ if (line != "") print line; line = $0; next }
-             { line = line "\\n" $0 }
-             END { if (line != "") print line }' >"$dir/$name.actual"
+    # that a message may quote.
+    sed -e '$d' -e "s|$top/||g" "$dir/$name.out" >"$dir/$name.actual"
 
     # The expected list is grouped by reason, so both sides are sorted.
     sed -e '/^#/d' -e '/^$/d' "$root/corpus/$name.expected" |
