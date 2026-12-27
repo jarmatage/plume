@@ -221,6 +221,12 @@ impl Ctx<'_> {
             || self.context.may_be_renamed(&full)
     }
 
+    /// Whether a call of `name` in the place of `command` runs a proc of another
+    /// file.
+    pub(crate) fn is_proc_elsewhere(&self, command: &Command, name: &str) -> bool {
+        self.context.has_proc(tail(name)) && self.workspace_knows(command, name)
+    }
+
     /// Whether a call of `name` by `command` may run a command that
     /// another visible file defines
     /// ([`FileContext::knows_command`](plume_analysis::FileContext::knows_command)).
@@ -237,7 +243,7 @@ impl Ctx<'_> {
     /// ([`FileContext::may_be_renamed`](plume_analysis::FileContext::may_be_renamed)).
     /// Its signature still parses it, but its arguments are the other
     /// command's.
-    pub(crate) fn replaced_signature(&self, command: &Command) -> bool {
+    fn replaced_signature(&self, command: &Command) -> bool {
         if command.target != Target::Signature {
             return false;
         }

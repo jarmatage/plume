@@ -5,6 +5,7 @@
 mod common;
 
 use std::collections::BTreeSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::{REGISTRY, TCL_SOURCE, options_with, position, token_soup};
@@ -1124,6 +1125,41 @@ fn what_the_mode_does_not_report() {
 fn every_reason_has_a_row() {
     let rows: BTreeSet<&str> = TABLES.iter().copied().flatten().map(|r| r.doubt).collect();
     assert_eq!(rows, DOUBTS.iter().copied().collect());
+}
+
+/// A rule asks the context whether plume is sure, and never looks itself at
+/// what makes plume unsure: then no reason would be kept. The context's fields
+/// are private to it; these are the model's.
+#[test]
+fn no_rule_doubts_by_itself() {
+    const ASKED_BY_THE_CONTEXT: [&str; 8] = [
+        "placement.foreign",
+        ".guarded",
+        ".dynamic_writes",
+        ".dynamic_reads",
+        ".reconfigured",
+        ".conditional",
+        ".possible_commands",
+        "FileContext",
+    ];
+    let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/rules");
+    let mut read = 0;
+    for entry in fs::read_dir(rules).unwrap() {
+        let path = entry.unwrap().path();
+        let text = fs::read_to_string(&path).unwrap();
+        read += 1;
+        for (at, line) in text.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or_default();
+            for asked in ASKED_BY_THE_CONTEXT {
+                let place = format!("{}:{}", path.display(), at + 1);
+                assert!(
+                    !code.contains(asked),
+                    "{place}: {asked} is a claim's to ask"
+                );
+            }
+        }
+    }
+    assert!(read > 30, "{read} files read");
 }
 
 /// What isn't reported for another cause than a doubt isn't explained.

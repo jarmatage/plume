@@ -11,7 +11,7 @@ use crate::context::Ctx;
 const RULE: &str = "source-not-found";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    for missing in &cx.context.missing_sources {
+    for missing in cx.missing_sources() {
         cx.report(
             RULE,
             missing.range,

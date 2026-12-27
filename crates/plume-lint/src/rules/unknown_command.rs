@@ -340,7 +340,7 @@ impl<'m> Facts<'m> {
     /// the file or of one it sees.
     fn is_proc(&self, cx: &Ctx, command: &Command, name: &str) -> bool {
         (self.proc_tails.contains(tail(name)) && self.is_known(cx, command, name))
-            || (cx.context.has_proc(tail(name)) && cx.workspace_knows(command, name))
+            || cx.is_proc_elsewhere(command, name)
     }
 
     /// Whether a call of `name` is a call of something the file defines.

@@ -26,8 +26,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use plume_analysis::{
-    Command, CommandFacts, CommandId, FileContext, FileModel, Membership, Parsed, Resolved,
-    ScopeId, ScopeKind, Target, runs_unread_code,
+    Command, CommandFacts, CommandId, FileContext, FileModel, Membership, MissingPackage,
+    MissingSource, Parsed, Resolved, ScopeId, ScopeKind, Target, runs_unread_code,
 };
 use plume_signatures::Registry;
 use plume_syntax::{Dialect, LineIndex, SyntaxNode, TextRange, WordShape};
@@ -46,7 +46,7 @@ pub(crate) struct Ctx<'a> {
     pub options: &'a LintOptions,
     /// What the file sees of its workspace; [`FileContext::standalone`] for
     /// a file checked on its own.
-    pub context: &'a FileContext,
+    context: &'a FileContext,
     /// What the file's own calls reach, outside a workspace.
     own_calls: Option<FileContext>,
     /// The file's own [`redefined_commands`], found at their first use.
@@ -239,6 +239,22 @@ impl<'a> Ctx<'a> {
         lines.line_col(range.start()).line + 1
     }
 
+    /// The files that the file's `source`s name and that don't exist.
+    pub(crate) fn missing_sources(&self) -> &'a [MissingSource] {
+        &self.context.missing_sources
+    }
+
+    /// The file's `package require`s that find no package.
+    pub(crate) fn missing_packages(&self) -> &'a [MissingPackage] {
+        &self.context.missing_packages
+    }
+
+    /// Whether another visible file calls a command with the tail `name` that
+    /// no visible file has a proc for.
+    pub(crate) fn called_elsewhere(&self, name: &str) -> bool {
+        self.context.called_elsewhere(name)
+    }
+
     /// The visible proc of the workspace that a call of `command` runs:
     /// [`FileContext::resolve_command`] for a Tcl command with a literal
     /// name; [`Resolved::Nothing`] for any other, and always outside a
@@ -323,7 +339,7 @@ impl<'a> Ctx<'a> {
     /// is known to set there ([`FileContext::set_by_methods`]): a call whose
     /// method is computed too (`$o $m`, `{*}$call`). Which method runs can't
     /// be told, so the scope's other names are still checked.
-    pub(crate) fn set_by_computed_calls(&self, s: ScopeId) -> Vec<String> {
+    fn set_by_computed_calls(&self, s: ScopeId) -> Vec<String> {
         let context = self.own_calls.as_ref().unwrap_or(self.context);
         let mut names = context.set_by_methods().peekable();
         if names.peek().is_none() || !self.computed_method_calls().contains(&s) {
@@ -374,7 +390,7 @@ impl<'a> Ctx<'a> {
 
     /// Whether the file has code plume can't read that may declare class
     /// variables ([`runs_unread_code`]).
-    pub(crate) fn runs_unread_code(&self) -> bool {
+    fn runs_unread_code(&self) -> bool {
         *self
             .unread_code
             .get_or_init(|| runs_unread_code(self.model, self.registry))
@@ -384,7 +400,7 @@ impl<'a> Ctx<'a> {
     /// meaning under a name plume can't read
     /// ([`FileContext::computes_command_names`]), so that an object's
     /// command may not be the object's.
-    pub(crate) fn computed_command_names(&self) -> bool {
+    fn computed_command_names(&self) -> bool {
         *self.computed_names.get_or_init(|| {
             self.context.computes_command_names() || self.command_facts().unknown_handler.is_some()
         })
@@ -435,7 +451,7 @@ fn creates_canvas_item(shapes: &[WordShape]) -> bool {
 /// The namespace a call of `name` by `command` is looked up from: `::` for
 /// an absolute name in a namespace plume can't name, which doesn't depend
 /// on it.
-pub(crate) fn call_namespace<'c>(command: &'c Command, name: &str) -> &'c str {
+fn call_namespace<'c>(command: &'c Command, name: &str) -> &'c str {
     if command.namespace.is_empty() && name.starts_with("::") {
         "::"
     } else {

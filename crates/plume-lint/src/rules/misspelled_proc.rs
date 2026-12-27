@@ -36,7 +36,7 @@ pub(super) fn meant(cx: &Ctx, name: &str, is_proc: impl Fn(&str) -> bool) -> Opt
     if last.len() > MAX_NAME
         || !last.chars().all(is_name_char)
         || OTHER_COMMANDS.contains(&last)
-        || cx.context.called_elsewhere(last)
+        || cx.called_elsewhere(last)
         // Most names are a tool's, and there more than once.
         || !cx.names().once(last)
     {
