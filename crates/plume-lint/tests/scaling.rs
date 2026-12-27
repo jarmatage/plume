@@ -144,24 +144,38 @@ fn many_uses_of_one_variable() {
     });
 }
 
+/// Four letters for a number below 10,000, so that a name with them is a word
+/// of its own.
+fn letters(mut i: usize) -> String {
+    let mut letters = String::new();
+    for _ in 0..4 {
+        letters.push(char::from(b"bcdfghjklm"[i % 10]));
+        i /= 10;
+    }
+    letters
+}
+
 /// Each read misspells one of the variables, and each call a command.
 #[test]
 fn many_misspelled_names() {
     assert_linear("misspelled names", 1_500, |n| {
         let mut src = String::new();
-        // A part of letters for each number, so that each name is a word of
-        // its own.
-        let part = |mut i: usize| {
-            let mut part = String::new();
-            for _ in 0..4 {
-                part.push(char::from(b"bcdfghjklm"[i % 10]));
-                i /= 10;
-            }
-            part
-        };
         for i in 0..n {
-            let part = part(i);
+            let part = letters(i);
             writeln!(src, "set a{part}xyz 1\nputs $a{part}xzyz\nbraek").unwrap();
+        }
+        src
+    });
+}
+
+/// Each call misspells one of the procs.
+#[test]
+fn many_misspelled_procs() {
+    assert_linear("misspelled procs", 500, |n| {
+        let mut src = String::new();
+        for i in 0..n {
+            let part = letters(i);
+            writeln!(src, "proc run_a{part}xyz {{}} {{}}\nrun_a{part}xzyz").unwrap();
         }
         src
     });

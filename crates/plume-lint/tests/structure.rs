@@ -114,8 +114,6 @@ fn commands_with_names_of_their_own() {
         "edit", "fill", "flash", "chain", "clone", "alter", "upload", "lseq", "execl", "times",
         // Short, another first letter, letter case, more than one slip.
         "sett", "pus", "map", "search", "forEach", "brk", "lapendd",
-        // A misspelled proc of the file, or command of a package.
-        "helpr",
     ] {
         let src = format!("proc helper {{}} {{}}\n{name} a\n");
         check(
@@ -144,6 +142,101 @@ fn misspelled_commands_abstain() {
             "proc my_tool body {}\nmy_tool {braek}\n",
             "if 0 {braek}\n",
             "set x braek\n",
+        ],
+    );
+}
+
+#[test]
+fn misspelled_procs() {
+    const R: &str = "misspelled-proc";
+    for (procs, call, meant) in [
+        (
+            "proc report_summary {} {}",
+            "report_sumary",
+            "report_summary",
+        ),
+        (
+            "proc report_summary {} {}",
+            "report_summray a b",
+            "report_summary",
+        ),
+        ("proc run_placement {} {}", "run_plasement", "run_placement"),
+        ("proc helper {} {}", "helpr", "helper"),
+        ("proc doRoute {} {}", "doRuote", "doRoute"),
+        ("proc flow::helper {} {}", "flow::helpr", "flow::helper"),
+        (
+            "namespace eval flow {proc helper {} {}}",
+            "namespace eval flow {helpr}",
+            "helper",
+        ),
+        // A computed variable name defines no command.
+        ("proc helper {} {}\nset $k $v", "helpr", "helper"),
+    ] {
+        let src = format!("{procs}\n{call}\n");
+        let name = if call.contains("eval") {
+            "helpr"
+        } else {
+            call.split(' ').next().unwrap()
+        };
+        let at = common::position(&src, src.find(name).unwrap().try_into().unwrap());
+        let finding = format!("{at} {R} unknown command \"{name}\"; did you mean \"{meant}\"?");
+        let mut found = common::findings(&src);
+        found.retain(|f| !f.contains(" dollar-in-name "));
+        assert_eq!(found, [finding.as_str()], "{src}");
+        // Every rule: one finding for the call.
+        let of_call = |set: RuleSet| -> Vec<String> {
+            let mut found = findings_with(&src, &options_with(set));
+            found.retain(|f| f.contains("unknown command"));
+            found
+        };
+        let strict = |ignore: &[&str]| {
+            RuleSet::for_mode(plume_lint::Mode::Strict, &[] as &[&str], ignore).unwrap()
+        };
+        assert_eq!(of_call(strict(&[])), [finding.as_str()], "{src}");
+        assert_eq!(
+            of_call(strict(&[R])),
+            [format!("{at} unknown-command unknown command \"{name}\"")],
+            "{src}"
+        );
+    }
+}
+
+#[test]
+fn misspelled_procs_abstain() {
+    clean(
+        "misspelled-proc",
+        &[
+            // A tool's command beside its wrapper.
+            "proc get_cells {} {}\nget_cell x\n",
+            "proc report_timings {} {}\nreport_timing\n",
+            "proc report_timing_all {} {}\nreport_timing\n",
+            "proc my_report_timing {} {}\nreport_timing\n",
+            "proc write_sdf2 {} {}\nwrite_sdf\n",
+            "proc write_sdf {} {}\nwrite_sdc\n",
+            "proc set_block {} {}\nset_clock a\n",
+            "proc report_stack {} {}\nreport_slack\n",
+            "proc place_cells {} {}\nplace_cello\n",
+            // More than once, or a word of the file.
+            "proc report_summary {} {}\nreport_sumary\nreport_sumary\n",
+            "proc report_summary {} {}\n# report_sumary is the tool's\nreport_sumary\n",
+            "proc report_summary {} {}\nset sumary 1\nreport_sumary\n",
+            "proc report_summary {} {}\nif {[info commands report_sumary] ne {}} {report_sumary}\n",
+            // A built-in is nearer.
+            "proc foreach2 {} {}\nforeahc x {} {}\n",
+            // Words of their own.
+            "proc flush_x {} {}\nproc clean {} {}\nclear\n",
+            // Another namespace's proc isn't what the call would run.
+            "proc flow::helper {} {}\nnamespace eval other {helpr}\n",
+            // What `unknown-command` leaves alone.
+            "proc report_summary {} {}\nsource $f\nreport_sumary\n",
+            "proc report_summary {} {}\nload libx.so\nreport_sumary\n",
+            "proc report_summary {} {}\nproc p {} {report_sumary}\nsource $f\np\n",
+            "proc report_summary {} {}\nproc unknown args {}\nreport_sumary\n",
+            "proc report_summary {} {}\nproc report_$x {} {}\nreport_sumary\n",
+            "proc report_summary {} {}\ninterp alias {} report_sumary {} x\nreport_sumary\n",
+            "proc report_summary {} {}\nproc my_tool body {}\nmy_tool {report_sumary}\n",
+            "proc report_summary {} {}\nif 0 {report_sumary}\n",
+            "proc report_summary {} {}\n$report_sumary\n",
         ],
     );
 }

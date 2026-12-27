@@ -13,6 +13,7 @@ use plume_signatures::Registry;
 use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
 
 use crate::rules::methods::MethodFacts;
+use crate::rules::near_miss::Names;
 use crate::rules::rule;
 use crate::rules::unknown_command::{Unknown, unknown_names};
 use crate::{Diagnostic, Fix, LintOptions, Severity};
@@ -47,6 +48,8 @@ pub(crate) struct Ctx<'a> {
     procs: RefCell<HashMap<String, HashMap<String, Rc<Resolved>>>>,
     /// The answer for a command that is no call of a proc.
     no_proc: Rc<Resolved>,
+    /// [`Ctx::names`], gathered at their first use.
+    names: OnceCell<Names>,
     /// [`Ctx::unknown_names`], found at their first use.
     unknown_names: OnceCell<Rc<[Unknown]>>,
     diagnostics: Vec<Diagnostic>,
@@ -80,6 +83,7 @@ impl<'a> Ctx<'a> {
             method_facts: MethodFacts::default(),
             procs: RefCell::default(),
             no_proc: Rc::new(Resolved::Nothing),
+            names: OnceCell::new(),
             unknown_names: OnceCell::new(),
             diagnostics: Vec::new(),
         }
@@ -318,6 +322,11 @@ impl<'a> Ctx<'a> {
         *self.computed_names.get_or_init(|| {
             self.context.computes_command_names() || command_facts(self.model).unknown_handler
         })
+    }
+
+    /// The names in the file's text.
+    pub(crate) fn names(&self) -> &Names {
+        self.names.get_or_init(|| Names::new(self.text))
     }
 
     /// The commands and math functions the file calls that nothing defines.

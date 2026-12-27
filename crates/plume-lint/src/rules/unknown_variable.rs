@@ -8,7 +8,7 @@
 use plume_analysis::{Guard, ScopeKind, VarEvent, VarEventKind};
 
 use super::flow::Flow;
-use super::misspelled_variable::{Names, Near, meant};
+use super::misspelled_variable::{Near, meant};
 use super::var_names::{Declared, ScopeNames, classes_by_name, declared, has_definer, scope_names};
 use crate::context::Ctx;
 use crate::{Severity, TCL_GLOBALS};
@@ -28,8 +28,6 @@ pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
     let classes = classes_by_name(model);
     let flow = Flow { model };
-    // The names in the file's text, gathered at their first use.
-    let mut text = None;
     for names in scope_names(model) {
         let s = names.scope;
         // Global and namespace code may read what other files set: it is
@@ -37,12 +35,12 @@ pub(crate) fn run(cx: &mut Ctx) {
         // Unknown params and methods of classes plume can't read are
         // dynamic.
         if !model.is_proc_like(s) {
-            global_scope(cx, &flow, &names, &mut text);
+            global_scope(cx, &flow, &names);
             continue;
         }
         let declared = declared(cx, &classes, s);
         if cx.dynamic_writes(s) {
-            unseen_writes(cx, &flow, &names, &declared, &mut text);
+            unseen_writes(cx, &flow, &names, &declared);
             continue;
         }
         for (name, events) in &names.names {
@@ -62,20 +60,14 @@ pub(crate) fn run(cx: &mut Ctx) {
 /// A proc-like scope where variables may be created that plume can't see: a
 /// read of a variable that nothing in it defines is a warning when the name is
 /// one the scope has, [misspelled](meant).
-fn unseen_writes(
-    cx: &mut Ctx,
-    flow: &Flow,
-    names: &ScopeNames,
-    declared: &Declared,
-    text: &mut Option<Names>,
-) {
+fn unseen_writes(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, declared: &Declared) {
     let mut near = None;
     for (name, events) in &names.names {
         if has_definer(names, declared, name) || provided(cx, name) {
             continue;
         }
         for event in events {
-            misspelled(cx, flow, names, &mut near, text, event);
+            misspelled(cx, flow, names, &mut near, event);
         }
     }
 }
@@ -89,7 +81,7 @@ fn unseen_writes(
 /// tool may set several variables together.
 ///
 /// [`FileContext::global_defined`]: plume_analysis::FileContext::global_defined
-fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option<Names>) {
+fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames) {
     let model = cx.model;
     let s = names.scope;
     let namespace = match &model.scopes[s].kind {
@@ -108,7 +100,7 @@ fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option
             if unknown && may_fail(cx, flow, event) && !guarded(cx, event) {
                 report(cx, event, name);
             } else {
-                misspelled(cx, flow, names, &mut near, text, event);
+                misspelled(cx, flow, names, &mut near, event);
             }
         }
     }
@@ -131,13 +123,12 @@ fn misspelled<'n>(
     flow: &Flow,
     names: &ScopeNames<'n>,
     near: &mut Option<Near<'n>>,
-    text: &mut Option<Names>,
     event: &VarEvent,
 ) {
     if !may_fail(cx, flow, event) || tested(cx, event) {
         return;
     }
-    let Some(meant) = meant(cx, names, near, text, event) else {
+    let Some(meant) = meant(cx, names, near, event) else {
         return;
     };
     let name = &event.name;

@@ -76,6 +76,7 @@ quiet").
 | [`command-args`](#command-args) | error | minimal | |
 | [`abbreviated-name`](#abbreviated-name) | warning | strict | yes |
 | [`unknown-command`](#unknown-command) | warning (some errors) | strict (errors: standard) | |
+| [`misspelled-proc`](#misspelled-proc) | warning | standard | |
 | [`redefined-builtin`](#redefined-builtin) | warning | standard | |
 | [`proc-redefined`](#proc-redefined) | warning | standard | |
 | [`dynamic-code`](#dynamic-code) | warning | strict | |
@@ -456,8 +457,11 @@ It stays an ordinary unknown command, for `strict`, when the name:
 - is a command of an EDA tool, Tk, Unix or a later Tcl, or a plain word
   (`edit`, `flash`, `chain`, `clone`, `upload`);
 - is one that the file asks about with `info commands` or `info procs`;
-- is close only to a command of your project or of a package: a wrapper is
-  often named almost like the command it wraps.
+- is close only to a command of a package.
+
+A name that is one slip away from a proc of your project is
+[`misspelled-proc`](#misspelled-proc)'s, and reported here only while that rule
+is off.
 
 An `else` or `elseif` on a line of its own is a command to Tcl, which ends the
 script there, so it is an error too when an `if` is the command before it:
@@ -492,6 +496,38 @@ name or handles unknown commands (`proc unknown`).
   unknown`, or creates a proc, rename, or alias with a computed name, or
   when any file it sees does one of these or has a command from the first
   bullet.
+
+## `misspelled-proc`
+
+**Severity:** warning. **Mode:** standard.
+
+Reports a call of a command that nothing defines and whose name is one slip away
+from a proc of the file, or of a file it sees:
+
+```tcl
+proc report_summary {design} {...}
+
+report_sumary $top    ;# unknown command "report_sumary"; did you mean "report_summary"?
+```
+
+A tool has commands that plume doesn't know, and a wrapper is often named almost
+like the command it wraps. So the rule takes only a name that nobody can have
+meant, by the conditions for
+[misspelled variables](#unknown-variable):
+- the file writes it once, comments and strings included, and no other file it
+  sees calls it;
+- one word of it differs, by one letter, with the same first and last letter
+  and at least 4 letters (`get_cell` and `get_cells`, or `write_sdc` and
+  `write_sdf`, are two names), and it isn't a word that scripts use, nor in
+  another name of the file;
+- the right name, in its place, would run the proc.
+
+**Stays quiet** wherever [`unknown-command`](#unknown-command) does: after a
+`source` that plume can't follow, for example, and for a name that is closer to
+a built-in Tcl command, which that rule reports.
+
+If the name is a command of your tool, a [signature file](signatures.md) or a
+`noqa` comment says so.
 
 ## `redefined-builtin`
 

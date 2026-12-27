@@ -10,7 +10,7 @@
 A Tcl 8.6 linter, formatter and language server, written in Rust.
 
 - **Finds mistakes before the script runs:** syntax errors, wrong arguments,
-  unknown variables, missing packages and more, in [32 rules](docs/rules.md).
+  unknown variables, missing packages and more, in [33 rules](docs/rules.md).
 - **Follows your project:** `source` and `package require` across files and
   repositories, with TclOO classes.
 - **Stays quiet when unsure:** it would rather miss a mistake than report

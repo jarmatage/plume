@@ -11,3 +11,4 @@
 112:17 misplaced-comment "#" starts an argument here, not a comment; use ";#"
 117:46 comment-continuation comment ends in "\", so the next line is part of the comment
 120:21 expr-syntax missing operand
+122:1 misspelled-proc unknown command "::util::histgoram"; did you mean "::util::histogram"?

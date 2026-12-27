@@ -17,8 +17,9 @@ mod literal_args;
 pub(crate) mod methods;
 mod misplaced_comment;
 mod missing_dollar;
+mod misspelled_proc;
 mod misspelled_variable;
-mod near_miss;
+pub(crate) mod near_miss;
 mod package_not_found;
 mod possibly_unset_variable;
 mod proc_params;
@@ -101,6 +102,7 @@ pub const RULES: &[RuleMeta] = &[
     meta("command-args", Error, Minimal, false),
     meta("abbreviated-name", Warning, Strict, true),
     meta("unknown-command", Warning, Strict, false).errors_in(Standard),
+    meta("misspelled-proc", Warning, Standard, false),
     meta("redefined-builtin", Warning, Standard, false),
     meta("proc-redefined", Warning, Standard, false),
     meta("dynamic-code", Warning, Strict, false),
@@ -177,6 +179,7 @@ const RUNNERS: &[(&str, Runner)] = &[
     ("command-args", command_args::run),
     ("abbreviated-name", abbreviated_name::run),
     ("unknown-command", unknown_command::run),
+    ("misspelled-proc", misspelled_proc::run),
     ("redefined-builtin", redefined_builtin::run),
     ("proc-redefined", proc_redefined::run),
     ("dynamic-code", dynamic_code::run),

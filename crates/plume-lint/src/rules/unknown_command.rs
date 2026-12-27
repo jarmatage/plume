@@ -1,7 +1,8 @@
 //! `unknown-command`: a call of a name that nothing in the file, the bundled
 //! signatures or the visible files of the workspace defines, a math function
 //! of an expression included. A name that is all but a Tcl command's is an
-//! error, from `standard` on; any other is a warning in `strict`.
+//! error, from `standard` on; any other is a warning in `strict`, but for a
+//! misspelled proc of the project, which is `misspelled-proc`'s.
 //!
 //! The rule goes quiet from the first command that may define commands it
 //! can't see (a stop of [`command_facts`]): a `source`, `load` or unbundled
@@ -24,6 +25,7 @@ use plume_signatures::math_arity;
 use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
 
 use super::expr_nodes::{Functions, expr_nodes, function_name};
+use super::misspelled_proc;
 use super::near_miss::{Slip, ends_alike, slip};
 use crate::Severity;
 use crate::context::Ctx;
@@ -37,7 +39,7 @@ const MIN_NAME: usize = 4;
 /// Real commands, and names a helper may well have, one slip away from a Tcl
 /// command: of EDA tools and simulators, on-chip debuggers, Tk, Expect, later
 /// versions of Tcl, Unix, and plain English.
-const OTHER_COMMANDS: &[&str] = &[
+pub(super) const OTHER_COMMANDS: &[&str] = &[
     "alter", "care", "cast", "chain", "clan", "click", "cloak", "cloc", "clone", "coach", "diet",
     "duct", "edit", "emit", "even", "evil", "exist", "fill", "find", "fine", "fire", "five",
     "flash", "foment", "form", "goal", "into", "last", "lead", "leap", "least", "lest", "link",
@@ -50,19 +52,21 @@ const OTHER_COMMANDS: &[&str] = &[
 /// A command or math function that is called and that nothing defines.
 pub(crate) struct Unknown {
     /// The name in the call.
-    range: TextRange,
-    name: String,
-    what: What,
+    pub(super) range: TextRange,
+    pub(super) name: String,
+    pub(super) what: What,
 }
 
 /// What is known of an [`Unknown`] name.
-enum What {
+pub(super) enum What {
     /// A math function.
     Function,
     /// The `else` or `elseif` of an `if` that ended on a line above.
     Stray,
     /// The built-in Tcl command it misspells.
     Builtin(String),
+    /// The proc it misspells, which is [`misspelled_proc`]'s to report.
+    Proc(String),
     /// Nothing.
     Other,
 }
@@ -84,6 +88,7 @@ pub(crate) fn run(cx: &mut Ctx) {
                 Severity::Error,
                 format!("unknown command \"{name}\"; did you mean \"{meant}\"?"),
             ),
+            What::Proc(_) => continue,
             What::Other => (Severity::Warning, format!("unknown command \"{name}\"")),
         };
         cx.report_with_severity(RULE, severity, *range, message, None);
@@ -104,6 +109,8 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
         .map(|(id, _)| *id)
         .find(|&id| !resolved.contains(&model.commands[id].node.text_range()));
     let all = !facts.commands.unknown_handler && !cx.context.commands_unknowable;
+    // Without that rule, a misspelled proc is any unknown command.
+    let procs = cx.options.rules.contains(misspelled_proc::RULE);
     let mut functions = Functions::default();
     let mut asked = None;
     let mut strays = HashSet::new();
@@ -130,15 +137,26 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
         {
             continue;
         }
+        let mut asked_for = || {
+            asked
+                .get_or_insert_with(|| asked_for(model))
+                .contains(tail(name))
+        };
         let what = if stray {
             strays.insert(id);
             What::Stray
-        } else if let Some(meant) = misspelled(cx, name)
-            && !asked
-                .get_or_insert_with(|| asked_for(model))
-                .contains(name.as_str())
+        } else if let Some(meant) = misspelled(cx, name) {
+            if asked_for() {
+                What::Other
+            } else {
+                What::Builtin(meant.to_owned())
+            }
+        } else if procs
+            && let Some(meant) =
+                misspelled_proc::meant(cx, name, |meant| facts.is_proc(cx, command, meant))
+            && !asked_for()
         {
-            What::Builtin(meant.to_owned())
+            What::Proc(meant)
         } else {
             What::Other
         };
@@ -199,9 +217,8 @@ fn unknown_functions(
     }
 }
 
-/// The built-in Tcl command that `name` misspells. Never a proc of the
-/// project: a wrapper is often named almost like the command it wraps, and
-/// for the same reason a name that is a built-in with another end (`putsx`,
+/// The built-in Tcl command that `name` misspells. A wrapper is often named
+/// almost like the command it wraps, so a name that is a built-in with another end (`putsx`,
 /// `exec2`) misspells none.
 fn misspelled<'c>(cx: &Ctx<'c>, name: &str) -> Option<&'c str> {
     let long = |name: &str| name.len() >= MIN_NAME;
@@ -267,6 +284,13 @@ impl<'m> Facts<'m> {
             facts.proc_tails.insert(tail(q));
         }
         facts
+    }
+
+    /// Whether a call of `name` in the place of `command` would run a proc of
+    /// the file or of one it sees.
+    fn is_proc(&self, cx: &Ctx, command: &Command, name: &str) -> bool {
+        (self.proc_tails.contains(tail(name)) && self.is_known(cx, command, name))
+            || (cx.context.has_proc(tail(name)) && cx.workspace_knows(command, name))
     }
 
     /// Whether a call of `name` is a call of something the file defines.

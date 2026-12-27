@@ -3123,3 +3123,27 @@ fn stray_else_in_a_workspace() {
         assert_eq!(main(b), [] as [&str; 0], "{b}");
     }
 }
+
+/// A misspelled proc of another file; a name that a second file calls is a
+/// command of the tool.
+#[test]
+fn misspelled_procs_of_other_files() {
+    const R: &str = "misspelled-proc";
+    const LIB: &str = "proc report_summary {} {}\n";
+    const MAIN: &str =
+        "source [file join [file dirname [info script]] b.tcl]\nproc p {} {report_sumary}\n";
+    let main = |b: &str| ws_findings(&[("/w/a.tcl", MAIN), ("/w/b.tcl", b)], "/w/a.tcl", R);
+    let found = ["2:12 unknown command \"report_sumary\"; did you mean \"report_summary\"?"];
+    assert_eq!(main(LIB), found);
+    assert_eq!(main(&format!("{LIB}report_timing\n")), found);
+    for b in [
+        "proc report_other {} {}\n",
+        "proc report_summary {} {}\nreport_sumary\n",
+        "proc report_summary {} {report_sumary}\n",
+        "proc report_summary {} {}\nproc report_sumary {} {}\n",
+        "proc report_summary {} {}\nsource $f\n",
+        "namespace eval lib {proc report_summary {} {}}\n",
+    ] {
+        assert_eq!(main(b), [] as [&str; 0], "{b}");
+    }
+}
