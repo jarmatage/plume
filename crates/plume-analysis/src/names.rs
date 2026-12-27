@@ -48,15 +48,27 @@ pub fn tail(name: &str) -> &str {
 /// namespace variable) or its base name is empty (`""`, `(x)`).
 #[must_use]
 pub fn var_name_parts(literal: &str) -> Option<(String, bool)> {
-    // Tcl reads `name(index)` only when the last char is `)`.
-    let (base, element) = match literal.find('(') {
-        Some(open) if literal.ends_with(')') => (&literal[..open], true),
-        _ => (literal, false),
-    };
+    let (base, element) = array_parts(literal);
     if base.is_empty() || base.contains("::") {
         return None;
     }
     Some((base.to_owned(), element))
+}
+
+/// [`var_name_parts`] of a name that starts with `::`, which it keeps.
+pub(crate) fn qualified_name_parts(literal: &str) -> Option<(String, bool)> {
+    let (base, element) = array_parts(literal);
+    let named = base.strip_prefix("::").is_some_and(|name| !name.is_empty());
+    named.then(|| (base.to_owned(), element))
+}
+
+/// A variable name without its index, and whether it has one. Tcl reads
+/// `name(index)` only when the last char is `)`.
+fn array_parts(literal: &str) -> (&str, bool) {
+    match literal.find('(') {
+        Some(open) if literal.ends_with(')') => (&literal[..open], true),
+        _ => (literal, false),
+    }
 }
 
 /// Whether `s` matches `^[A-Za-z_][A-Za-z0-9_]*$`.

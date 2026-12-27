@@ -19,7 +19,7 @@ mod possible;
 mod reach;
 
 use names::{
-    Named, as_data, braced_names, data_commands, in_structure, links, list_is_literal,
+    Named, as_data, braced_names, data_commands, in_structure, links, list_is_literal, list_names,
     name_literal, subst_name, var_name, writes,
 };
 pub(crate) use names::{computes_argument, keyed_base, var_list_names};
@@ -74,6 +74,7 @@ pub(crate) fn add_events(
         registry,
         shadow,
         found: Vec::new(),
+        qualified: Vec::new(),
         flags: vec![Flags::default(); model.scopes.len()],
         possible_scripts: Vec::new(),
         possible_commands: Vec::new(),
@@ -82,10 +83,11 @@ pub(crate) fn add_events(
     cx.params(owners);
     let data = data_commands(cx.model);
     for (id, &is_data) in data.iter().enumerate() {
-        let start = cx.found.len();
+        let start = (cx.found.len(), cx.qualified.len());
         cx.command(id);
         if is_data {
-            for event in &mut cx.found[start..] {
+            let own = cx.found[start.0..].iter_mut();
+            for event in own.chain(&mut cx.qualified[start.1..]) {
                 as_data(event);
             }
         }
@@ -99,6 +101,7 @@ pub(crate) fn add_events(
     let linked_from_callers = cx.linked_from_callers();
     let Events {
         found: mut events,
+        mut qualified,
         flags,
         possible_scripts,
         possible_commands,
@@ -106,6 +109,7 @@ pub(crate) fn add_events(
         ..
     } = cx;
     events.sort_by_key(|e| e.range.start());
+    qualified.sort_by_key(|e| e.range.start());
     for (scope, f) in model.scopes.iter_mut().zip(flags) {
         scope.dynamic_writes = f.writes;
         scope.dynamic_reads = f.reads;
@@ -113,6 +117,7 @@ pub(crate) fn add_events(
         scope.guarded = f.guarded;
     }
     model.events = events;
+    model.qualified_events = qualified;
     model.possible_scripts = possible_scripts;
     model.possible_commands = possible_commands;
     model.reconfigured.extend(reconfigured);
@@ -147,6 +152,8 @@ struct Events<'a> {
     registry: &'a Registry,
     shadow: &'a Shadow,
     found: Vec<VarEvent>,
+    /// [`FileModel::qualified_events`].
+    qualified: Vec<VarEvent>,
     flags: Vec<Flags>,
     /// Every script [`Events::parse_possible`] parsed.
     possible_scripts: Vec<PossibleScript>,
@@ -177,7 +184,13 @@ impl Events<'_> {
         range: TextRange,
         definite: bool,
     ) {
-        self.found.push(VarEvent {
+        // No name of a scope has a `::`.
+        let events = if name.starts_with("::") {
+            &mut self.qualified
+        } else {
+            &mut self.found
+        };
+        events.push(VarEvent {
             scope: self.model.commands[command].scope,
             name,
             kind,
@@ -198,8 +211,10 @@ impl Events<'_> {
         shape: VarShape,
         range: TextRange,
     ) {
+        let start = (self.found.len(), self.qualified.len());
         self.push(command, name, kind, shape, range);
-        if let Some(event) = self.found.last_mut() {
+        let own = self.found[start.0..].iter_mut();
+        for event in own.chain(&mut self.qualified[start.1..]) {
             event.guessed = true;
         }
     }
@@ -369,7 +384,7 @@ impl Events<'_> {
         let range = c.words[i].text_range();
         let path: Vec<&str> = path.iter().map(String::as_str).collect();
         let (name, element) = match var_name(&path, &c.words[i], &c.shapes[i]) {
-            Named::Local(name, element) => (name, element),
+            Named::Local(name, element) | Named::Qualified(name, element) => (name, element),
             // A dynamic name's flags are `abstains`'.
             Named::NotLocal | Named::Dynamic => return,
         };
@@ -442,7 +457,7 @@ impl Events<'_> {
         let Some(literal) = c.shapes[i].literal.as_deref() else {
             return;
         };
-        for (name, element, range) in var_list_names(&c.words[i], literal) {
+        for (name, element, range) in list_names(&c.words[i], literal) {
             let shape = if element {
                 VarShape::Element
             } else {

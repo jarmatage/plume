@@ -176,7 +176,7 @@ impl Ctx<'_> {
     }
 
     /// Whether nothing catches the errors of command `id`.
-    fn uncaught(&self, id: CommandId) -> Result<(), Doubt> {
+    pub(super) fn uncaught(&self, id: CommandId) -> Result<(), Doubt> {
         self.catcher(id).map_or(Ok(()), |c| Err(Doubt::Caught(c)))
     }
 
@@ -316,12 +316,6 @@ impl Ctx<'_> {
         own.chain(possible)
             .find(|(path, shapes, _)| gives(path, shapes))
             .map(|(_, _, command)| command.node.text_range())
-    }
-
-    /// Whether `command` is in a script that is data passed to a proc, not
-    /// code ([`Ctx::data_of`]).
-    pub(crate) fn is_data(&self, command: &Command) -> bool {
-        self.data_of(command).is_some()
     }
 
     /// The command that `command` is data of: a call of a proc (or of another

@@ -40,6 +40,16 @@ impl<'a> Ctx<'a> {
     }
 
     pub(super) fn misspelled_variable(&self, read: &VarEvent) -> Result<(), Doubt> {
+        // A global that the file names so is the same in every body.
+        if let Some(name) = read.name.strip_prefix("::") {
+            self.here(read.command)?;
+            self.uncaught(read.command)?;
+            self.code(read.command)?;
+            if self.context.global_named_elsewhere(name) {
+                return Err(Doubt::NamedElsewhere);
+            }
+            return Ok(());
+        }
         self.here(read.command)?;
         self.may_fail(read)?;
         self.untested(read)?;
@@ -53,7 +63,7 @@ impl<'a> Ctx<'a> {
             if self.context.may_be_set_in_callers(&read.name) {
                 return Err(Doubt::SetInCallers);
             }
-        } else if self.context.sourced_in_proc {
+        } else if self.sourced_in_proc() {
             // The file's variables are those of a proc body.
             return Err(Doubt::SourcedInProc);
         }
@@ -316,6 +326,12 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Whether a proc sources the file, whose global code then sets variables of
+    /// the proc.
+    pub(crate) fn sourced_in_proc(&self) -> bool {
+        self.context.sourced_in_proc
+    }
+
     /// Whether `event` gives its variable a value under a name written out, in
     /// this interpreter. In a body a parameter and any link do too: the body
     /// means the variable, whether or not it is set by then.
@@ -377,11 +393,6 @@ impl<'a> Ctx<'a> {
     pub(super) fn catcher(&self, id: CommandId) -> Option<CommandId> {
         let command = self.model.commands.get(id)?;
         self.catcher_in(&command.run_chain, command.node.text_range().start())
-    }
-
-    /// Whether the errors of command `id` are caught ([`Ctx::catcher`]).
-    pub(crate) fn caught_command(&self, id: CommandId) -> bool {
-        self.catcher(id).is_some()
     }
 
     /// The command of `chain`, the last one aside, that catches the errors

@@ -8,7 +8,6 @@
 use plume_analysis::{ScopeKind, VarEvent, VarEventKind};
 
 use super::flow::Flow;
-use super::misspelled_global;
 use super::misspelled_variable::{Near, meant};
 use crate::Severity;
 use crate::context::{Claim, Ctx, ScopeNames, SetBy};
@@ -25,15 +24,12 @@ pub(crate) fn run(cx: &mut Ctx) {
             global_scope(cx, names);
         }
     }
-    for (range, name, meant) in misspelled_global::misspelled(cx) {
-        if !cx.provided(&name) {
-            cx.report_with_severity(
-                RULE,
-                Severity::Warning,
-                range,
-                format!("can't read \"::{name}\": no such variable; did you mean \"::{meant}\"?"),
-                None,
-            );
+    // A global that nothing the file sets has the name of may be another
+    // file's: only a misspelled one is a mistake.
+    let mut near = None;
+    for read in &model.qualified_events {
+        if read.kind == VarEventKind::Read {
+            misspelled(cx, &mut near, Near::of_globals, read);
         }
     }
 }
@@ -54,7 +50,7 @@ fn body<'n>(cx: &mut Ctx<'n>, flow: &Flow, names: &ScopeNames<'n>) {
             let sure = report(cx, &Claim::UnsetLocal(read), read);
             // A name that the scope may set isn't misspelled.
             if !sure && matches!(variable.set_by, SetBy::Nothing) && !declared.may_declare(name) {
-                misspelled(cx, names, &mut near, read);
+                misspelled(cx, &mut near, |cx| Near::of_scope(cx, names), read);
             }
         }
     }
@@ -107,7 +103,7 @@ fn global_scope<'n>(cx: &mut Ctx<'n>, names: &ScopeNames<'n>) {
         for read in reads(&variable.events) {
             let sure = report(cx, &Claim::UnsetGlobal(read), read);
             if !sure && matches!(variable.set_by, SetBy::Nothing) {
-                misspelled(cx, names, &mut near, read);
+                misspelled(cx, &mut near, |cx| Near::of_scope(cx, names), read);
             }
         }
     }
@@ -118,22 +114,24 @@ fn reads<'e>(events: &[&'e VarEvent]) -> impl Iterator<Item = &'e VarEvent> {
     reads.copied()
 }
 
-/// Warns of `read` when it reads a variable of the scope of `names` under a
-/// [misspelled](meant) name.
+/// Warns of `read` when it reads a variable of `near`, which `sets` makes at
+/// its first use, under a [misspelled](meant) name.
 fn misspelled<'n>(
     cx: &mut Ctx<'n>,
-    names: &ScopeNames<'n>,
     near: &mut Option<Near<'n>>,
+    sets: impl FnOnce(&Ctx<'n>) -> Near<'n>,
     read: &VarEvent,
 ) {
     let name = &read.name;
     if cx.provided(name) {
         return;
     }
-    let Some(meant) = meant(cx, names, near, read) else {
+    let Some(meant) = meant(cx, near, || sets(cx), read) else {
         return;
     };
-    let message = || format!("can't read \"{name}\": no such variable; did you mean \"{meant}\"?");
+    let global = if name.starts_with("::") { "::" } else { "" };
+    let message =
+        || format!("can't read \"{name}\": no such variable; did you mean \"{global}{meant}\"?");
     match cx.sure(&Claim::MisspelledVariable(read)) {
         Ok(()) => {
             cx.report_with_severity(RULE, Severity::Warning, read.range, message(), None);

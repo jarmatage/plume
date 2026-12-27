@@ -6,7 +6,7 @@ use plume_syntax::{
 };
 
 use crate::model::{FileModel, Param, Target, VarEvent, VarEventKind, VarShape};
-use crate::names::{is_identifier, tail, var_name_parts};
+use crate::names::{is_identifier, qualified_name_parts, tail, var_name_parts};
 
 /// How many frames up an `upvar` (or `uplevel`) with these words reaches,
 /// [`u8::MAX`] for any number, and the index of its first word after the
@@ -80,7 +80,10 @@ pub(super) fn writes(r: VarRef) -> bool {
 pub(super) enum Named {
     /// A local variable, and whether the word names one of its elements.
     Local(String, bool),
-    /// A namespace variable, or no valid name.
+    /// A namespace variable whose name starts with `::`, which it keeps, and
+    /// whether the word names one of its elements.
+    Qualified(String, bool),
+    /// Another namespace variable, or no valid name.
     NotLocal,
     /// A name plume can't read.
     Dynamic,
@@ -108,8 +111,11 @@ pub(super) fn var_name(path: &[&str], word: &SyntaxNode, shape: &WordShape) -> N
     } else {
         literal
     };
-    match var_name_parts(name) {
-        Some((name, element)) => Named::Local(name, element),
+    if let Some((name, element)) = var_name_parts(name) {
+        return Named::Local(name, element);
+    }
+    match qualified_name_parts(name) {
+        Some((name, element)) => Named::Qualified(name, element),
         None => Named::NotLocal,
     }
 }
@@ -172,10 +178,17 @@ pub(super) fn bare_var_name(word: &SyntaxNode, shape: &WordShape) -> Option<Stri
     is_identifier(&name).then_some(name)
 }
 
+/// [`list_names`] without the namespace variables.
+pub(crate) fn var_list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, bool, TextRange)> {
+    let mut names = list_names(word, literal);
+    names.retain(|(name, ..)| !name.starts_with("::"));
+    names
+}
+
 /// The variables a `VarList` word with literal `literal` names: the first
 /// field of each element, whether it's an array element, and where the
 /// element is (the whole word when the tree doesn't show it).
-pub(crate) fn var_list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, bool, TextRange)> {
+pub(super) fn list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, bool, TextRange)> {
     let Some(items) = split_list(literal) else {
         return Vec::new();
     };
@@ -189,7 +202,8 @@ pub(crate) fn var_list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, b
         let Some(first) = split_list(item).and_then(|f| f.into_iter().next()) else {
             continue;
         };
-        let Some((name, element)) = var_name_parts(&first) else {
+        let Some((name, element)) = var_name_parts(&first).or_else(|| qualified_name_parts(&first))
+        else {
             continue;
         };
         let range = elements
@@ -208,13 +222,15 @@ pub(super) fn is_word(kind: SyntaxKind) -> bool {
 }
 
 /// The variable a `VAR_SUBST` reads, and whether it's an array element.
-/// `None` for namespace variables.
+/// Of the namespace variables only those whose name starts with `::`, which it
+/// keeps.
 pub(super) fn subst_name(node: &SyntaxNode) -> Option<(String, bool)> {
     let name = node
         .children_with_tokens()
         .filter_map(SyntaxElement::into_token)
         .find(|t| t.kind() == SyntaxKind::VAR_NAME)?;
-    let (base, element) = var_name_parts(name.text())?;
+    let name = name.text();
+    let (base, element) = var_name_parts(name).or_else(|| qualified_name_parts(name))?;
     let indexed = node.children().any(|n| n.kind() == SyntaxKind::ARRAY_INDEX);
     Some((base, element || indexed))
 }

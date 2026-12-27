@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{events, model, scopes};
+use common::{described, events, model, scopes};
 use plume_analysis::Cause;
 
 #[track_caller]
@@ -1264,4 +1264,45 @@ fn causes() {
         "no class",
         "no class",
     );
+}
+
+/// The events of names that start with `::`, which are in no scope's list.
+#[test]
+fn qualified_events() {
+    for (src, expected) in [
+        ("puts $::a\nputs ${::b}", &["0 read ::a", "0 read ::b"][..]),
+        (
+            "puts $::a(1); puts $::a($i)",
+            &["0 read ::a()", "0 read ::a()"],
+        ),
+        ("proc p {} {puts $::ns::a}", &["1 read ::ns::a"]),
+        ("set ::a 1\nunset ::a", &["0 assign ::a", "0 unset ::a"]),
+        ("array set ::a {x 1}", &["0 assign ::a(*)"]),
+        ("foreach {x ::y} $l {}", &["0 write? ::y"]),
+        (
+            "if {[info exists ::a]} {expr {$::a}}",
+            &["0 exists ::a", "0 read ::a"],
+        ),
+        // Source order, though the inner command is looked at later.
+        (
+            "set ::a [set ::b]\nset ::c 1",
+            &[
+                "0 assign ::a",
+                "0 read ::b",
+                "0 mention ::b",
+                "0 assign ::c",
+            ],
+        ),
+        // A command plume can't see into, a relative name, no name, and the
+        // commands that link the local of the tail.
+        ("frob ::a", &[]),
+        ("set ns::a 1; puts $ns::b", &[]),
+        ("set :: 1", &[]),
+        ("proc p {} {global ::a; variable ::ns::b}", &[]),
+    ] {
+        let model = model(src);
+        assert_eq!(described(&model.qualified_events), expected, "{src}");
+        let local = model.events.iter().any(|e| e.name.starts_with("::"));
+        assert!(!local, "{src}");
+    }
 }

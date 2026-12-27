@@ -9,31 +9,31 @@
 
 use std::collections::HashMap;
 
-use plume_analysis::{CommandId, VarEvent, VarShape};
+use plume_analysis::{CommandId, VarEvent, VarEventKind, VarShape};
 use plume_syntax::TextSize;
 
 use super::flow::Flow;
 use super::near_miss::{MAX_NAME, is_name_char, misspelled_name};
 use crate::context::{Claim, Ctx, ScopeNames};
 
-/// The variable that is set in the scope of `names` before `read`,
-/// and that `read` misspells. `near` holds what the scope sets.
+/// The variable that is set before `read`, and that `read` misspells: one of
+/// `near`, which `sets` makes at its first use. Both names are without their
+/// `::`.
 pub(super) fn meant<'n>(
     cx: &Ctx<'n>,
-    names: &ScopeNames<'n>,
     near: &mut Option<Near<'n>>,
+    sets: impl FnOnce() -> Near<'n>,
     read: &VarEvent,
 ) -> Option<&'n str> {
-    let name = read.name.as_str();
-    // Each event is a mention.
-    if names.events(name).len() > 1
-        || name.len() > MAX_NAME
+    let name = plain(&read.name);
+    if name.len() > MAX_NAME
         || !name.chars().all(is_name_char)
         || !cx.worth_finding(&Claim::MisspelledVariable(read))
+        || !cx.names().once(name)
     {
         return None;
     }
-    let near = near.get_or_insert_with(|| Near::new(cx, names));
+    let near = near.get_or_insert_with(sets);
     let (meant, part) = near
         .candidates(name)
         .filter(|set| set.above(cx, read))
@@ -42,7 +42,7 @@ pub(super) fn meant<'n>(
 }
 
 /// Whether an event of this shape has to do with an array.
-pub(super) fn array(shape: VarShape) -> bool {
+fn array(shape: VarShape) -> bool {
     matches!(shape, VarShape::Element | VarShape::Array)
 }
 
@@ -88,11 +88,18 @@ impl<'n> Set<'n> {
         let start = read.range.start();
         set.is_some_and(|(at, by)| {
             let chain = cx.model.commands.get(read.command).map(|c| &c.chain);
-            at < start
+            // A body may be called at any time after a global is set.
+            let global = read.name.starts_with("::");
+            (at < start || (global && cx.model.is_proc_like(read.scope)))
                 && (chain.is_none_or(|chain| !chain.contains(&by))
                     || Flow { model: cx.model }.runs_script_at(by, start))
         })
     }
+}
+
+/// The name of a global without its `::`, and any other name as it is.
+pub(super) fn plain(name: &str) -> &str {
+    name.strip_prefix("::").unwrap_or(name)
 }
 
 /// What a scope sets, by what is left of each name without one of its
@@ -103,13 +110,44 @@ pub(super) struct Near<'n> {
 }
 
 impl<'n> Near<'n> {
-    fn new(cx: &Ctx, names: &ScopeNames<'n>) -> Near<'n> {
+    /// What the scope of `names` sets.
+    pub(super) fn of_scope(cx: &Ctx, names: &ScopeNames<'n>) -> Near<'n> {
+        let names = names.names.iter();
+        Near::new(cx, names.map(|(&name, v)| (name, v.events.as_slice())))
+    }
+
+    /// The globals that the file sets: `set x` in global code, `set ::x`
+    /// anywhere.
+    pub(super) fn of_globals(cx: &Ctx<'n>) -> Near<'n> {
+        let mut globals: HashMap<&str, Vec<&VarEvent>> = HashMap::new();
+        // Global code of a file sourced in a proc sets the proc's variables.
+        if !cx.sourced_in_proc() {
+            for (&name, variable) in &cx.scopes()[0].names {
+                globals.insert(name, variable.events.clone());
+            }
+        }
+        for event in &cx.model.qualified_events {
+            if matches!(event.kind, VarEventKind::Write { .. }) {
+                globals.entry(plain(&event.name)).or_default().push(event);
+            }
+        }
+        for events in globals.values_mut() {
+            events.sort_by_key(|e| e.range.start());
+        }
+        Near::new(cx, globals.iter().map(|(&name, e)| (name, e.as_slice())))
+    }
+
+    /// The variables that `events`, each name's in source order, set.
+    fn new<'e>(cx: &Ctx, events: impl Iterator<Item = (&'n str, &'e [&'n VarEvent])>) -> Near<'n>
+    where
+        'n: 'e,
+    {
         let mut by_rest: HashMap<String, Vec<_>> = HashMap::new();
-        for (&name, variable) in &names.names {
+        for (name, events) in events {
             if name.len() > MAX_NAME {
                 continue;
             }
-            if let Some(set) = Set::of(cx, name, &variable.events) {
+            if let Some(set) = Set::of(cx, name, events) {
                 for rest in rests(name) {
                     by_rest.entry(rest).or_default().push(set);
                 }

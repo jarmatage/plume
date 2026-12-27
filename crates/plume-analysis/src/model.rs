@@ -51,6 +51,11 @@ pub struct FileModel {
     /// `x` comes before the read that runs first. Rules that need run order
     /// (dominance) must allow for it.
     pub events: Vec<VarEvent>,
+    /// The events of names that start with `::`, which they keep: `$::x`,
+    /// `${::x}` and the names that commands plume can see into are given. Their
+    /// variables are in no scope of the file; [`VarEvent::scope`] is where the
+    /// command runs. In source order.
+    pub qualified_events: Vec<VarEvent>,
     /// The scripts parsed from braced words of commands plume can't see
     /// into, in the order they were parsed. `noqa` reads
     /// their comments.

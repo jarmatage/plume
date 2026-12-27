@@ -9,8 +9,9 @@ paths:
 - Commands inside an unknown command's braced argument are in
   `FileModel::possible_commands`, not `commands`. A new fact that makes plume
   stay quiet has to read both.
-- A name with `::` (`set ::o 1`, `unset ::y`) makes no `VarEvent`, so code built
-  on `FileModel::events` misses it: read the commands' binding roles too.
+- `FileModel::events` has no name with `::`. Those that start with one
+  (`set ::o 1`) are in `FileModel::qualified_events`; a relative `ns::x`, or a
+  `::x` given to a command plume can't see into, makes no event at all.
 - The corpus runs in `standard` only. A new case where plume leaves a command
   unresolved on purpose also needs an `unknown-command` test, or `strict` may
   report it.

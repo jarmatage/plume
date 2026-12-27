@@ -116,6 +116,7 @@ pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
             .collect(),
         receivers: HashMap::new(),
         events: Vec::new(),
+        qualified_events: Vec::new(),
         possible_scripts: Vec::new(),
         possible_commands: Vec::new(),
         proc_reach: Vec::new(),

@@ -16,7 +16,6 @@ mod line_length;
 mod literal_args;
 mod misplaced_comment;
 mod missing_dollar;
-mod misspelled_global;
 mod misspelled_proc;
 mod misspelled_variable;
 pub(crate) mod near_miss;

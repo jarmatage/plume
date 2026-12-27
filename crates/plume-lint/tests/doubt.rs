@@ -970,6 +970,35 @@ const VARIABLES: &[Row] = &[
             "proc p {cmd} {\n    set x [clock seconds]\n    $cmd\n}\n",
         )],
     ),
+    row(
+        "caught",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "set clock_period 2\ncatch {puts $::clock_perod}\n",
+        )],
+        "2:13 can't read \"::clock_perod\": no such variable; did you mean \"::clock_period\"? (\"catch\" on line 2 catches the error)",
+        &[("/w/a.tcl", "set clock_period 2\nputs $::clock_perod\n")],
+    ),
+    row(
+        "named-elsewhere",
+        "unknown-variable",
+        &[
+            ("/w/a.tcl", "set clock_period 2\nputs $::clock_perod\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\nset clock_perod 1\n",
+            ),
+        ],
+        "2:6 can't read \"::clock_perod\": no such variable; did you mean \"::clock_period\"? (another file has a variable of this name)",
+        &[
+            ("/w/a.tcl", "set clock_period 2\nputs $::clock_perod\n"),
+            (
+                "/w/main.tcl",
+                "source [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+    ),
 ];
 
 const TABLES: &[&[Row]] = &[COMMANDS, NAMES, CALLS, VARIABLES];
