@@ -79,6 +79,12 @@ dist target="x86_64-unknown-linux-musl":
 corpus: build
     sh scripts/corpus.sh
 
+# Print how many seeded typos plume catches (just typos --json slips.json)
+[positional-arguments]
+typos *args: build
+    @sh scripts/corpus.sh orfs openlane >&2 || true
+    @python3 scripts/typos.py "$@"
+
 # Compile the fuzz targets (needs a C++ compiler for libFuzzer)
 fuzz-build:
     cargo check --locked --manifest-path fuzz/Cargo.toml

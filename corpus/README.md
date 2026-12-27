@@ -39,3 +39,32 @@ it, under a `#` comment that says why it is true:
   for `dollar-in-name`).
 
 The order of the lines doesn't matter.
+
+## Measuring what plume catches
+
+The findings above show that plume stays quiet on working code. How many
+mistakes it finds is measured by
+
+    just typos
+
+which takes about a minute after the build. It puts one slip of the keyboard
+at a time (a letter dropped, doubled, replaced, or swapped with the next) into
+the flow scripts of `orfs` and `openlane`, 400 of each kind, and counts those
+that give a finding the file didn't have. The slips depend only on the scripts
+and `--seed`, so two builds are compared on the same ones; `--json FILE` writes
+each slip and what plume said of it. No check runs it: run it by hand before
+and after a change to a "did you mean" finding, or to what makes plume quiet.
+
+At 0.1.0, with the default seed:
+
+| Seeded typo | Slips | `standard` | `strict` |
+| --- | --- | --- | --- |
+| variable in a proc | 400 | 63.2% | 64.8% |
+| variable at top level | 400 | 34.0% | 39.2% |
+| built-in command | 400 | 26.8% | 63.5% |
+| call of a project proc | 400 | 1.2% | 65.2% |
+| dropped ] } or " | 400 | 97.2% | 97.8% |
+
+Another seed moves a figure by about three points. Some slips can't be told
+from a real name, so none of these can reach 100%: many of the missed built-in
+commands are misspellings of `set`, which is too short to compare.
