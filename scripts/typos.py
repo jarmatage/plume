@@ -122,7 +122,7 @@ def findings(script, text, mode, home):
     config = ROOT / "corpus" / f"{script.tree}.toml"
     cmd = [PLUME, "check", "--no-cache", "--jobs", "1", "--mode", mode, "--config", config]
     cmd += ["--format", "json", "--stdin-filename", script.name, "-"]
-    done = subprocess.run(
+    done = subprocess.run(  # noqa: PLW1510, the exit code is read below
         cmd, cwd=TREES[script.tree], env=env, input=text.encode(), capture_output=True, timeout=60
     )
     if done.returncode not in (0, 1):

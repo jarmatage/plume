@@ -328,7 +328,29 @@ pub struct Scope {
     /// doesn't know the class's declarations.
     pub class_dependent: bool,
     /// Commands whose expression calls `info exists` or `array exists`.
-    pub guarded: Vec<TextRange>,
+    pub guarded: Vec<Guard>,
+}
+
+/// A command whose expression calls `info exists` or `array exists`, so that
+/// what it reads may be there only on some paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Guard {
+    /// The whole command.
+    pub range: TextRange,
+    /// The variables it tests, an element as its array and without a leading
+    /// `::`; `None` when it computes a name, which may be any.
+    pub tested: Option<Vec<String>>,
+}
+
+impl Guard {
+    /// Whether the command may test the variable `name`.
+    #[must_use]
+    pub fn covers(&self, name: &str) -> bool {
+        let name = name.strip_prefix("::").unwrap_or(name);
+        self.tested
+            .as_ref()
+            .is_none_or(|tested| tested.iter().any(|t| t == name))
+    }
 }
 
 /// What a variable scope belongs to.

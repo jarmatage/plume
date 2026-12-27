@@ -318,7 +318,7 @@ fn event_reads(model: &FileModel, g: &mut GlobalFacts) {
             || scope
                 .guarded
                 .iter()
-                .any(|r| r.start() <= start && start < r.end())
+                .any(|g| g.range.start() <= start && start < g.range.end())
         {
             continue;
         }

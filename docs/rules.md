@@ -791,8 +791,11 @@ file plume sees.
   declarations aren't all literal in every file it sees, or that code plume
   can't read may add some to: the class may declare more variables
   elsewhere;
-- for reads inside a command whose expression calls `info exists` or
-  `array exists` (`if {[info exists x]} {...}`, with all its branches);
+- for reads of a variable inside a command whose expression asks `info exists`
+  or `array exists` for it (`if {[info exists x]} {...}`, with all its
+  branches), or for a computed name (`[info exists $name]`). For the errors in
+  global and namespace code, all other variables read in that command count as
+  asked for too, since a tool may set several together;
 - when a call may set the variable: a word that could be a variable name
   (bare, or quoted or braced without substitutions), passed to an unknown
   command, a proc of the file, `my`, or `next`, may be one the callee sets
@@ -847,8 +850,9 @@ A write covers a read when it runs first on every path:
   variables. `scan` and `binary scan` never count: they may set only some
   of their variables.
 
-**Stays quiet** wherever `unknown-variable` does, for reads inside a `catch`
-or a `try` with an error handler, and for class variables in methods.
+**Stays quiet** wherever `unknown-variable` does, for all reads inside a
+command whose expression calls `info exists`, for reads inside a `catch` or a
+`try` with an error handler, and for class variables in methods.
 
 ## `unused-variable`
 

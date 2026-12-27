@@ -4,7 +4,7 @@
 //! defines. In any other file, global or namespace code reads a
 //! name that is all but one the file sets: a warning, from `standard` on.
 
-use plume_analysis::{ScopeKind, VarEvent, VarEventKind};
+use plume_analysis::{Guard, ScopeKind, VarEvent, VarEventKind};
 
 use super::flow::Flow;
 use super::misspelled_variable::{Names, meant};
@@ -48,7 +48,7 @@ pub(crate) fn run(cx: &mut Ctx) {
                 continue;
             }
             for event in events {
-                if event.kind != VarEventKind::Read || guarded(cx, event) {
+                if event.kind != VarEventKind::Read || tested(cx, event) {
                     continue;
                 }
                 report(cx, event, name);
@@ -57,12 +57,13 @@ pub(crate) fn run(cx: &mut Ctx) {
     }
 }
 
-/// The global (scope 0) or namespace scope of `names`: an unguarded read
-/// of a variable that the scope doesn't define, and that Tcl or the settings
+/// The global (scope 0) or namespace scope of `names`: a read of a variable that the scope doesn't define, and that Tcl or the settings
 /// don't provide. It is an error when no visible file defines the variable,
 /// which takes a file whose global facts the workspace knows
 /// ([`FileContext::global_defined`]), and else a warning when the name is
 /// one the file sets, [misspelled](meant).
+/// The error leaves out every read in a command that asks `info exists`: a
+/// tool may set several variables together.
 ///
 /// [`FileContext::global_defined`]: plume_analysis::FileContext::global_defined
 fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option<Names>) {
@@ -87,16 +88,14 @@ fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option
                 .commands
                 .get(event.command)
                 .is_some_and(|c| c.placement.foreign);
-            if event.kind != VarEventKind::Read
-                || foreign
-                || guarded(cx, event)
-                || flow.caught(event)
-            {
+            if event.kind != VarEventKind::Read || foreign || flow.caught(event) {
                 continue;
             }
-            if unknown {
+            if unknown && !guarded(cx, event) {
                 report(cx, event, name);
-            } else if let Some(meant) = meant(cx, names, &mut near, text, event) {
+            } else if !tested(cx, event)
+                && let Some(meant) = meant(cx, names, &mut near, text, event)
+            {
                 cx.report_with_severity(
                     RULE,
                     Severity::Warning,
@@ -146,11 +145,21 @@ fn defined(cx: &Ctx, namespace: &str, name: &str) -> bool {
 
 /// Whether `event` is in a command whose expression calls `info exists`.
 fn guarded(cx: &Ctx, event: &VarEvent) -> bool {
+    guards(cx, event).next().is_some()
+}
+
+/// Whether one of those calls may ask for the variable of `event`.
+fn tested(cx: &Ctx, event: &VarEvent) -> bool {
+    guards(cx, event).any(|g| g.covers(&event.name))
+}
+
+/// The commands around `event` whose expression calls `info exists`.
+fn guards<'c>(cx: &Ctx<'c>, event: &VarEvent) -> impl Iterator<Item = &'c Guard> {
     let start = event.range.start();
     cx.model.scopes[event.scope]
         .guarded
         .iter()
-        .any(|g| g.start() <= start && start < g.end())
+        .filter(move |g| g.range.start() <= start && start < g.range.end())
 }
 
 fn report(cx: &mut Ctx, event: &VarEvent, name: &str) {

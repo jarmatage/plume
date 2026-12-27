@@ -76,6 +76,39 @@ fn unknown_variables_abstain() {
     );
 }
 
+/// `info exists` speaks for the variables it names, and in a proc for no other.
+#[test]
+fn info_exists_guards_what_it_tests() {
+    const R: &str = "unknown-variable";
+    for body in [
+        "if {[info exists ::env(A)]} {puts $clock_perod}",
+        "if {[info exists x]} {} else {puts $clock_perod}",
+        "if {[array exists x]} {puts $x(a)$clock_perod}",
+        "puts [expr {[info exists x] ? $clock_perod : 0}]",
+    ] {
+        let src = format!("proc p {{clock_period}} {{{body}}}\n");
+        let at = src.find("$clock_perod").unwrap() + 1;
+        check(
+            R,
+            &src,
+            &[&format!(
+                "1:{at} can't read \"clock_perod\": no such variable"
+            )],
+        );
+    }
+    clean(
+        R,
+        &[
+            "proc p {} {if {[info exists clock_perod]} {puts $clock_perod}}\n",
+            "proc p {n} {if {[info exists $n]} {puts $clock_perod}}\n",
+            "proc p {} {if {[info exists x] && [info exists y]} {puts $x$y}}\n",
+            "proc p {i} {if {[info exists opt($i)]} {puts $opt($i)}}\n",
+            "proc p {} {if {[info exists opt(a)]} {parray opt; puts $opt(b)}}\n",
+            "proc p {} {if {[info exists x]} {if {$x} {puts [list $x]}}}\n",
+        ],
+    );
+}
+
 /// Global and namespace code of a file on its own: only a name that is all
 /// but one the file sets is reported.
 #[test]
@@ -129,6 +162,13 @@ fn misspelled_top_level_variables() {
             "coreMargn",
             "coreMargin",
         ),
+        // A test of another name says nothing of this one.
+        (
+            "set clock_period 2\nif {[info exists x]} {puts $clock_perod}\n",
+            "2:28",
+            "clock_perod",
+            "clock_period",
+        ),
         // Names made of other pieces.
         (
             "set clock_period 2\nset run_$x 1\nset ${x}_dir 1\nputs $clock_perod\n",
@@ -157,7 +197,8 @@ fn misspelled_top_level_variables_abstain() {
             "set clock_period 2\nproc p {} {global clock_perod; set clock_perod 1}\nputs $clock_perod\n",
             "set clock_period 2\nputs $::clock_perod\n",
             // Guarded, caught, or another interpreter's.
-            "set clock_period 2\nif {[info exists x]} {puts $clock_perod}\n",
+            "set clock_period 2\nif {[info exists clock_perod]} {puts $clock_perod}\n",
+            "set clock_period 2\nif {[info exists $x]} {puts $clock_perod}\n",
             "set clock_period 2\ncatch {puts $clock_perod}\n",
             "set clock_period 2\ninterp eval child {puts $clock_perod}\n",
             // Set only later, only in another scope, or not for sure by

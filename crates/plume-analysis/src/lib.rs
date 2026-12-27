@@ -51,7 +51,7 @@ pub use build::{analyze, ensembles_own};
 pub use commands::{CommandFacts, Stop, command_facts};
 pub use complete::{Completion, CompletionKind, Completions};
 pub use model::{
-    ClassDef, Command, CommandId, Constructor, DynamicParts, FileModel, MethodDef, NameRef,
+    ClassDef, Command, CommandId, Constructor, DynamicParts, FileModel, Guard, MethodDef, NameRef,
     ObjectDef, Param, Placement, PossibleCommand, PossibleScript, ProcDef, ProcId, Reach, Scope,
     ScopeId, ScopeKind, TailCall, Target, UnresolvedClass, VarEvent, VarEventKind, VarShape,
     same_params,
