@@ -1,4 +1,5 @@
 use std::io::{self, Write};
+use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use similar::TextDiff;
 use crate::files::{Walk, collect_named};
 use crate::input::{InputArgs, Inputs, read_stdin, resolve_inputs, stdin_left_out};
 use crate::settings::Session;
+use crate::workers;
 use crate::{report, report_error};
 
 /// `1 file`, `0 files`, `2 files`.
@@ -142,7 +144,13 @@ fn summary(dry_run: bool, changed: usize, unchanged: usize, failed: usize) -> St
 }
 
 /// Run `plume format`; returns the process exit code.
-pub fn run_format(paths: &[PathBuf], check: bool, diff: bool, input: &InputArgs) -> i32 {
+pub fn run_format(
+    paths: &[PathBuf],
+    check: bool,
+    diff: bool,
+    input: &InputArgs,
+    jobs: Option<NonZeroUsize>,
+) -> i32 {
     let read = || {
         let inputs = resolve_inputs(paths, input)?;
         let mut session = Session::new(input)?;
@@ -162,31 +170,42 @@ pub fn run_format(paths: &[PathBuf], check: bool, diff: bool, input: &InputArgs)
     }
     let (stdin, sources, mut errors) = read_sources(inputs, input.force_exclude, &mut session);
 
+    // The settings are read in turn, and the texts formatted side by side.
+    let styles: Vec<_> = sources
+        .iter()
+        .map(|(_, _, path, _)| style_for(&mut session, path))
+        .collect();
+    let weights: Vec<usize> = sources.iter().map(|(_, _, _, bytes)| bytes.len()).collect();
+    let results = workers::run(jobs, &weights, |at| {
+        let (display, _, _, bytes) = &sources[at];
+        let (registry, options) = styles[at].as_ref().ok()?;
+        Some(match std::str::from_utf8(bytes) {
+            Ok(text) => format_checked(text, registry, *options)
+                .map(|formatted| (text, formatted))
+                .map_err(|refusal| refusal.message(display)),
+            Err(_) => Err(format!("{display}: not valid UTF-8; not formatted")),
+        })
+    });
+
     let mut out = String::new();
     let (mut changed, mut unchanged, mut failed) = (0, 0, errors.len());
-    for (display, file, settings_path, bytes) in &sources {
-        let (registry, options) = match style_for(&mut session, settings_path) {
-            Ok(style) => style,
-            Err(e) => {
+    for (((display, file, _, _), style), result) in sources.iter().zip(styles).zip(results) {
+        let (text, formatted) = match (style, result) {
+            (Ok(_), Some(Ok(done))) => done,
+            (Ok(_), Some(Err(e))) => {
+                errors.push(e);
+                failed += 1;
+                continue;
+            }
+            (Err(e), _) => {
                 if !errors.contains(&e) {
                     errors.push(e);
                 }
                 failed += 1;
                 continue;
             }
-        };
-        let Ok(text) = std::str::from_utf8(bytes) else {
-            errors.push(format!("{display}: not valid UTF-8; not formatted"));
-            failed += 1;
-            continue;
-        };
-        let formatted = match format_checked(text, &registry, options) {
-            Ok(f) => f,
-            Err(refusal) => {
-                errors.push(refusal.message(display));
-                failed += 1;
-                continue;
-            }
+            // Only a source without a style has no result.
+            (Ok(_), None) => continue,
         };
         let differs = formatted != text;
         if differs {

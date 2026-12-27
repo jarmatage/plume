@@ -103,6 +103,42 @@ fn unchanged_file() {
     assert_eq!(stderr(&o), "0 files reformatted, 1 file left unchanged.\n");
 }
 
+/// The output, the files and the errors are those of one thread, in order.
+#[test]
+fn any_number_of_threads_formats_the_same() {
+    let names: Vec<String> = (0..40).map(|i| format!("f{i:02}.tcl")).collect();
+    let files: Vec<(&str, &[u8])> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let text: &[u8] = match i % 4 {
+                0 => b"set  x   1\n",
+                1 => b"set x 1\n",
+                2 => b"set x {\n",
+                _ => b"set x \xff\n",
+            };
+            (name.as_str(), text)
+        })
+        .collect();
+    let of = |jobs: &str| {
+        let dir = setup(&files);
+        let diff = run(dir.path(), &["format", "--check", "--diff", "--jobs", jobs]);
+        let write = run(dir.path(), &["format", "--jobs", jobs]);
+        let texts: Vec<Vec<u8>> = names
+            .iter()
+            .map(|name| fs::read(dir.path().join(name)).unwrap())
+            .collect();
+        (stdout(&diff), stderr(&diff), stderr(&write), texts)
+    };
+    let one = of("1");
+    assert_eq!(one.0.matches("would reformat").count(), 10);
+    assert!(
+        one.2
+            .contains("10 files reformatted, 10 files left unchanged, 20 files failed.")
+    );
+    assert_eq!(of("8"), one);
+}
+
 #[test]
 fn check_mode() {
     let d = setup(&[("a.tcl", b"set  x 1\n"), ("b.tcl", b"set x 1\n")]);

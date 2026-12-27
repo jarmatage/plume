@@ -94,6 +94,10 @@ enum Command {
         /// Write nothing; print a unified diff of each change.
         #[arg(long)]
         diff: bool,
+        /// How many threads format the files, at least 1 (default: one for
+        /// each core).
+        #[arg(long, value_name = "N")]
+        jobs: Option<NonZeroUsize>,
         #[command(flatten)]
         input: InputArgs,
     },
@@ -140,8 +144,9 @@ fn main() -> ExitCode {
             paths,
             check,
             diff,
+            jobs,
             input,
-        } => format::run_format(&paths, check, diff, &input),
+        } => format::run_format(&paths, check, diff, &input, jobs),
         Command::Server { stdio: _ } => server::run_server(),
     };
     // The commands return 0, 1 or 2; anything else is an error too.

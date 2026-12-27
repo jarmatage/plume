@@ -2,7 +2,7 @@
 
 ```sh
 plume format [PATHS...] [--check] [--diff] [--config FILE] [--signatures FILE]...
-             [--force-exclude]
+             [--jobs N] [--force-exclude]
 plume format - [--stdin-filename PATH]
 ```
 
@@ -22,6 +22,8 @@ named is always read, unless `--force-exclude` is given: see
 | `-` (stdin) | no | the formatted text on stdout | `0` |
 | `- --check` | no | nothing | `1` if it would change, else `0` |
 | `- --diff` | no | the diff | `0` |
+
+Files are formatted on every core; `--jobs N` uses N threads.
 
 `--stdin-filename PATH` sets the name used for stdin in messages and diffs.
 
@@ -58,6 +60,7 @@ The only setting is the line length ([`line-length`](configuration.md#line-lengt
 - writes every line ending in the style of the file's first one: CRLF if
   that is `\r\n`, LF otherwise, so a file with mixed line endings comes out
   with one style;
+- ends the file with a line ending;
 - keeps a UTF-8 BOM.
 
 It never changes a string value. Braced data, quoted strings, and the braced

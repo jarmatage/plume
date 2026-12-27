@@ -54,3 +54,10 @@ pedantic = { level = "warn", priority = -1 }
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+
+# What a release holds (scripts/dist.sh). It runs a little faster than
+# `release` and takes over twice as long to build.
+[profile.shipped]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

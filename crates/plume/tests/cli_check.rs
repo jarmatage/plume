@@ -672,6 +672,6 @@ fn jobs_is_a_positive_number_and_changes_no_output() {
     let four = run(dir.path(), &["check", "--jobs", "4"]);
     assert_eq!(one.status.code(), Some(1), "{}", stderr(&one));
     assert_eq!(stdout(&one), stdout(&four));
-    let o = run(dir.path(), &["format", "--jobs", "1"]);
+    let o = run(dir.path(), &["format", "--jobs", "0"]);
     assert_eq!(o.status.code(), Some(2));
 }
