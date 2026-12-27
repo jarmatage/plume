@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor
 version may change the rules, the formatting or the configuration.
 
-## Unreleased
+## 0.2.0 - 2026-12-27
 
 - `plume check` prints each finding with its severity, its source line and a
   marker under the mistake. **A script that reads the default output must now
