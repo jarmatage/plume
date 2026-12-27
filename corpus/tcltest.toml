@@ -1,0 +1,9 @@
+# The settings `just corpus` checks the test suite of Tcl 8.6.17 with, in
+# `standard` mode, from its `tests/` directory.
+
+extensions = ["test", "tcl"]
+
+[project]
+# No interpreter's `auto_path`, so the findings don't depend on what the
+# machine has installed.
+tclsh = ""

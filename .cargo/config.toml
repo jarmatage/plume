@@ -1,0 +1,5 @@
+# Where expect-test rewrites inline snapshots. It would take the outermost
+# directory with a Cargo.toml: from a worktree under .claude/worktrees/, that is
+# the main checkout.
+[env]
+CARGO_WORKSPACE_DIR = { value = "", relative = true }

@@ -1,0 +1,61 @@
+[[command]]
+name = "if"
+handler = "if"
+[[command]]
+name = "switch"
+handler = "switch"
+[[command]]
+name = "try"
+handler = "try"
+[[command]]
+name = "foreach"
+handler = "foreach"
+[[command]]
+name = "lmap"
+handler = "lmap"
+[[command]]
+name = "variable"
+handler = "variable"
+[[command]]
+name = "upvar"
+handler = "upvar"
+[[command]]
+name = "uplevel"
+handler = "uplevel"
+[[command]]
+name = "after"
+handler = "after"
+[[command]]
+name = "dict"
+[[command.subcommand]]
+name = "update"
+handler = "dict-update"
+[[command.subcommand]]
+name = "filter"
+handler = "dict-filter"
+[[command.subcommand]]
+name = "for"
+args = [{ name = "vars", kind = "var-list", access = "write" }, { name = "d" }, { name = "body", kind = "script" }]
+[[command]]
+name = "namespace"
+[[command.subcommand]]
+name = "upvar"
+handler = "namespace-upvar"
+[[command]]
+name = "oo::define"
+handler = "oo-define"
+[[command]]
+name = "oo::objdefine"
+handler = "oo-objdefine"
+[[command]]
+name = "oo::define::method"
+args = [{ name = "name" }, { name = "params", kind = "param-list" }, { name = "body", kind = "script", context = "proc" }]
+[[command]]
+name = "oo::define::self"
+handler = "oo-define-self"
+[[command]]
+name = "oo::objdefine::method"
+args = [{ name = "name" }, { name = "params", kind = "param-list" }, { name = "body", kind = "script", context = "proc" }]
+[[command]]
+name = "puts"
+args = [{ name = "s", variadic = true }]

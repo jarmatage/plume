@@ -1,0 +1,98 @@
+# A `v*` tag builds the binaries and publishes them as a GitHub release. A
+# push to a `release/` branch builds and tries them, and publishes nothing.
+name: Release
+
+on:
+  push:
+    branches: ["release/**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Before the build, which takes minutes.
+      - name: The tag is the version of Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 |
+            jq -r '.packages[] | select(.name == "plume").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and the version $version"
+            exit 1
+          fi
+      - run: rustup toolchain install
+      - run: rustup target add "$TARGET"
+      - run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - run: sh scripts/dist.sh "$TARGET"
+      # The oldest glibc that EDA hosts commonly have.
+      - name: The binary runs on RHEL 8
+        run: |
+          tar -xzf "target/dist/plume-$TARGET.tar.gz" -C "$RUNNER_TEMP"
+          docker run --rm --volume "$RUNNER_TEMP/plume-$TARGET:/plume:ro" almalinux:8 sh -c '
+            /plume/plume --version
+            echo "proc f {} { puts \$b }" | /plume/plume check -
+            [ $? = 1 ]'
+      - name: The archive holds the licences of what is linked
+        run: |
+          for text in 'Microsoft Corporation' 'Rich Felker' 'The Rust Project Developers'; do
+            grep --quiet "$text" "$RUNNER_TEMP/plume-$TARGET/THIRD-PARTY-LICENSES.txt"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plume-${{ matrix.target }}
+          path: target/dist/plume-*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Tag a commit whose CI is green. If this fails, wait for CI and run the
+      # job again.
+      - name: CI passed on this commit
+        run: |
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" \
+            --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::error::no green CI run of $GITHUB_SHA"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum --check ./*.sha256
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*

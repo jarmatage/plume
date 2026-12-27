@@ -1,0 +1,74 @@
+# The findings of `just corpus` in this tree, each under the reason it is true.
+# See README.md, "Recording a finding".
+
+# A bug: `${*}args` for `{*}$args`. tclsh: `can't read "*": no such variable` (1).
+./scripts/tcl_commands/placement.tcl:114:27: unknown-variable can't read "*": no such variable
+
+# Bugs: nothing sets `antenna_subnet` (its `set` is a comment) or `prev_def` (3).
+./scripts/openroad/diodes.tcl:63:55: unknown-variable can't read "antenna_subnet": no such variable
+./scripts/tcl_commands/floorplan.tcl:251:42: unknown-variable can't read "prev_def": no such variable
+./scripts/tcl_commands/floorplan.tcl:253:13: unknown-variable can't read "prev_def": no such variable
+
+# A package the corpus run can't find: tcllib's `json` (1).
+./scripts/tcl_commands/all.tcl:15:17: package-not-found package "json" can't be found in the workspace or on the package path
+
+# A deliberate redefinition of `read`, what the rule is for (1).
+./scripts/openroad/common/io.tcl:166:6: redefined-builtin proc redefines the known command "read"
+
+# `eval exec $args` joins its words, what the rule is for (2).
+./scripts/utils/utils.tcl:218:40: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./scripts/utils/utils.tcl:226:27: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+
+# Variables that are set and that nothing reads (11).
+./scripts/openroad/diodes.tcl:38:6: unused-variable variable "antenna_mterm" is set but never read
+./scripts/openroad/gui.tcl:19:9: unused-variable variable "odb_nets" is set but never read
+./scripts/openroad/insert_buffer.tcl:91:13: unused-variable variable "old_net_inst" is set but never read
+./scripts/openroad/insert_buffer.tcl:93:13: unused-variable variable "old_net_input" is set but never read
+./scripts/tcl_commands/all.tcl:50:9: unused-variable variable "previous_netlist" is set but never read
+./scripts/tcl_commands/floorplan.tcl:18:9: unused-variable variable "def_units" is set but never read
+./scripts/tcl_commands/floorplan.tcl:292:13: unused-variable variable "def" is set but never read
+./scripts/tcl_commands/init_design.tcl:22:9: unused-variable variable "base_config_path" is set but never read
+./scripts/tcl_commands/placement.tcl:166:9: unused-variable variable "fbasename" is set but never read
+./scripts/tcl_commands/synthesis.tcl:211:9: unused-variable variable "defines_flag" is set but never read
+./scripts/utils/deflef_utils.tcl:44:13: unused-variable variable "def" is set but never read
+
+# Expressions without braces, or with an `[expr]` inside one (39).
+./flow.tcl:139:34: unbraced-expr expression should be braced
+./flow.tcl:140:35: unbraced-expr expression should be braced
+./flow.tcl:177:27: unbraced-expr expression should be braced
+./flow.tcl:178:27: unbraced-expr expression should be braced
+./flow.tcl:180:36: unbraced-expr expression should be braced
+./flow.tcl:232:24: unbraced-expr expression should be braced
+./scripts/base.sdc:44:20: unbraced-expr expression should be braced
+./scripts/base.sdc:8:29: unbraced-expr expression should be braced
+./scripts/base.sdc:9:30: unbraced-expr expression should be braced
+./scripts/magic/def/mag_gds.tcl:27:23: unbraced-expr expression should be braced
+./scripts/magic/def/mag_gds.tcl:28:22: unbraced-expr expression should be braced
+./scripts/magic/def/mag_gds.tcl:29:20: unbraced-expr expression should be braced
+./scripts/magic/def/mag_gds.tcl:30:22: unbraced-expr expression should be braced
+./scripts/openroad/common/dpl_cell_pad.tcl:16:25: unbraced-expr expression should be braced
+./scripts/openroad/common/io.tcl:19:18: unbraced-expr expression should be braced
+./scripts/openroad/diodes.tcl:71:13: unbraced-expr expression should be braced
+./scripts/openroad/diodes.tcl:71:7: redundant-expr [expr] inside an expression is redundant
+./scripts/openroad/diodes.tcl:78:21: unbraced-expr expression should be braced
+./scripts/openroad/floorplan.tcl:19:26: unbraced-expr expression should be braced
+./scripts/openroad/floorplan.tcl:20:23: unbraced-expr expression should be braced
+./scripts/openroad/floorplan.tcl:21:23: unbraced-expr expression should be braced
+./scripts/openroad/floorplan.tcl:22:24: unbraced-expr expression should be braced
+./scripts/openroad/gpl.tcl:68:25: unbraced-expr expression should be braced
+./scripts/tcl_commands/all.tcl:470:8: unbraced-expr expression should be braced
+./scripts/tcl_commands/all.tcl:587:58: unbraced-expr expression should be braced
+./scripts/tcl_commands/all.tcl:631:28: unbraced-expr expression should be braced
+./scripts/tcl_commands/all.tcl:719:44: unbraced-expr expression should be braced
+./scripts/tcl_commands/all.tcl:886:14: redundant-expr [expr] inside an expression is redundant
+./scripts/tcl_commands/all.tcl:886:20: unbraced-expr expression should be braced
+./scripts/tcl_commands/all.tcl:893:14: redundant-expr [expr] inside an expression is redundant
+./scripts/tcl_commands/all.tcl:893:20: unbraced-expr expression should be braced
+./scripts/tcl_commands/floorplan.tcl:151:44: unbraced-expr expression should be braced
+./scripts/tcl_commands/synthesis.tcl:321:10: redundant-expr [expr] inside an expression is redundant
+./scripts/tcl_commands/synthesis.tcl:321:16: unbraced-expr expression should be braced
+./scripts/tcl_commands/synthesis.tcl:331:10: redundant-expr [expr] inside an expression is redundant
+./scripts/tcl_commands/synthesis.tcl:331:16: unbraced-expr expression should be braced
+./scripts/utils/utils.tcl:277:36: unbraced-expr expression should be braced
+./scripts/yosys/synth.tcl:179:102: unbraced-expr expression should be braced
+./scripts/yosys/synth.tcl:179:66: unbraced-expr expression should be braced

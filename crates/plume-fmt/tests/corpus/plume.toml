@@ -1,0 +1,101 @@
+# plume's settings for the Tcl 8.6 library corpus. The corpus files are
+# copied unedited from Tcl, so the findings that are true are turned off
+# here, each with the reason it is true.
+
+[per-file-ignores]
+# Line 17 is a 130-character `error` message in a single quoted string.
+# Lines 676 and 792 abbreviate `info nameofexecutable` to `info nameof` and
+# `glob -types` to `glob -type`; Tcl accepts both (checked with tclsh 8.6).
+# `dynamic-code` is true on lines 184, 435, 457, 500 and 613: each runs a
+# script that only exists at runtime (`uplevel 1 [info level 0]`, an autoload
+# index entry, `eval [read $f]`).
+# Line 16 is `string-compare-op`: `[info commands package] == ""` compares with
+# a string literal (see the note on optparse.tcl).
+"tcl8.6/init.tcl" = [
+    "line-length",
+    "abbreviated-name",
+    "dynamic-code",
+    "string-compare-op",
+]
+# Line 408 abbreviates `glob -types` to `glob -type`.
+# `unused-variable` is true on lines 1090 and 1109: `FileInAccessPath` and
+# `DirInAccessPath` set `access_path` and then only read
+# `$state(access_path,norm)`.
+"tcl8.6/safe.tcl" = ["abbreviated-name", "unused-variable"]
+# Line 147 abbreviates `info commands` to `info command`.
+# `dynamic-code` is true on lines 2221 and 3229 (`eval $tmpOpenCmd`, `eval
+# [linsert $state(-progress) ...]`: a callback given by the caller).
+# `eval-concat` is true on lines 305, 686 and 1141: `eval` joins its words
+# into one string and splits it again, so a word with a space in it comes
+# apart (`eval puts {a b}` fails with `can not find channel named "a"`,
+# checked with tclsh 8.6).
+# Line 2629 is `string-compare-op`: `$state(http) == ""`.
+"tcl8.6/tcl8/http-2.9.8.tm" = [
+    "abbreviated-name",
+    "dynamic-code",
+    "eval-concat",
+    "string-compare-op",
+]
+# Line 151 abbreviates `file isdirectory` to `file isdir`.
+# `dynamic-code` is true on lines 524, 920, 1137, 2045, 2142, 2911, 2992, 3005,
+# 3009 and 3038: a proc body from `[subst ...]` or `[info body ...]`, a user's
+# setup or cleanup script, the time command, `[loadScript]`.
+# `eval-concat` is true on line 1967: `uplevel 1 ::concat $x` joins its two
+# words into one script, as `eval` does in http above.
+# Lines 3413 and 3435 are `string-compare-op`: `[info commands testlocale] != ""`.
+"tcl8.6/tcl8/tcltest-2.5.7.tm" = [
+    "abbreviated-name",
+    "dynamic-code",
+    "eval-concat",
+    "string-compare-op",
+]
+# Line 1161 is a 108-character `foreach` over two literal registry keys.
+# Line 222 is `dynamic-code`: `uplevel 1 [linsert ...]` runs a command built
+# at runtime. Line 210 is `string-compare-op`: `$nscur != ""`.
+"tcl8.6/tcl8/msgcat-1.6.1.tm" = ["line-length", "dynamic-code", "string-compare-op"]
+# Line 323 is `dynamic-code`: `eval $cmd` over a list of commands in a
+# variable.
+# `unknown-variable` is true on line 269: `auto_mkindex_old` runs `error $msg
+# $info $code` when writing tclIndex fails, and sets neither `info` nor
+# `code` (with tclIndex a directory, tclsh 8.6 fails with `can't read
+# "info": no such variable`).
+"tcl8.6/auto.tcl" = ["dynamic-code", "unknown-variable"]
+# Line 1160 is `unbraced-body`: `proc $procName {...} "...$preFormatCode..."`
+# builds a body by substitution on purpose. Line 2006 is `dynamic-code`: the
+# body of `proc $procName` is the variable `$procBody`. Lines 1493 and 3414
+# are `string-compare-op`: `[namespace which $procName] != {}` and
+# `$magic != {TZif}`.
+# `unused-variable` is true on line 1153: `ParseClockFormatFormat2` appends
+# a trailing `%E` or `%O` to `retval`, which it never reads, instead of to
+# `formatString` (tclsh 8.6: `clock format 0 -format a%E -gmt 1` is `a`),
+# and on line 1521: `ParseClockScanFormat` sets `postSep`, the only use of
+# that name in the file.
+"tcl8.6/clock.tcl" = [
+    "unbraced-body",
+    "dynamic-code",
+    "string-compare-op",
+    "unused-variable",
+]
+# Line 408 is `dynamic-code` (`eval $cmd`, a command stored in a variable).
+# Line 569 is `eval-concat`: `uplevel 1 $original [linsert ...]` joins two
+# words into one script.
+"tcl8.6/package.tcl" = ["dynamic-code", "eval-concat"]
+# Line 299 is `eval-concat`, as in package.tcl line 569.
+"tcl8.6/tm.tcl" = ["eval-concat"]
+# `string-compare-op` is true on every `==` or `!=` against a string literal:
+# optparse.tcl lines 166, 173, 187, 281, 419, 431, 435, 491, 789, 814 (twice),
+# 876, 881 and 900 (`$state == "args"`, `[OptState $item] != "header"`) and
+# platform-1.0.19.tm line 102 (`$tcl_platform(platform) == "unix"`). A literal
+# that is no number makes `==` compare strings, so `eq` and `ne` say the same
+# thing (checked with tclsh 8.6 over these literals and values like 1e3,
+# 0x1F, NaN and the empty string: `==` and `eq` never differ).
+"tcl8.6/opt0.4/optparse.tcl" = ["string-compare-op"]
+"tcl8.6/tcl8/platform-1.0.19.tm" = ["string-compare-op"]
+# `unused-variable` is true on line 164: `TEMP` sets `mypid`, the only use
+# of that name in the corpus, and on line 216: `DIR` sets `tmpdir` in its
+# `macintosh` branch and returns one of `attempdirs` instead.
+"tcl8.6/tcl8/platform/shell-1.1.4.tm" = ["unused-variable"]
+# The Tcl library defines the very commands plume's bundled signatures
+# describe (`auto_load`, `parray`, `msgcat::mc`, ...), so every such `proc`
+# redefines a known command, as it should.
+"**" = ["redefined-builtin"]

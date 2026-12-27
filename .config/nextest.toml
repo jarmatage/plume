@@ -1,0 +1,12 @@
+# Print the tests that fail, all of them, and not a line for each that passes.
+[profile.default]
+status-level = "fail"
+final-status-level = "fail"
+fail-fast = false
+
+# The timing tests in `tests/scaling.rs` of plume-lint and plume-fmt compare the wall-clock times
+# of two input sizes, so each one runs alone: it claims every test thread, and nextest starts
+# nothing else beside it.
+[[profile.default.overrides]]
+filter = "binary(scaling)"
+threads-required = "num-cpus"

@@ -1,0 +1,85 @@
+SCRIPT@0..90
+  COMMAND@0..13
+    BARE_WORD@0..4
+      TEXT@0..4 "puts"
+    WHITESPACE@4..5 " "
+    QUOTED_WORD@5..13
+      QUOTE@5..6 "\""
+      TEXT@6..12 "before"
+      QUOTE@12..13 "\""
+  NEWLINE@13..14 "\n"
+  COMMAND@14..27
+    BARE_WORD@14..18
+      TEXT@14..18 "puts"
+    WHITESPACE@18..19 " "
+    QUOTED_WORD@19..24
+      QUOTE@19..20 "\""
+      TEXT@20..23 "abc"
+      QUOTE@23..24 "\""
+    BARE_WORD@24..27
+      TEXT@24..27 "def"
+  NEWLINE@27..28 "\n"
+  COMMAND@28..35
+    BARE_WORD@28..31
+      TEXT@28..31 "set"
+    WHITESPACE@31..32 " "
+    BARE_WORD@32..33
+      TEXT@32..33 "x"
+    WHITESPACE@33..34 " "
+    BARE_WORD@34..35
+      TEXT@34..35 "1"
+  NEWLINE@35..36 "\n"
+  COMMAND@36..46
+    BARE_WORD@36..40
+      TEXT@36..40 "expr"
+    WHITESPACE@40..41 " "
+    BRACED_WORD@41..46
+      L_BRACE@41..42 "{"
+      EXPR@42..45
+        BINARY_EXPR@42..45
+          NUMBER@42..43 "1"
+          WHITESPACE@43..44 " "
+          OP@44..45 "+"
+      R_BRACE@45..46 "}"
+  NEWLINE@46..47 "\n"
+  COMMAND@47..59
+    BARE_WORD@47..51
+      TEXT@47..51 "puts"
+    WHITESPACE@51..52 " "
+    QUOTED_WORD@52..59
+      QUOTE@52..53 "\""
+      TEXT@53..58 "after"
+      QUOTE@58..59 "\""
+  NEWLINE@59..60 "\n"
+  COMMAND@60..90
+    BARE_WORD@60..64
+      TEXT@60..64 "proc"
+    WHITESPACE@64..65 " "
+    BARE_WORD@65..71
+      TEXT@65..71 "broken"
+    WHITESPACE@71..72 " "
+    BRACED_WORD@72..75
+      L_BRACE@72..73 "{"
+      LIST@73..74
+        BARE_WORD@73..74
+          TEXT@73..74 "x"
+      R_BRACE@74..75 "}"
+    WHITESPACE@75..76 " "
+    BRACED_WORD@76..90
+      L_BRACE@76..77 "{"
+      SCRIPT@77..90
+        NEWLINE@77..78 "\n"
+        WHITESPACE@78..82 "    "
+        COMMAND@82..89
+          BARE_WORD@82..86
+            TEXT@82..86 "puts"
+          WHITESPACE@86..87 " "
+          BARE_WORD@87..89
+            VAR_SUBST@87..89
+              DOLLAR@87..88 "$"
+              VAR_NAME@88..89 "x"
+        NEWLINE@89..90 "\n"
+errors:
+Script 24..25 extra characters after close-quote
+Expr 44..45 missing operand
+Script 76..77 missing close-brace

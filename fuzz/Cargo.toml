@@ -1,0 +1,43 @@
+# cargo-fuzz targets, run with `just fuzz <target> [seconds]`. A workspace of
+# their own, so building and testing plume neither builds libFuzzer nor needs a
+# C++ compiler; `just fuzz-build` does.
+[package]
+name = "plume-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+plume-analysis = { path = "../crates/plume-analysis" }
+plume-fmt = { path = "../crates/plume-fmt" }
+plume-lint = { path = "../crates/plume-lint" }
+plume-signatures = { path = "../crates/plume-signatures" }
+plume-syntax = { path = "../crates/plume-syntax" }
+
+[[bin]]
+name = "parse"
+path = "fuzz_targets/parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "format"
+path = "fuzz_targets/format.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lint"
+path = "fuzz_targets/lint.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,2323 @@
+# Signatures of the Tcl 8.6 commands with subcommands: the core ensembles
+# (array, binary, chan, clock, dict, encoding, file, info, namespace,
+# string, tcl::prefix, tcl::tm::path), the commands that parse a subcommand
+# word themselves (history, interp, package, trace, zlib), and the
+# tcl::tm::* procs. `after` is a handler in core.toml.
+#
+# Authored from the Tcl 8.6 manual pages (https://www.tcl-lang.org/man/tcl8.6/)
+# and checked against tclsh 8.6.14. Where tclsh accepts something the manual
+# doesn't document (zlib gunzip -buffersize, info class/object methods
+# -localprivate), the signature follows tclsh. The manual doesn't document
+# tcl::tm::add, tcl::tm::list and tcl::tm::remove either; they follow the
+# procs' arguments and the matching tcl::tm::path subcommands. Synopses the
+# manual describes only in prose (binary encode/decode formats, info class
+# and info object) are written in its style.
+#
+# These signatures drive "wrong arguments" errors, so each must accept every
+# call real Tcl accepts. Where Tcl's argument handling can't be described
+# exactly, the signature is looser than Tcl, never stricter, and a comment
+# says why.
+#
+# Subcommand lists are exactly Tcl's: the binder resolves unique prefixes
+# against them, as Tcl does, so an extra or missing name would change which
+# prefixes are ambiguous. Names that Tcl matches only in full (binary
+# encode and decode formats, file -force, regexp switches, ...) carry
+# `exact = true`, found by `scripts/probe-prefixes.tcl`; its output,
+# `scripts/probe-prefixes.out`, is checked against this file by the
+# `probe_results_recorded` test. Levels below a command that isn't a real ensemble
+# (trace add variable, namespace ensemble create, zlib stream gzip, info
+# object isa class) are subcommands too, because Tcl matches those words by
+# unique prefix as well.
+#
+# Command prefixes that Tcl calls later with extra arguments appended (trace
+# callbacks, namespace code, namespace unknown, package unknown, interp
+# bgerror, chan create/push, chan copy -command) are values, not scripts: as
+# a script, "namespace code {myproc a}" would look like a call to myproc
+# with too few arguments.
+
+# ---------------------------------------------------------------------------
+# array
+
+[[command]]
+name = "array"
+synopsis = "array option arrayName ?arg arg ...?"
+summary = "Manipulate array variables"
+
+[[command.subcommand]]
+name = "anymore"
+synopsis = "array anymore arrayName searchId"
+summary = "Report whether an array search has elements left"
+args = [
+  { name = "arrayName", kind = "var", access = "read" },
+  { name = "searchId" },
+]
+
+[[command.subcommand]]
+name = "donesearch"
+synopsis = "array donesearch arrayName searchId"
+summary = "End an array search"
+args = [
+  { name = "arrayName", kind = "var", access = "read" },
+  { name = "searchId" },
+]
+
+[[command.subcommand]]
+name = "exists"
+synopsis = "array exists arrayName"
+summary = "Report whether a variable is an array"
+args = [{ name = "arrayName", kind = "var", access = "name" }]
+
+[[command.subcommand]]
+name = "get"
+synopsis = "array get arrayName ?pattern?"
+summary = "Return a list of element names and values"
+# Tcl returns an empty list for a missing array, so the call only names
+# the variable.
+args = [
+  { name = "arrayName", kind = "var", access = "name" },
+  { name = "pattern", optional = true },
+]
+
+[[command.subcommand]]
+name = "names"
+synopsis = "array names arrayName ?mode? ?pattern?"
+summary = "Return the names of an array's elements"
+# One extra word is the pattern and two are mode and pattern. A missing
+# array gives an empty list.
+[[command.subcommand.form]]
+args = [
+  { name = "arrayName", kind = "var", access = "name" },
+  { name = "pattern", optional = true },
+]
+[[command.subcommand.form]]
+args = [
+  { name = "arrayName", kind = "var", access = "name" },
+  { name = "mode", kind = "choice", choices = ["-exact", "-glob", "-regexp"], noun = "option" },
+  { name = "pattern" },
+]
+
+[[command.subcommand]]
+name = "nextelement"
+synopsis = "array nextelement arrayName searchId"
+summary = "Return the next element name of an array search"
+args = [
+  { name = "arrayName", kind = "var", access = "read" },
+  { name = "searchId" },
+]
+
+[[command.subcommand]]
+name = "set"
+synopsis = "array set arrayName list"
+summary = "Set array elements from a list of name-value pairs"
+args = [
+  { name = "arrayName", kind = "var", access = "write" },
+  { name = "list", kind = "even-list" },
+]
+
+[[command.subcommand]]
+name = "size"
+synopsis = "array size arrayName"
+summary = "Return the number of elements in an array"
+# A missing array has size 0.
+args = [{ name = "arrayName", kind = "var", access = "name" }]
+
+[[command.subcommand]]
+name = "startsearch"
+synopsis = "array startsearch arrayName"
+summary = "Start an element-by-element search of an array"
+args = [{ name = "arrayName", kind = "var", access = "read" }]
+
+[[command.subcommand]]
+name = "statistics"
+synopsis = "array statistics arrayName"
+summary = "Return hash table statistics for an array"
+args = [{ name = "arrayName", kind = "var", access = "read" }]
+
+[[command.subcommand]]
+name = "unset"
+synopsis = "array unset arrayName ?pattern?"
+summary = "Unset an array or the elements matching a pattern"
+args = [
+  { name = "arrayName", kind = "var", access = "name" },
+  { name = "pattern", optional = true },
+]
+
+# ---------------------------------------------------------------------------
+# binary
+
+[[command]]
+name = "binary"
+synopsis = "binary decode format ?-option value ...? data\nbinary encode format ?-option value ...? data\nbinary format formatString ?arg arg ...?\nbinary scan string formatString ?varName varName ...?"
+summary = "Insert and extract fields from binary strings"
+
+[[command.subcommand]]
+name = "decode"
+synopsis = "binary decode format ?-option value ...? data"
+summary = "Decode binary data from a text encoding"
+
+[[command.subcommand.subcommand]]
+name = "base64"
+exact = true
+synopsis = "binary decode base64 ?-strict? data"
+summary = "Decode base64 text"
+options = [{ name = "-strict", exact = true }]
+args = [{ name = "data" }]
+
+[[command.subcommand.subcommand]]
+name = "hex"
+exact = true
+synopsis = "binary decode hex ?-strict? data"
+summary = "Decode hexadecimal text"
+options = [{ name = "-strict", exact = true }]
+args = [{ name = "data" }]
+
+[[command.subcommand.subcommand]]
+name = "uuencode"
+exact = true
+synopsis = "binary decode uuencode ?-strict? data"
+summary = "Decode uuencoded text"
+options = [{ name = "-strict", exact = true }]
+args = [{ name = "data" }]
+
+[[command.subcommand]]
+name = "encode"
+synopsis = "binary encode format ?-option value ...? data"
+summary = "Encode binary data as text"
+
+[[command.subcommand.subcommand]]
+name = "base64"
+exact = true
+synopsis = "binary encode base64 ?-maxlen length? ?-wrapchar character? data"
+summary = "Encode data as base64 text"
+options = [
+  { name = "-maxlen", value = "integer", exact = true },
+  { name = "-wrapchar", value = "value", exact = true },
+]
+args = [{ name = "data" }]
+
+[[command.subcommand.subcommand]]
+name = "hex"
+exact = true
+synopsis = "binary encode hex data"
+summary = "Encode data as hexadecimal text"
+args = [{ name = "data" }]
+
+[[command.subcommand.subcommand]]
+name = "uuencode"
+exact = true
+synopsis = "binary encode uuencode ?-maxlen length? ?-wrapchar character? data"
+summary = "Encode data as uuencoded text"
+options = [
+  { name = "-maxlen", value = "integer", exact = true },
+  { name = "-wrapchar", value = "value", exact = true },
+]
+args = [{ name = "data" }]
+
+[[command.subcommand]]
+name = "format"
+synopsis = "binary format formatString ?arg arg ...?"
+summary = "Build a binary string from values"
+args = [{ name = "formatString" }, { name = "arg", variadic = true }]
+
+[[command.subcommand]]
+name = "scan"
+synopsis = "binary scan string formatString ?varName varName ...?"
+summary = "Extract fields of a binary string into variables"
+args = [
+  { name = "string" },
+  { name = "formatString" },
+  { name = "varName", kind = "var", access = "write", variadic = true },
+]
+
+# ---------------------------------------------------------------------------
+# chan
+
+[[command]]
+name = "chan"
+synopsis = "chan option ?arg arg ...?"
+summary = "Read, write and manipulate channels"
+
+[[command.subcommand]]
+name = "blocked"
+synopsis = "chan blocked channelId"
+summary = "Report whether the last input operation ran out of data"
+args = [{ name = "channelId" }]
+
+[[command.subcommand]]
+name = "close"
+synopsis = "chan close channelId ?direction?"
+summary = "Close a channel, or one direction of it"
+args = [{ name = "channelId" }, { name = "direction", kind = "choice", choices = ["read", "write"], optional = true }]
+
+[[command.subcommand]]
+name = "configure"
+synopsis = "chan configure channelId ?optionName? ?value? ?optionName value?..."
+summary = "Query or set channel options"
+# The valid options depend on the channel type; only the values of those
+# every channel has are checked.
+args = [{ name = "channelId" }, { name = "optionValue", kind = "channel-options", variadic = true }]
+
+[[command.subcommand]]
+name = "copy"
+synopsis = "chan copy inputChan outputChan ?-size size? ?-command callback?"
+summary = "Copy data from one channel to another"
+options-after = 2
+options = [
+  { name = "-size", value = "integer" },
+  { name = "-command", value = "value" },
+]
+args = [{ name = "inputChan" }, { name = "outputChan" }]
+
+[[command.subcommand]]
+name = "create"
+synopsis = "chan create mode cmdPrefix"
+summary = "Create a channel implemented by a command prefix"
+args = [{ name = "mode" }, { name = "cmdPrefix" }]
+
+[[command.subcommand]]
+name = "eof"
+synopsis = "chan eof channelId"
+summary = "Report whether the last input operation hit end of file"
+args = [{ name = "channelId" }]
+
+[[command.subcommand]]
+name = "event"
+synopsis = "chan event channelId event ?script?"
+summary = "Run a script when a channel becomes readable or writable"
+args = [
+  { name = "channelId" },
+  { name = "event", kind = "choice", choices = ["readable", "writable"], noun = "event name" },
+  { name = "script", kind = "script", context = "global", optional = true },
+]
+
+[[command.subcommand]]
+name = "flush"
+synopsis = "chan flush channelId"
+summary = "Flush buffered output"
+args = [{ name = "channelId" }]
+
+[[command.subcommand]]
+name = "gets"
+synopsis = "chan gets channelId ?varName?"
+summary = "Read a line from a channel"
+args = [
+  { name = "channelId" },
+  { name = "varName", kind = "var", access = "write", optional = true },
+]
+
+[[command.subcommand]]
+name = "names"
+synopsis = "chan names ?pattern?"
+summary = "List the open channels"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "pending"
+synopsis = "chan pending mode channelId"
+summary = "Return the number of buffered input or output bytes"
+args = [{ name = "mode", kind = "choice", choices = ["input", "output"] }, { name = "channelId" }]
+
+[[command.subcommand]]
+name = "pipe"
+synopsis = "chan pipe"
+summary = "Create a standalone pipe"
+
+[[command.subcommand]]
+name = "pop"
+synopsis = "chan pop channelId"
+summary = "Remove the topmost transformation from a channel"
+args = [{ name = "channelId" }]
+
+[[command.subcommand]]
+name = "postevent"
+synopsis = "chan postevent channelId eventSpec"
+summary = "Notify Tcl of events on a reflected channel"
+args = [{ name = "channelId" }, { name = "eventSpec" }]
+
+[[command.subcommand]]
+name = "push"
+synopsis = "chan push channelId cmdPrefix"
+summary = "Stack a transformation implemented by a command prefix on a channel"
+args = [{ name = "channelId" }, { name = "cmdPrefix" }]
+
+[[command.subcommand]]
+name = "puts"
+synopsis = "chan puts ?-nonewline? ?channelId? string"
+summary = "Write to a channel"
+# As core puts: the second form is the legacy "channelId string nonewline",
+# and it also takes "chan puts -foo x", which Tcl reads as a channel name.
+[[command.subcommand.form]]
+options = [{ name = "-nonewline", exact = true }]
+args = [{ name = "channelId", optional = true }, { name = "string" }]
+[[command.subcommand.form]]
+args = [
+  { name = "channelId" },
+  { name = "string" },
+  { name = "nonewline", kind = "keyword", choices = ["nonewline"], exact-choices = true, optional = true },
+]
+
+[[command.subcommand]]
+name = "read"
+synopsis = "chan read channelId ?numChars?\nchan read ?-nonewline? channelId"
+summary = "Read from a channel"
+[[command.subcommand.form]]
+options = [{ name = "-nonewline", exact = true }]
+args = [{ name = "channelId" }]
+[[command.subcommand.form]]
+args = [
+  { name = "channelId" },
+  { name = "numChars", kind = "keyword", choices = ["nonewline"], exact-choices = true },
+]
+
+[[command.subcommand.form]]
+args = [{ name = "channelId" }, { name = "numChars", kind = "integer" }]
+
+[[command.subcommand]]
+name = "seek"
+synopsis = "chan seek channelId offset ?origin?"
+summary = "Set the access position of a channel"
+args = [
+  { name = "channelId" },
+  { name = "offset", kind = "integer" },
+  { name = "origin", kind = "choice", choices = ["start", "current", "end"], optional = true },
+]
+
+[[command.subcommand]]
+name = "tell"
+synopsis = "chan tell channelId"
+summary = "Return the access position of a channel"
+args = [{ name = "channelId" }]
+
+[[command.subcommand]]
+name = "truncate"
+synopsis = "chan truncate channelId ?length?"
+summary = "Truncate the file behind a channel"
+args = [{ name = "channelId" }, { name = "length", kind = "integer", optional = true }]
+
+# ---------------------------------------------------------------------------
+# clock
+
+[[command]]
+name = "clock"
+synopsis = "clock add timeVal ?count unit...? ?-option value?\nclock clicks ?-option?\nclock format timeVal ?-option value...?\nclock microseconds\nclock milliseconds\nclock scan inputString ?-option value...?\nclock seconds"
+summary = "Obtain and manipulate dates and times"
+
+[[command.subcommand]]
+name = "add"
+synopsis = "clock add timeVal ?count unit...? ?-option value?"
+summary = "Add an offset to a time"
+# Tcl reads the words after timeVal in pairs: a "-word" pair is an option,
+# anything else a count and a unit, in any order. The pairing can't be
+# described, so the count/unit words are one variadic value and the
+# options are scanned only before them. An odd count/unit word isn't
+# caught.
+options-after = 1
+options = [
+  { name = "-gmt", value = "boolean" },
+  { name = "-locale", value = "value" },
+  { name = "-timezone", value = "value" },
+]
+args = [{ name = "timeVal" }, { name = "countUnit", variadic = true }]
+
+[[command.subcommand]]
+name = "clicks"
+synopsis = "clock clicks ?-option?"
+summary = "Return a high-resolution time value"
+options = [{ name = "-milliseconds" }, { name = "-microseconds" }]
+
+[[command.subcommand]]
+name = "format"
+synopsis = "clock format timeVal ?-option value...?"
+summary = "Format a time as a string"
+options-after = 1
+options = [
+  { name = "-format", value = "value" },
+  { name = "-gmt", value = "boolean" },
+  { name = "-locale", value = "value" },
+  { name = "-timezone", value = "value" },
+]
+args = [{ name = "timeVal", kind = "integer" }]
+
+[[command.subcommand]]
+name = "microseconds"
+synopsis = "clock microseconds"
+summary = "Return the current time in microseconds"
+
+[[command.subcommand]]
+name = "milliseconds"
+synopsis = "clock milliseconds"
+summary = "Return the current time in milliseconds"
+
+[[command.subcommand]]
+name = "scan"
+synopsis = "clock scan inputString ?-option value...?"
+summary = "Parse a string as a time"
+options-after = 1
+options = [
+  { name = "-base", value = "integer" },
+  { name = "-format", value = "value" },
+  { name = "-gmt", value = "boolean" },
+  { name = "-locale", value = "value" },
+  { name = "-timezone", value = "value" },
+]
+args = [{ name = "inputString" }]
+
+[[command.subcommand]]
+name = "seconds"
+synopsis = "clock seconds"
+summary = "Return the current time in seconds"
+
+# ---------------------------------------------------------------------------
+# dict
+
+[[command]]
+name = "dict"
+synopsis = "dict option arg ?arg ...?"
+summary = "Manipulate dictionaries"
+
+[[command.subcommand]]
+name = "append"
+synopsis = "dict append dictionaryVariable key ?string ...?"
+summary = "Append strings to a value in a dictionary variable"
+args = [
+  { name = "dictionaryVariable", kind = "var", access = "readwrite" },
+  { name = "key" },
+  { name = "string", variadic = true },
+]
+
+[[command.subcommand]]
+name = "create"
+synopsis = "dict create ?key value ...?"
+summary = "Create a dictionary"
+# Tcl requires whole key/value pairs; parity can't be described.
+args = [{ name = "keyValue", variadic = true }]
+
+[[command.subcommand]]
+name = "exists"
+synopsis = "dict exists dictionaryValue key ?key ...?"
+summary = "Report whether a key path exists in a dictionary"
+args = [
+  { name = "dictionaryValue" },
+  { name = "key" },
+  { name = "key", variadic = true },
+]
+
+[[command.subcommand]]
+name = "filter"
+synopsis = "dict filter dictionaryValue filterType arg ?arg ...?"
+summary = "Filter a dictionary by key, value or script"
+handler = "dict-filter"
+
+[[command.subcommand]]
+name = "for"
+synopsis = "dict for {keyVariable valueVariable} dictionaryValue body"
+summary = "Loop over the entries of a dictionary"
+args = [
+  { name = "keyValueVars", kind = "var-list", access = "write" },
+  { name = "dictionaryValue", kind = "dict" },
+  { name = "body", kind = "script" },
+]
+
+[[command.subcommand]]
+name = "get"
+synopsis = "dict get dictionaryValue ?key ...?"
+summary = "Return a value from a dictionary by key path"
+args = [{ name = "dictionaryValue", kind = "dict" }, { name = "key", variadic = true }]
+
+[[command.subcommand]]
+name = "incr"
+synopsis = "dict incr dictionaryVariable key ?increment?"
+summary = "Increment a value in a dictionary variable"
+args = [
+  { name = "dictionaryVariable", kind = "var", access = "readwrite" },
+  { name = "key" },
+  { name = "increment", kind = "integer", optional = true },
+]
+
+[[command.subcommand]]
+name = "info"
+synopsis = "dict info dictionaryValue"
+summary = "Return hash table statistics for a dictionary"
+args = [{ name = "dictionaryValue", kind = "dict" }]
+
+[[command.subcommand]]
+name = "keys"
+synopsis = "dict keys dictionaryValue ?globPattern?"
+summary = "Return the keys of a dictionary"
+args = [
+  { name = "dictionaryValue", kind = "dict" },
+  { name = "globPattern", optional = true },
+]
+
+[[command.subcommand]]
+name = "lappend"
+synopsis = "dict lappend dictionaryVariable key ?value ...?"
+summary = "Append list elements to a value in a dictionary variable"
+args = [
+  { name = "dictionaryVariable", kind = "var", access = "readwrite" },
+  { name = "key" },
+  { name = "value", variadic = true },
+]
+
+[[command.subcommand]]
+name = "map"
+synopsis = "dict map {keyVariable valueVariable} dictionaryValue body"
+summary = "Transform the entries of a dictionary"
+args = [
+  { name = "keyValueVars", kind = "var-list", access = "write" },
+  { name = "dictionaryValue", kind = "dict" },
+  { name = "body", kind = "script" },
+]
+
+[[command.subcommand]]
+name = "merge"
+synopsis = "dict merge ?dictionaryValue ...?"
+summary = "Merge dictionaries"
+args = [{ name = "dictionaryValue", kind = "dict", variadic = true }]
+
+[[command.subcommand]]
+name = "remove"
+synopsis = "dict remove dictionaryValue ?key ...?"
+summary = "Return a dictionary without some keys"
+args = [{ name = "dictionaryValue", kind = "dict" }, { name = "key", variadic = true }]
+
+[[command.subcommand]]
+name = "replace"
+synopsis = "dict replace dictionaryValue ?key value ...?"
+summary = "Return a dictionary with some keys replaced"
+# Tcl requires whole key/value pairs; parity can't be described.
+args = [{ name = "dictionaryValue", kind = "dict" }, { name = "keyValue", variadic = true }]
+
+[[command.subcommand]]
+name = "set"
+synopsis = "dict set dictionaryVariable key ?key ...? value"
+summary = "Set a value in a dictionary variable by key path"
+args = [
+  { name = "dictionaryVariable", kind = "var", access = "readwrite" },
+  { name = "key" },
+  { name = "key", variadic = true },
+  { name = "value" },
+]
+
+[[command.subcommand]]
+name = "size"
+synopsis = "dict size dictionaryValue"
+summary = "Return the number of entries in a dictionary"
+args = [{ name = "dictionaryValue", kind = "dict" }]
+
+[[command.subcommand]]
+name = "unset"
+synopsis = "dict unset dictionaryVariable key ?key ...?"
+summary = "Remove a key path from a dictionary variable"
+# Tcl creates the variable (as an empty dictionary) when it doesn't exist.
+args = [
+  { name = "dictionaryVariable", kind = "var", access = "readwrite" },
+  { name = "key" },
+  { name = "key", variadic = true },
+]
+
+[[command.subcommand]]
+name = "update"
+synopsis = "dict update dictionaryVariable key varName ?key varName ...? body"
+summary = "Map dictionary values to variables while running a script"
+handler = "dict-update"
+
+[[command.subcommand]]
+name = "values"
+synopsis = "dict values dictionaryValue ?globPattern?"
+summary = "Return the values of a dictionary"
+args = [
+  { name = "dictionaryValue", kind = "dict" },
+  { name = "globPattern", optional = true },
+]
+
+[[command.subcommand]]
+name = "with"
+synopsis = "dict with dictionaryVariable ?key ...? body"
+summary = "Map a dictionary's entries to variables while running a script"
+# Unlike dict set, dict with fails when the variable doesn't exist.
+args = [
+  { name = "dictionaryVariable", kind = "var", access = "readwrite", creates = false },
+  { name = "key", variadic = true },
+  { name = "body", kind = "script" },
+]
+
+# ---------------------------------------------------------------------------
+# encoding
+
+[[command]]
+name = "encoding"
+synopsis = "encoding option ?arg arg ...?"
+summary = "Manipulate encodings"
+
+[[command.subcommand]]
+name = "convertfrom"
+synopsis = "encoding convertfrom ?encoding? data"
+summary = "Convert bytes in an encoding to a string"
+args = [{ name = "encoding", optional = true }, { name = "data" }]
+
+[[command.subcommand]]
+name = "convertto"
+synopsis = "encoding convertto ?encoding? string"
+summary = "Convert a string to bytes in an encoding"
+args = [{ name = "encoding", optional = true }, { name = "string" }]
+
+[[command.subcommand]]
+name = "dirs"
+synopsis = "encoding dirs ?directoryList?"
+summary = "Query or set the directories searched for encoding files"
+args = [{ name = "directoryList", optional = true }]
+
+[[command.subcommand]]
+name = "names"
+synopsis = "encoding names"
+summary = "List the available encodings"
+
+[[command.subcommand]]
+name = "system"
+synopsis = "encoding system ?encoding?"
+summary = "Query or set the system encoding"
+args = [{ name = "encoding", optional = true }]
+
+# ---------------------------------------------------------------------------
+# file
+
+[[command]]
+name = "file"
+synopsis = "file option name ?arg arg ...?"
+summary = "Manipulate file names and attributes"
+
+[[command.subcommand]]
+name = "atime"
+synopsis = "file atime name ?time?"
+summary = "Query or set a file's access time"
+args = [{ name = "name" }, { name = "time", kind = "integer", optional = true }]
+
+[[command.subcommand]]
+name = "attributes"
+synopsis = "file attributes name\nfile attributes name ?option?\nfile attributes name ?option value option value...?"
+summary = "Query or set platform-specific file attributes"
+# The valid attributes depend on the platform.
+args = [{ name = "name" }, { name = "optionValue", variadic = true }]
+
+[[command.subcommand]]
+name = "channels"
+synopsis = "file channels ?pattern?"
+summary = "List the open channels"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "copy"
+synopsis = "file copy ?-force? ?--? source target\nfile copy ?-force? ?--? source ?source ...? targetDir"
+summary = "Copy files or directories"
+end-of-options = true
+options = [{ name = "-force", exact = true }]
+args = [
+  { name = "source" },
+  { name = "source", variadic = true },
+  { name = "target" },
+]
+
+[[command.subcommand]]
+name = "delete"
+synopsis = "file delete ?-force? ?--? ?pathname ... ?"
+summary = "Delete files or directories"
+end-of-options = true
+options = [{ name = "-force", exact = true }]
+args = [{ name = "pathname", variadic = true }]
+
+[[command.subcommand]]
+name = "dirname"
+synopsis = "file dirname name"
+summary = "Return all but the last component of a path"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "executable"
+synopsis = "file executable name"
+summary = "Report whether a file is executable"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "exists"
+synopsis = "file exists name"
+summary = "Report whether a file exists"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "extension"
+synopsis = "file extension name"
+summary = "Return the extension of a file name"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "isdirectory"
+synopsis = "file isdirectory name"
+summary = "Report whether a path is a directory"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "isfile"
+synopsis = "file isfile name"
+summary = "Report whether a path is a regular file"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "join"
+synopsis = "file join name ?name ...?"
+summary = "Join path components"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command.subcommand]]
+name = "link"
+synopsis = "file link ?-linktype? linkName ?target?"
+summary = "Query or create a link"
+# Tcl reads a -linktype only when three words follow "link": with one or
+# two, a leading "-word" is the link name ("file link -foo b" is legal).
+[[command.subcommand.form]]
+options = [{ name = "-hard" }, { name = "-symbolic" }]
+args = [{ name = "linkName" }, { name = "target" }]
+[[command.subcommand.form]]
+args = [{ name = "linkName" }]
+
+[[command.subcommand]]
+name = "lstat"
+synopsis = "file lstat name varName"
+summary = "Store a file's status, not following links, in an array"
+args = [
+  { name = "name" },
+  { name = "varName", kind = "var", access = "write" },
+]
+
+[[command.subcommand]]
+name = "mkdir"
+synopsis = "file mkdir ?dir ...?"
+summary = "Create directories"
+args = [{ name = "dir", variadic = true }]
+
+[[command.subcommand]]
+name = "mtime"
+synopsis = "file mtime name ?time?"
+summary = "Query or set a file's modification time"
+args = [{ name = "name" }, { name = "time", kind = "integer", optional = true }]
+
+[[command.subcommand]]
+name = "nativename"
+synopsis = "file nativename name"
+summary = "Return the platform-specific form of a path"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "normalize"
+synopsis = "file normalize name"
+summary = "Return a unique absolute form of a path"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "owned"
+synopsis = "file owned name"
+summary = "Report whether the current user owns a file"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "pathtype"
+synopsis = "file pathtype name"
+summary = "Report whether a path is absolute, relative or volumerelative"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "readable"
+synopsis = "file readable name"
+summary = "Report whether a file is readable"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "readlink"
+synopsis = "file readlink name"
+summary = "Return the target of a symbolic link"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "rename"
+synopsis = "file rename ?-force? ?--? source target\nfile rename ?-force? ?--? source ?source ...? targetDir"
+summary = "Rename or move files or directories"
+end-of-options = true
+options = [{ name = "-force", exact = true }]
+args = [
+  { name = "source" },
+  { name = "source", variadic = true },
+  { name = "target" },
+]
+
+[[command.subcommand]]
+name = "rootname"
+synopsis = "file rootname name"
+summary = "Return a file name without its extension"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "separator"
+synopsis = "file separator ?name?"
+summary = "Return the path separator"
+args = [{ name = "name", optional = true }]
+
+[[command.subcommand]]
+name = "size"
+synopsis = "file size name"
+summary = "Return the size of a file in bytes"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "split"
+synopsis = "file split name"
+summary = "Split a path into its components"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "stat"
+synopsis = "file stat name varName"
+summary = "Store a file's status in an array"
+args = [
+  { name = "name" },
+  { name = "varName", kind = "var", access = "write" },
+]
+
+[[command.subcommand]]
+name = "system"
+synopsis = "file system name"
+summary = "Return the filesystem a path belongs to"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "tail"
+synopsis = "file tail name"
+summary = "Return the last component of a path"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "tempfile"
+synopsis = "file tempfile ?nameVar? ?template?"
+summary = "Create and open a temporary file"
+args = [
+  { name = "nameVar", kind = "var", access = "write", optional = true },
+  { name = "template", optional = true },
+]
+
+[[command.subcommand]]
+name = "type"
+synopsis = "file type name"
+summary = "Return the type of a file"
+args = [{ name = "name" }]
+
+[[command.subcommand]]
+name = "volumes"
+synopsis = "file volumes"
+summary = "List the mounted volumes"
+
+[[command.subcommand]]
+name = "writable"
+synopsis = "file writable name"
+summary = "Report whether a file is writable"
+args = [{ name = "name" }]
+
+# ---------------------------------------------------------------------------
+# history
+
+[[command]]
+name = "history"
+synopsis = "history ?option? ?arg arg ...?"
+summary = "Manipulate the history list"
+# A bare "history" is the same as "history info".
+default-subcommand = "info"
+
+[[command.subcommand]]
+name = "add"
+synopsis = "history add command ?exec?"
+summary = "Add a command to the history list"
+args = [{ name = "command" }, { name = "exec", optional = true }]
+
+[[command.subcommand]]
+name = "change"
+synopsis = "history change newValue ?event?"
+summary = "Replace a history event"
+args = [{ name = "newValue" }, { name = "event", optional = true }]
+
+[[command.subcommand]]
+name = "clear"
+synopsis = "history clear"
+summary = "Erase the history list"
+
+[[command.subcommand]]
+name = "event"
+synopsis = "history event ?event?"
+summary = "Return a history event"
+args = [{ name = "event", optional = true }]
+
+[[command.subcommand]]
+name = "info"
+synopsis = "history info ?count?"
+summary = "Return recent history events, formatted"
+args = [{ name = "count", optional = true }]
+
+[[command.subcommand]]
+name = "keep"
+synopsis = "history keep ?count?"
+summary = "Query or set the history list's length"
+args = [{ name = "count", optional = true }]
+
+[[command.subcommand]]
+name = "nextid"
+synopsis = "history nextid"
+summary = "Return the next event number"
+
+[[command.subcommand]]
+name = "redo"
+synopsis = "history redo ?event?"
+summary = "Re-run a history event"
+args = [{ name = "event", optional = true }]
+
+# ---------------------------------------------------------------------------
+# info
+
+[[command]]
+name = "info"
+synopsis = "info option ?arg arg ...?"
+summary = "Return information about the state of the Tcl interpreter"
+
+[[command.subcommand]]
+name = "args"
+synopsis = "info args procname"
+summary = "Return a procedure's parameter names"
+args = [{ name = "procname" }]
+
+[[command.subcommand]]
+name = "body"
+synopsis = "info body procname"
+summary = "Return a procedure's body"
+args = [{ name = "procname" }]
+
+[[command.subcommand]]
+name = "class"
+synopsis = "info class subcommand class ?arg ...?"
+summary = "Return information about a class"
+
+[[command.subcommand.subcommand]]
+name = "call"
+synopsis = "info class call class method"
+summary = "Return the call chain of a method on instances of a class"
+args = [{ name = "class" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "constructor"
+synopsis = "info class constructor class"
+summary = "Return a class's constructor parameters and body"
+args = [{ name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "definition"
+synopsis = "info class definition class method"
+summary = "Return a method's parameters and body"
+args = [{ name = "class" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "destructor"
+synopsis = "info class destructor class"
+summary = "Return a class's destructor body"
+args = [{ name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "filters"
+synopsis = "info class filters class"
+summary = "List a class's filters"
+args = [{ name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "forward"
+synopsis = "info class forward class method"
+summary = "Return the target of a forwarded method"
+args = [{ name = "class" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "instances"
+synopsis = "info class instances class ?pattern?"
+summary = "List a class's instances"
+args = [{ name = "class" }, { name = "pattern", optional = true }]
+
+[[command.subcommand.subcommand]]
+name = "methods"
+synopsis = "info class methods class ?options...?"
+summary = "List a class's methods"
+# tclsh 8.6.14 also accepts the undocumented -localprivate.
+options-after = 1
+options = [
+  { name = "-all" },
+  { name = "-localprivate" },
+  { name = "-private" },
+]
+args = [{ name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "methodtype"
+synopsis = "info class methodtype class method"
+summary = "Return the type of a method"
+args = [{ name = "class" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "mixins"
+synopsis = "info class mixins class"
+summary = "List a class's mixins"
+args = [{ name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "subclasses"
+synopsis = "info class subclasses class ?pattern?"
+summary = "List a class's subclasses"
+args = [{ name = "class" }, { name = "pattern", optional = true }]
+
+[[command.subcommand.subcommand]]
+name = "superclasses"
+synopsis = "info class superclasses class"
+summary = "List a class's superclasses"
+args = [{ name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "variables"
+synopsis = "info class variables class"
+summary = "List the variables a class declares"
+args = [{ name = "class" }]
+
+[[command.subcommand]]
+name = "cmdcount"
+synopsis = "info cmdcount"
+summary = "Return the number of commands the interpreter has run"
+
+[[command.subcommand]]
+name = "commands"
+synopsis = "info commands ?pattern?"
+summary = "List command names"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "complete"
+synopsis = "info complete command"
+summary = "Report whether a string is a complete Tcl command"
+args = [{ name = "command" }]
+
+[[command.subcommand]]
+name = "coroutine"
+synopsis = "info coroutine"
+summary = "Return the name of the running coroutine"
+
+[[command.subcommand]]
+name = "default"
+synopsis = "info default procname arg varname"
+summary = "Store a parameter's default value in a variable"
+args = [
+  { name = "procname" },
+  { name = "arg" },
+  { name = "varname", kind = "var", access = "write" },
+]
+
+[[command.subcommand]]
+name = "errorstack"
+synopsis = "info errorstack ?interp?"
+summary = "Return the call stack of the last error"
+args = [{ name = "interp", optional = true }]
+
+[[command.subcommand]]
+name = "exists"
+synopsis = "info exists varName"
+summary = "Report whether a variable exists"
+args = [{ name = "varName", kind = "var", access = "name" }]
+
+[[command.subcommand]]
+name = "frame"
+synopsis = "info frame ?number?"
+summary = "Return information about a stack frame"
+args = [{ name = "number", kind = "integer", optional = true }]
+
+[[command.subcommand]]
+name = "functions"
+synopsis = "info functions ?pattern?"
+summary = "List math function names"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "globals"
+synopsis = "info globals ?pattern?"
+summary = "List global variable names"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "hostname"
+synopsis = "info hostname"
+summary = "Return the host name"
+
+[[command.subcommand]]
+name = "level"
+synopsis = "info level ?number?"
+summary = "Return the call level, or the command at a level"
+args = [{ name = "number", kind = "integer", optional = true }]
+
+[[command.subcommand]]
+name = "library"
+synopsis = "info library"
+summary = "Return the Tcl library directory"
+
+[[command.subcommand]]
+name = "loaded"
+synopsis = "info loaded ?interp?"
+summary = "List the loaded binary packages"
+args = [{ name = "interp", optional = true }]
+
+[[command.subcommand]]
+name = "locals"
+synopsis = "info locals ?pattern?"
+summary = "List local variable names"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "nameofexecutable"
+synopsis = "info nameofexecutable"
+summary = "Return the path of the running executable"
+
+[[command.subcommand]]
+name = "object"
+synopsis = "info object subcommand object ?arg ...?"
+summary = "Return information about an object"
+
+[[command.subcommand.subcommand]]
+name = "call"
+synopsis = "info object call object method"
+summary = "Return the call chain of a method on an object"
+args = [{ name = "object" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "class"
+synopsis = "info object class object ?className?"
+summary = "Return an object's class, or test its class"
+args = [{ name = "object" }, { name = "className", optional = true }]
+
+[[command.subcommand.subcommand]]
+name = "definition"
+synopsis = "info object definition object method"
+summary = "Return a method's parameters and body"
+args = [{ name = "object" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "filters"
+synopsis = "info object filters object"
+summary = "List an object's filters"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand]]
+name = "forward"
+synopsis = "info object forward object method"
+summary = "Return the target of a forwarded method"
+args = [{ name = "object" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "isa"
+synopsis = "info object isa category object ?arg?"
+summary = "Test what kind of thing an object is"
+
+[[command.subcommand.subcommand.subcommand]]
+name = "class"
+synopsis = "info object isa class object"
+summary = "Report whether an object is a class"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand.subcommand]]
+name = "metaclass"
+synopsis = "info object isa metaclass object"
+summary = "Report whether an object is a metaclass"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand.subcommand]]
+name = "mixin"
+synopsis = "info object isa mixin object class"
+summary = "Report whether a class is mixed into an object"
+args = [{ name = "object" }, { name = "class" }]
+
+[[command.subcommand.subcommand.subcommand]]
+name = "object"
+synopsis = "info object isa object object"
+summary = "Report whether a command is an object"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand.subcommand]]
+name = "typeof"
+synopsis = "info object isa typeof object class"
+summary = "Report whether an object is an instance of a class"
+args = [{ name = "object" }, { name = "class" }]
+
+[[command.subcommand.subcommand]]
+name = "methods"
+synopsis = "info object methods object ?option...?"
+summary = "List an object's methods"
+# tclsh 8.6.14 also accepts the undocumented -localprivate.
+options-after = 1
+options = [
+  { name = "-all" },
+  { name = "-localprivate" },
+  { name = "-private" },
+]
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand]]
+name = "methodtype"
+synopsis = "info object methodtype object method"
+summary = "Return the type of a method"
+args = [{ name = "object" }, { name = "method" }]
+
+[[command.subcommand.subcommand]]
+name = "mixins"
+synopsis = "info object mixins object"
+summary = "List an object's mixins"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand]]
+name = "namespace"
+synopsis = "info object namespace object"
+summary = "Return an object's namespace"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand]]
+name = "variables"
+synopsis = "info object variables object"
+summary = "List the variables an object declares"
+args = [{ name = "object" }]
+
+[[command.subcommand.subcommand]]
+name = "vars"
+synopsis = "info object vars object ?pattern?"
+summary = "List the variables in an object's namespace"
+args = [{ name = "object" }, { name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "patchlevel"
+synopsis = "info patchlevel"
+summary = "Return the exact Tcl version"
+
+[[command.subcommand]]
+name = "procs"
+synopsis = "info procs ?pattern?"
+summary = "List procedure names"
+args = [{ name = "pattern", optional = true }]
+
+[[command.subcommand]]
+name = "script"
+synopsis = "info script ?filename?"
+summary = "Query or set the name of the script being evaluated"
+args = [{ name = "filename", optional = true }]
+
+[[command.subcommand]]
+name = "sharedlibextension"
+synopsis = "info sharedlibextension"
+summary = "Return the shared library file extension"
+
+[[command.subcommand]]
+name = "tclversion"
+synopsis = "info tclversion"
+summary = "Return the Tcl major and minor version"
+
+[[command.subcommand]]
+name = "vars"
+synopsis = "info vars ?pattern?"
+summary = "List visible variable names"
+args = [{ name = "pattern", optional = true }]
+
+# ---------------------------------------------------------------------------
+# interp
+
+[[command]]
+name = "interp"
+synopsis = "interp subcommand ?arg arg ...?"
+summary = "Create and manipulate Tcl interpreters"
+
+[[command.subcommand]]
+name = "alias"
+synopsis = "interp alias srcPath srcToken\ninterp alias srcPath srcToken {}\ninterp alias srcPath srcCmd targetPath targetCmd ?arg arg ...?"
+summary = "Query, delete or create a command alias"
+# Three words are legal only when the third is empty; that can't be
+# described, so any number of words after srcCmd is accepted.
+args = [
+  { name = "srcPath" },
+  { name = "srcCmd" },
+  { name = "target", variadic = true },
+]
+
+[[command.subcommand]]
+name = "aliases"
+synopsis = "interp aliases ?path?"
+summary = "List the aliases of an interpreter"
+args = [{ name = "path", optional = true }]
+
+[[command.subcommand]]
+name = "bgerror"
+synopsis = "interp bgerror path ?cmdPrefix?"
+summary = "Query or set an interpreter's background error handler"
+args = [{ name = "path" }, { name = "cmdPrefix", optional = true }]
+
+[[command.subcommand]]
+name = "cancel"
+synopsis = "interp cancel ?-unwind? ?--? ?path? ?result?"
+summary = "Cancel the script running in an interpreter"
+end-of-options = true
+options = [{ name = "-unwind" }]
+args = [
+  { name = "path", optional = true },
+  { name = "result", optional = true },
+]
+
+[[command.subcommand]]
+name = "children"
+synopsis = "interp children ?path?"
+summary = "List the child interpreters"
+args = [{ name = "path", optional = true }]
+
+[[command.subcommand]]
+name = "create"
+synopsis = "interp create ?-safe? ?--? ?path?"
+summary = "Create a child interpreter"
+end-of-options = true
+options = [{ name = "-safe" }]
+args = [{ name = "path", optional = true }]
+
+[[command.subcommand]]
+name = "debug"
+synopsis = "interp debug path ?-frame ?bool??"
+summary = "Query or set an interpreter's debugging options"
+args = [
+  { name = "path" },
+  { name = "option", optional = true },
+  { name = "value", optional = true },
+]
+
+[[command.subcommand]]
+name = "delete"
+synopsis = "interp delete ?path ...?"
+summary = "Delete interpreters"
+args = [{ name = "path", variadic = true }]
+
+[[command.subcommand]]
+name = "eval"
+synopsis = "interp eval path arg ?arg ...?"
+summary = "Evaluate a script in an interpreter"
+# One argument is a script; several are concatenated first, so they're
+# values.
+[[command.subcommand.form]]
+args = [
+  { name = "path" },
+  { name = "arg", kind = "script", context = "global" },
+]
+[[command.subcommand.form]]
+args = [{ name = "path" }, { name = "arg" }, { name = "arg", variadic = true }]
+
+[[command.subcommand]]
+name = "exists"
+synopsis = "interp exists path"
+summary = "Report whether an interpreter exists"
+args = [{ name = "path" }]
+
+[[command.subcommand]]
+name = "expose"
+synopsis = "interp expose path hiddenName ?exposedCmdName?"
+summary = "Make a hidden command visible"
+args = [
+  { name = "path" },
+  { name = "hiddenName" },
+  { name = "exposedCmdName", optional = true },
+]
+
+[[command.subcommand]]
+name = "hidden"
+synopsis = "interp hidden path"
+summary = "List an interpreter's hidden commands"
+# tclsh accepts a missing path (the current interpreter).
+args = [{ name = "path", optional = true }]
+
+[[command.subcommand]]
+name = "hide"
+synopsis = "interp hide path exposedCmdName ?hiddenCmdName?"
+summary = "Hide a command"
+args = [
+  { name = "path" },
+  { name = "exposedCmdName" },
+  { name = "hiddenCmdName", optional = true },
+]
+
+[[command.subcommand]]
+name = "invokehidden"
+synopsis = "interp invokehidden path ?-option ...? hiddenCmdName ?arg ...?"
+summary = "Invoke a hidden command"
+options-after = 1
+end-of-options = true
+options = [{ name = "-global" }, { name = "-namespace", value = "value" }]
+args = [
+  { name = "path" },
+  { name = "hiddenCmdName" },
+  { name = "arg", variadic = true },
+]
+
+[[command.subcommand]]
+name = "issafe"
+synopsis = "interp issafe ?path?"
+summary = "Report whether an interpreter is safe"
+args = [{ name = "path", optional = true }]
+
+[[command.subcommand]]
+name = "limit"
+synopsis = "interp limit path limitType ?-option? ?value ...?"
+summary = "Query or set an interpreter's resource limits"
+# The options depend on limitType, and a lone option is a query.
+args = [
+  { name = "path" },
+  { name = "limitType" },
+  { name = "optionValue", variadic = true },
+]
+
+[[command.subcommand]]
+name = "marktrusted"
+synopsis = "interp marktrusted path"
+summary = "Mark an interpreter as trusted"
+args = [{ name = "path" }]
+
+[[command.subcommand]]
+name = "recursionlimit"
+synopsis = "interp recursionlimit path ?newlimit?"
+summary = "Query or set an interpreter's nesting limit"
+args = [{ name = "path" }, { name = "newlimit", kind = "integer", optional = true }]
+
+[[command.subcommand]]
+name = "share"
+synopsis = "interp share srcPath channelId destPath"
+summary = "Share a channel between interpreters"
+args = [{ name = "srcPath" }, { name = "channelId" }, { name = "destPath" }]
+
+[[command.subcommand]]
+name = "slaves"
+synopsis = "interp slaves ?path?"
+summary = "List the child interpreters (old name of interp children)"
+args = [{ name = "path", optional = true }]
+
+[[command.subcommand]]
+name = "target"
+synopsis = "interp target path alias"
+summary = "Return the target interpreter of an alias"
+args = [{ name = "path" }, { name = "alias" }]
+
+[[command.subcommand]]
+name = "transfer"
+synopsis = "interp transfer srcPath channelId destPath"
+summary = "Move a channel between interpreters"
+args = [{ name = "srcPath" }, { name = "channelId" }, { name = "destPath" }]
+
+# ---------------------------------------------------------------------------
+# namespace
+
+[[command]]
+name = "namespace"
+synopsis = "namespace subcommand ?arg ...?"
+summary = "Create and manipulate contexts for commands and variables"
+
+[[command.subcommand]]
+name = "children"
+synopsis = "namespace children ?namespace? ?pattern?"
+summary = "List child namespaces"
+args = [
+  { name = "namespace", optional = true },
+  { name = "pattern", optional = true },
+]
+
+[[command.subcommand]]
+name = "code"
+synopsis = "namespace code script"
+summary = "Capture the current namespace for a later callback"
+# Usually a command prefix that gets arguments appended, so it's a value.
+args = [{ name = "script" }]
+
+[[command.subcommand]]
+name = "current"
+synopsis = "namespace current"
+summary = "Return the current namespace"
+
+[[command.subcommand]]
+name = "delete"
+synopsis = "namespace delete ?namespace namespace ...?"
+summary = "Delete namespaces"
+args = [{ name = "namespace", variadic = true }]
+
+[[command.subcommand]]
+name = "ensemble"
+synopsis = "namespace ensemble subcommand ?arg ...?"
+summary = "Create and manipulate ensemble commands"
+
+[[command.subcommand.subcommand]]
+name = "configure"
+synopsis = "namespace ensemble configure command ?option? ?value ...?"
+summary = "Query or set an ensemble's options"
+# A lone option is a query, so options and values are plain values.
+args = [{ name = "command" }, { name = "optionValue", variadic = true }]
+
+[[command.subcommand.subcommand]]
+name = "create"
+synopsis = "namespace ensemble create ?option value ...?"
+summary = "Create an ensemble command for the current namespace"
+options = [
+  { name = "-command", value = "value" },
+  { name = "-map", value = "value" },
+  { name = "-parameters", value = "value" },
+  { name = "-prefixes", value = "boolean" },
+  { name = "-subcommands", value = "value" },
+  { name = "-unknown", value = "value" },
+]
+
+[[command.subcommand.subcommand]]
+name = "exists"
+synopsis = "namespace ensemble exists command"
+summary = "Report whether a command is an ensemble"
+args = [{ name = "command" }]
+
+[[command.subcommand]]
+name = "eval"
+synopsis = "namespace eval namespace arg ?arg ...?"
+summary = "Evaluate a script in a namespace"
+# One argument is a script; several are concatenated first, so they're
+# values.
+[[command.subcommand.form]]
+args = [
+  { name = "namespace" },
+  { name = "arg", kind = "script", context = "namespace" },
+]
+[[command.subcommand.form]]
+args = [
+  { name = "namespace" },
+  { name = "arg" },
+  { name = "arg", variadic = true },
+]
+
+[[command.subcommand]]
+name = "exists"
+synopsis = "namespace exists namespace"
+summary = "Report whether a namespace exists"
+args = [{ name = "namespace" }]
+
+[[command.subcommand]]
+name = "export"
+synopsis = "namespace export ?-clear? ?pattern pattern ...?"
+summary = "Query or set the commands a namespace exports"
+# Tcl treats only a leading -clear (matched exactly) as special; any other
+# "-word" is a pattern. The second form takes those.
+[[command.subcommand.form]]
+options = [{ name = "-clear" }]
+args = [{ name = "pattern", variadic = true }]
+[[command.subcommand.form]]
+args = [{ name = "pattern", variadic = true }]
+
+[[command.subcommand]]
+name = "forget"
+synopsis = "namespace forget ?pattern pattern ...?"
+summary = "Remove imported commands"
+args = [{ name = "pattern", variadic = true }]
+
+[[command.subcommand]]
+name = "import"
+synopsis = "namespace import ?-force? ?pattern pattern ...?"
+summary = "Import commands from other namespaces"
+# Tcl treats only a leading -force (matched exactly) as special; any other
+# "-word" is a pattern. The second form takes those.
+[[command.subcommand.form]]
+options = [{ name = "-force", exact = true }]
+args = [{ name = "pattern", variadic = true }]
+[[command.subcommand.form]]
+args = [{ name = "pattern", variadic = true }]
+
+[[command.subcommand]]
+name = "inscope"
+synopsis = "namespace inscope namespace script ?arg ...?"
+summary = "Run a script, or a command prefix with arguments, in a namespace"
+# With arguments, the script is a command prefix they're appended to.
+[[command.subcommand.form]]
+args = [
+  { name = "namespace" },
+  { name = "script", kind = "script", context = "namespace" },
+]
+[[command.subcommand.form]]
+args = [
+  { name = "namespace" },
+  { name = "script" },
+  { name = "arg", variadic = true },
+]
+
+[[command.subcommand]]
+name = "origin"
+synopsis = "namespace origin command"
+summary = "Return the original command an imported command refers to"
+args = [{ name = "command" }]
+
+[[command.subcommand]]
+name = "parent"
+synopsis = "namespace parent ?namespace?"
+summary = "Return a namespace's parent"
+args = [{ name = "namespace", optional = true }]
+
+[[command.subcommand]]
+name = "path"
+synopsis = "namespace path ?namespaceList?"
+summary = "Query or set a namespace's command resolution path"
+args = [{ name = "namespaceList", optional = true }]
+
+[[command.subcommand]]
+name = "qualifiers"
+synopsis = "namespace qualifiers string"
+summary = "Return the namespace part of a qualified name"
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "tail"
+synopsis = "namespace tail string"
+summary = "Return the last part of a qualified name"
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "unknown"
+synopsis = "namespace unknown ?script?"
+summary = "Query or set a namespace's unknown-command handler"
+args = [{ name = "script", optional = true }]
+
+[[command.subcommand]]
+name = "upvar"
+synopsis = "namespace upvar namespace ?otherVar myVar ...?"
+summary = "Link local variables to namespace variables"
+# Like upvar: each pair is a namespace variable and the local variable
+# linked to it, over any number of pairs.
+handler = "namespace-upvar"
+
+[[command.subcommand]]
+name = "which"
+synopsis = "namespace which ?-command? ?-variable? name"
+summary = "Return the fully qualified name of a command or variable"
+options = [{ name = "-command" }, { name = "-variable" }]
+args = [{ name = "name" }]
+
+# ---------------------------------------------------------------------------
+# package
+
+[[command]]
+name = "package"
+synopsis = "package forget ?package package ...?\npackage ifneeded package version ?script?\npackage names\npackage present package ?requirement...?\npackage present -exact package version\npackage provide package ?version?\npackage require package ?requirement...?\npackage require -exact package version\npackage unknown ?command?\npackage vcompare version1 version2\npackage versions package\npackage vsatisfies version requirement...\npackage prefer ?latest|stable?"
+summary = "Facilities for package loading and version control"
+
+[[command.subcommand]]
+name = "forget"
+synopsis = "package forget ?package package ...?"
+summary = "Forget packages"
+args = [{ name = "package", kind = "package-name", variadic = true }]
+
+[[command.subcommand]]
+name = "ifneeded"
+synopsis = "package ifneeded package version ?script?"
+summary = "Query or set the script that loads a package version"
+args = [
+  { name = "package", kind = "package-name" },
+  { name = "version", kind = "package-version" },
+  { name = "script", kind = "script", context = "global", optional = true },
+]
+
+[[command.subcommand]]
+name = "names"
+synopsis = "package names"
+summary = "List the packages with a provide or ifneeded script"
+
+[[command.subcommand]]
+name = "prefer"
+synopsis = "package prefer ?latest|stable?"
+summary = "Query or set which versions package require prefers"
+args = [{ name = "preference", kind = "choice", choices = ["latest", "stable"], optional = true }]
+
+[[command.subcommand]]
+name = "present"
+synopsis = "package present ?-exact? package ?requirement...?\npackage present -exact package version"
+summary = "Return the version of a package if it's loaded"
+# Tcl matches -exact exactly; any other leading word is the package name
+# ("package present -foo 1" looks for a package named "-foo"). The second
+# form takes those.
+[[command.subcommand.form]]
+options = [{ name = "-exact", required = true, exact = true }]
+args = [
+  { name = "package", kind = "package-name" },
+  { name = "version", kind = "package-version" },
+]
+[[command.subcommand.form]]
+args = [
+  { name = "package", kind = "package-name" },
+  { name = "requirement", kind = "package-version", variadic = true },
+]
+
+[[command.subcommand]]
+name = "provide"
+synopsis = "package provide package ?version?"
+summary = "Declare that a package version is loaded, or query it"
+args = [
+  { name = "package", kind = "package-name" },
+  { name = "version", kind = "package-version", optional = true },
+]
+
+[[command.subcommand]]
+name = "require"
+synopsis = "package require package ?requirement...?\npackage require -exact package version"
+summary = "Load a package"
+# Tcl matches -exact exactly; any other leading word is the package name
+# ("package require -foo 1" looks for a package named "-foo"). The second
+# form takes those.
+[[command.subcommand.form]]
+options = [{ name = "-exact", required = true, exact = true }]
+args = [
+  { name = "package", kind = "package-name" },
+  { name = "version", kind = "package-version" },
+]
+[[command.subcommand.form]]
+args = [
+  { name = "package", kind = "package-name" },
+  { name = "requirement", kind = "package-version", variadic = true },
+]
+
+[[command.subcommand]]
+name = "unknown"
+synopsis = "package unknown ?command?"
+summary = "Query or set the handler for packages that can't be found"
+args = [{ name = "command", optional = true }]
+
+[[command.subcommand]]
+name = "vcompare"
+synopsis = "package vcompare version1 version2"
+summary = "Compare two version numbers"
+args = [
+  { name = "version1", kind = "package-version" },
+  { name = "version2", kind = "package-version" },
+]
+
+[[command.subcommand]]
+name = "versions"
+synopsis = "package versions package"
+summary = "List the versions of a package that have ifneeded scripts"
+args = [{ name = "package", kind = "package-name" }]
+
+[[command.subcommand]]
+name = "vsatisfies"
+synopsis = "package vsatisfies version requirement..."
+summary = "Report whether a version satisfies requirements"
+args = [
+  { name = "version", kind = "package-version" },
+  { name = "requirement", kind = "package-version" },
+  { name = "requirement", kind = "package-version", variadic = true },
+]
+
+# ---------------------------------------------------------------------------
+# string
+
+[[command]]
+name = "string"
+synopsis = "string option arg ?arg ...?"
+summary = "Manipulate strings"
+
+[[command.subcommand]]
+name = "bytelength"
+synopsis = "string bytelength string"
+summary = "Return the number of bytes in a string's internal UTF-8 form"
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "cat"
+synopsis = "string cat ?string1? ?string2...?"
+summary = "Concatenate strings"
+args = [{ name = "string", variadic = true }]
+
+[[command.subcommand]]
+name = "compare"
+synopsis = "string compare ?-nocase? ?-length length? string1 string2"
+summary = "Compare two strings"
+options = [{ name = "-nocase" }, { name = "-length", value = "integer" }]
+args = [{ name = "string1" }, { name = "string2" }]
+
+[[command.subcommand]]
+name = "equal"
+synopsis = "string equal ?-nocase? ?-length length? string1 string2"
+summary = "Report whether two strings are equal"
+options = [{ name = "-nocase" }, { name = "-length", value = "integer" }]
+args = [{ name = "string1" }, { name = "string2" }]
+
+[[command.subcommand]]
+name = "first"
+synopsis = "string first needleString haystackString ?startIndex?"
+summary = "Find the first occurrence of a substring"
+args = [
+  { name = "needleString" },
+  { name = "haystackString" },
+  { name = "startIndex", kind = "index", optional = true },
+]
+
+[[command.subcommand]]
+name = "index"
+synopsis = "string index string charIndex"
+summary = "Return the character at an index"
+args = [{ name = "string" }, { name = "charIndex", kind = "index" }]
+
+[[command.subcommand]]
+name = "is"
+synopsis = "string is class ?-strict? ?-failindex varname? string"
+summary = "Test whether a string is a member of a character class"
+options-after = 1
+options = [
+  { name = "-strict" },
+  { name = "-failindex", value = "var", access = "write" },
+]
+args = [
+  { name = "class", kind = "choice", choices = [
+    "alnum", "alpha", "ascii", "control", "boolean", "digit", "double",
+    "entier", "false", "graph", "integer", "list", "lower", "print", "punct",
+    "space", "true", "upper", "wideinteger", "wordchar", "xdigit",
+  ] },
+  { name = "string" },
+]
+
+[[command.subcommand]]
+name = "last"
+synopsis = "string last needleString haystackString ?lastIndex?"
+summary = "Find the last occurrence of a substring"
+args = [
+  { name = "needleString" },
+  { name = "haystackString" },
+  { name = "lastIndex", kind = "index", optional = true },
+]
+
+[[command.subcommand]]
+name = "length"
+synopsis = "string length string"
+summary = "Return the number of characters in a string"
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "map"
+synopsis = "string map ?-nocase? mapping string"
+summary = "Replace substrings according to a mapping"
+options = [{ name = "-nocase" }]
+args = [{ name = "mapping", kind = "char-map" }, { name = "string" }]
+
+[[command.subcommand]]
+name = "match"
+synopsis = "string match ?-nocase? pattern string"
+summary = "Match a string against a glob pattern"
+options = [{ name = "-nocase" }]
+args = [{ name = "pattern" }, { name = "string" }]
+
+[[command.subcommand]]
+name = "range"
+synopsis = "string range string first last"
+summary = "Return a range of characters"
+args = [{ name = "string" }, { name = "first", kind = "index" }, { name = "last", kind = "index" }]
+
+[[command.subcommand]]
+name = "repeat"
+synopsis = "string repeat string count"
+summary = "Repeat a string"
+args = [{ name = "string" }, { name = "count", kind = "integer" }]
+
+[[command.subcommand]]
+name = "replace"
+synopsis = "string replace string first last ?newstring?"
+summary = "Replace a range of characters"
+args = [
+  { name = "string" },
+  { name = "first", kind = "index" },
+  { name = "last", kind = "index" },
+  { name = "newstring", optional = true },
+]
+
+[[command.subcommand]]
+name = "reverse"
+synopsis = "string reverse string"
+summary = "Reverse a string"
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "tolower"
+synopsis = "string tolower string ?first? ?last?"
+summary = "Convert a string, or part of it, to lower case"
+args = [
+  { name = "string" },
+  { name = "first", kind = "index", optional = true },
+  { name = "last", kind = "index", optional = true },
+]
+
+[[command.subcommand]]
+name = "totitle"
+synopsis = "string totitle string ?first? ?last?"
+summary = "Convert a string, or part of it, to title case"
+args = [
+  { name = "string" },
+  { name = "first", kind = "index", optional = true },
+  { name = "last", kind = "index", optional = true },
+]
+
+[[command.subcommand]]
+name = "toupper"
+synopsis = "string toupper string ?first? ?last?"
+summary = "Convert a string, or part of it, to upper case"
+args = [
+  { name = "string" },
+  { name = "first", kind = "index", optional = true },
+  { name = "last", kind = "index", optional = true },
+]
+
+[[command.subcommand]]
+name = "trim"
+synopsis = "string trim string ?chars?"
+summary = "Remove leading and trailing characters"
+args = [{ name = "string" }, { name = "chars", optional = true }]
+
+[[command.subcommand]]
+name = "trimleft"
+synopsis = "string trimleft string ?chars?"
+summary = "Remove leading characters"
+args = [{ name = "string" }, { name = "chars", optional = true }]
+
+[[command.subcommand]]
+name = "trimright"
+synopsis = "string trimright string ?chars?"
+summary = "Remove trailing characters"
+args = [{ name = "string" }, { name = "chars", optional = true }]
+
+[[command.subcommand]]
+name = "wordend"
+synopsis = "string wordend string charIndex"
+summary = "Return the index just past the end of the word at an index"
+args = [{ name = "string" }, { name = "charIndex", kind = "index" }]
+
+[[command.subcommand]]
+name = "wordstart"
+synopsis = "string wordstart string charIndex"
+summary = "Return the index of the start of the word at an index"
+args = [{ name = "string" }, { name = "charIndex", kind = "index" }]
+
+# ---------------------------------------------------------------------------
+# tcl::prefix
+
+[[command]]
+name = "tcl::prefix"
+synopsis = "::tcl::prefix all table string\n::tcl::prefix longest table string\n::tcl::prefix match ?option ...? table string"
+summary = "Facilities for prefix matching"
+
+[[command.subcommand]]
+name = "all"
+synopsis = "::tcl::prefix all table string"
+summary = "Return the table entries that start with a prefix"
+args = [{ name = "table" }, { name = "string" }]
+
+[[command.subcommand]]
+name = "longest"
+synopsis = "::tcl::prefix longest table string"
+summary = "Return the longest common prefix of the matching table entries"
+args = [{ name = "table" }, { name = "string" }]
+
+[[command.subcommand]]
+name = "match"
+synopsis = "::tcl::prefix match ?option ...? table string"
+summary = "Return the unique table entry a prefix matches"
+options = [
+  { name = "-error", value = "value" },
+  { name = "-exact" },
+  { name = "-message", value = "value" },
+]
+args = [{ name = "table" }, { name = "string" }]
+
+# ---------------------------------------------------------------------------
+# tcl::tm
+
+[[command]]
+name = "tcl::tm::add"
+synopsis = "::tcl::tm::add ?path...?"
+summary = "Add directories to the Tcl module search path (same as tcl::tm::path add)"
+args = [{ name = "path", variadic = true }]
+
+[[command]]
+name = "tcl::tm::list"
+synopsis = "::tcl::tm::list"
+summary = "Return the Tcl module search path (same as tcl::tm::path list)"
+
+[[command]]
+name = "tcl::tm::path"
+synopsis = "::tcl::tm::path add ?path...?\n::tcl::tm::path remove ?path...?\n::tcl::tm::path list"
+summary = "Manipulate the Tcl module search path"
+
+[[command.subcommand]]
+name = "add"
+synopsis = "::tcl::tm::path add ?path...?"
+summary = "Add directories to the Tcl module search path"
+args = [{ name = "path", variadic = true }]
+
+[[command.subcommand]]
+name = "list"
+synopsis = "::tcl::tm::path list"
+summary = "Return the Tcl module search path"
+
+[[command.subcommand]]
+name = "remove"
+synopsis = "::tcl::tm::path remove ?path...?"
+summary = "Remove directories from the Tcl module search path"
+args = [{ name = "path", variadic = true }]
+
+[[command]]
+name = "tcl::tm::remove"
+synopsis = "::tcl::tm::remove ?path...?"
+summary = "Remove directories from the Tcl module search path (same as tcl::tm::path remove)"
+args = [{ name = "path", variadic = true }]
+
+[[command]]
+name = "tcl::tm::roots"
+synopsis = "::tcl::tm::roots paths"
+summary = "Add the version-specific module directories under some roots to the search path"
+args = [{ name = "paths" }]
+
+# ---------------------------------------------------------------------------
+# trace
+
+[[command]]
+name = "trace"
+synopsis = "trace option ?arg arg ...?"
+summary = "Monitor variable accesses, command usages and command executions"
+
+[[command.subcommand]]
+name = "add"
+synopsis = "trace add type name ops ?args?"
+summary = "Add a trace"
+
+[[command.subcommand.subcommand]]
+name = "command"
+synopsis = "trace add command name ops commandPrefix"
+summary = "Trace the renaming or deletion of a command"
+args = [{ name = "name" }, { name = "ops" }, { name = "commandPrefix" }]
+
+[[command.subcommand.subcommand]]
+name = "execution"
+synopsis = "trace add execution name ops commandPrefix"
+summary = "Trace the execution of a command"
+args = [{ name = "name" }, { name = "ops" }, { name = "commandPrefix" }]
+
+[[command.subcommand.subcommand]]
+name = "variable"
+synopsis = "trace add variable name ops commandPrefix"
+summary = "Trace accesses to a variable"
+args = [
+  { name = "name", kind = "var", access = "name" },
+  { name = "ops" },
+  { name = "commandPrefix" },
+]
+
+[[command.subcommand]]
+name = "info"
+synopsis = "trace info type name"
+summary = "List the traces on a command or variable"
+
+[[command.subcommand.subcommand]]
+name = "command"
+synopsis = "trace info command name"
+summary = "List the traces on a command"
+args = [{ name = "name" }]
+
+[[command.subcommand.subcommand]]
+name = "execution"
+synopsis = "trace info execution name"
+summary = "List the execution traces on a command"
+args = [{ name = "name" }]
+
+[[command.subcommand.subcommand]]
+name = "variable"
+synopsis = "trace info variable name"
+summary = "List the traces on a variable"
+args = [{ name = "name", kind = "var", access = "name" }]
+
+[[command.subcommand]]
+name = "remove"
+synopsis = "trace remove type name opList commandPrefix"
+summary = "Remove a trace"
+
+[[command.subcommand.subcommand]]
+name = "command"
+synopsis = "trace remove command name opList commandPrefix"
+summary = "Remove a command trace"
+args = [{ name = "name" }, { name = "opList" }, { name = "commandPrefix" }]
+
+[[command.subcommand.subcommand]]
+name = "execution"
+synopsis = "trace remove execution name opList commandPrefix"
+summary = "Remove an execution trace"
+args = [{ name = "name" }, { name = "opList" }, { name = "commandPrefix" }]
+
+[[command.subcommand.subcommand]]
+name = "variable"
+synopsis = "trace remove variable name opList commandPrefix"
+summary = "Remove a variable trace"
+args = [
+  { name = "name", kind = "var", access = "name" },
+  { name = "opList" },
+  { name = "commandPrefix" },
+]
+
+[[command.subcommand]]
+name = "variable"
+synopsis = "trace variable name ops command"
+summary = "Trace accesses to a variable (deprecated; use trace add variable)"
+args = [
+  { name = "name", kind = "var", access = "name" },
+  { name = "ops" },
+  { name = "command" },
+]
+
+[[command.subcommand]]
+name = "vdelete"
+synopsis = "trace vdelete name ops command"
+summary = "Remove a variable trace (deprecated; use trace remove variable)"
+args = [
+  { name = "name", kind = "var", access = "name" },
+  { name = "ops" },
+  { name = "command" },
+]
+
+[[command.subcommand]]
+name = "vinfo"
+synopsis = "trace vinfo name"
+summary = "List the traces on a variable (deprecated; use trace info variable)"
+args = [{ name = "name", kind = "var", access = "name" }]
+
+# ---------------------------------------------------------------------------
+# zlib
+
+[[command]]
+name = "zlib"
+synopsis = "zlib subcommand arg ..."
+summary = "Compression and decompression operations"
+
+[[command.subcommand]]
+name = "adler32"
+synopsis = "zlib adler32 string ?initValue?"
+summary = "Compute an Adler-32 checksum"
+args = [{ name = "string" }, { name = "initValue", optional = true }]
+
+[[command.subcommand]]
+name = "compress"
+synopsis = "zlib compress string ?level?"
+summary = "Compress data in zlib format"
+args = [{ name = "string" }, { name = "level", optional = true }]
+
+[[command.subcommand]]
+name = "crc32"
+synopsis = "zlib crc32 string ?initValue?"
+summary = "Compute a CRC-32 checksum"
+args = [{ name = "string" }, { name = "initValue", optional = true }]
+
+[[command.subcommand]]
+name = "decompress"
+synopsis = "zlib decompress string ?bufferSize?"
+summary = "Decompress zlib-format data"
+args = [{ name = "string" }, { name = "bufferSize", optional = true }]
+
+[[command.subcommand]]
+name = "deflate"
+synopsis = "zlib deflate string ?level?"
+summary = "Compress data as a raw deflate stream"
+args = [{ name = "string" }, { name = "level", optional = true }]
+
+[[command.subcommand]]
+name = "gunzip"
+synopsis = "zlib gunzip string ?-headerVar varName?"
+summary = "Decompress gzip-format data"
+# tclsh 8.6.14 also accepts the undocumented -buffersize.
+options-after = 1
+options = [
+  { name = "-buffersize", value = "value" },
+  { name = "-headerVar", value = "var", access = "write" },
+]
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "gzip"
+synopsis = "zlib gzip string ?-level level? ?-header dict?"
+summary = "Compress data in gzip format"
+options-after = 1
+options = [
+  { name = "-header", value = "value" },
+  { name = "-level", value = "value" },
+]
+args = [{ name = "string" }]
+
+[[command.subcommand]]
+name = "inflate"
+synopsis = "zlib inflate string ?bufferSize?"
+summary = "Decompress a raw deflate stream"
+args = [{ name = "string" }, { name = "bufferSize", optional = true }]
+
+[[command.subcommand]]
+name = "push"
+synopsis = "zlib push mode channel ?options ...?"
+summary = "Stack a compressing or decompressing transformation on a channel"
+# Which options apply depends on the mode; Tcl accepts all four for any
+# mode at this level.
+options-after = 2
+options = [
+  { name = "-dictionary", value = "value" },
+  { name = "-header", value = "value" },
+  { name = "-level", value = "value" },
+  { name = "-limit", value = "value" },
+]
+args = [{ name = "mode" }, { name = "channel" }]
+
+[[command.subcommand]]
+name = "stream"
+synopsis = "zlib stream mode ?options?"
+summary = "Create a streaming compression or decompression command"
+
+[[command.subcommand.subcommand]]
+name = "compress"
+synopsis = "zlib stream compress ?-dictionary bindata? ?-level level?"
+summary = "Create a zlib-format compression stream"
+options = [
+  { name = "-dictionary", value = "value" },
+  { name = "-level", value = "value" },
+]
+
+[[command.subcommand.subcommand]]
+name = "decompress"
+synopsis = "zlib stream decompress ?-dictionary bindata?"
+summary = "Create a zlib-format decompression stream"
+options = [{ name = "-dictionary", value = "value" }]
+
+[[command.subcommand.subcommand]]
+name = "deflate"
+synopsis = "zlib stream deflate ?-dictionary bindata? ?-level level?"
+summary = "Create a raw deflate compression stream"
+options = [
+  { name = "-dictionary", value = "value" },
+  { name = "-level", value = "value" },
+]
+
+[[command.subcommand.subcommand]]
+name = "gunzip"
+synopsis = "zlib stream gunzip"
+summary = "Create a gzip-format decompression stream"
+
+[[command.subcommand.subcommand]]
+name = "gzip"
+synopsis = "zlib stream gzip ?-header header? ?-level level?"
+summary = "Create a gzip-format compression stream"
+options = [
+  { name = "-header", value = "value" },
+  { name = "-level", value = "value" },
+]
+
+[[command.subcommand.subcommand]]
+name = "inflate"
+synopsis = "zlib stream inflate ?-dictionary bindata?"
+summary = "Create a raw deflate decompression stream"
+options = [{ name = "-dictionary", value = "value" }]

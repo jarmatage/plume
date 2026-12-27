@@ -1,0 +1,495 @@
+PREFIX	array	anymore
+PREFIX	array	donesearch
+PREFIX	array	exists
+PREFIX	array	get
+PREFIX	array	names
+PREFIX	array	nextelement
+PREFIX	array	set
+PREFIX	array	size
+PREFIX	array	startsearch
+PREFIX	array	statistics
+PREFIX	array	unset
+PREFIX	binary	decode
+EXACT	binary decode	base64
+EXACT	binary decode base64	-strict
+EXACT	binary decode	hex
+EXACT	binary decode hex	-strict
+EXACT	binary decode	uuencode
+EXACT	binary decode uuencode	-strict
+PREFIX	binary	encode
+EXACT	binary encode	base64
+EXACT	binary encode base64	-maxlen
+EXACT	binary encode base64	-wrapchar
+EXACT	binary encode	hex
+EXACT	binary encode	uuencode
+EXACT	binary encode uuencode	-maxlen
+EXACT	binary encode uuencode	-wrapchar
+PREFIX	binary	format
+PREFIX	binary	scan
+PREFIX	chan	blocked
+PREFIX	chan	close
+PREFIX	chan	configure
+PREFIX	chan	copy
+PREFIX	chan copy	-size
+PREFIX	chan copy	-command
+PREFIX	chan	create
+PREFIX	chan	eof
+PREFIX	chan	event
+PREFIX	chan	flush
+PREFIX	chan	gets
+PREFIX	chan	names
+PREFIX	chan	pending
+PREFIX	chan	pipe
+NONE	chan	pop
+PREFIX	chan	postevent
+PREFIX	chan	push
+PREFIX	chan	puts
+EXACT	chan puts	-nonewline
+PREFIX	chan	read
+EXACT	chan read	-nonewline
+PREFIX	chan	seek
+PREFIX	chan	tell
+PREFIX	chan	truncate
+PREFIX	clock	add
+PREFIX	clock add	-gmt
+PREFIX	clock add	-locale
+PREFIX	clock add	-timezone
+PREFIX	clock	clicks
+PREFIX	clock clicks	-milliseconds
+PREFIX	clock clicks	-microseconds
+PREFIX	clock	format
+PREFIX	clock format	-format
+PREFIX	clock format	-gmt
+PREFIX	clock format	-locale
+PREFIX	clock format	-timezone
+PREFIX	clock	microseconds
+PREFIX	clock	milliseconds
+PREFIX	clock	scan
+PREFIX	clock scan	-base
+PREFIX	clock scan	-format
+PREFIX	clock scan	-gmt
+PREFIX	clock scan	-locale
+PREFIX	clock scan	-timezone
+PREFIX	clock	seconds
+PREFIX	dict	append
+PREFIX	dict	create
+PREFIX	dict	exists
+PREFIX	dict	filter
+PREFIX	dict	for
+PREFIX	dict	get
+PREFIX	dict	incr
+PREFIX	dict	info
+PREFIX	dict	keys
+PREFIX	dict	lappend
+PREFIX	dict	map
+PREFIX	dict	merge
+PREFIX	dict	remove
+PREFIX	dict	replace
+PREFIX	dict	set
+PREFIX	dict	size
+PREFIX	dict	unset
+PREFIX	dict	update
+PREFIX	dict	values
+PREFIX	dict	with
+PREFIX	encoding	convertfrom
+PREFIX	encoding	convertto
+PREFIX	encoding	dirs
+PREFIX	encoding	names
+PREFIX	encoding	system
+EXACT	exec	-ignorestderr
+EXACT	exec	-keepnewline
+PREFIX	fcopy	-size
+PREFIX	fcopy	-command
+PREFIX	file	atime
+PREFIX	file	attributes
+PREFIX	file	channels
+PREFIX	file	copy
+EXACT	file copy	-force
+PREFIX	file	delete
+EXACT	file delete	-force
+PREFIX	file	dirname
+PREFIX	file	executable
+PREFIX	file	exists
+PREFIX	file	extension
+PREFIX	file	isdirectory
+PREFIX	file	isfile
+PREFIX	file	join
+PREFIX	file	link
+PREFIX	file link	-hard
+PREFIX	file link	-symbolic
+PREFIX	file	lstat
+PREFIX	file	mkdir
+PREFIX	file	mtime
+PREFIX	file	nativename
+PREFIX	file	normalize
+PREFIX	file	owned
+PREFIX	file	pathtype
+PREFIX	file	readable
+PREFIX	file	readlink
+PREFIX	file	rename
+EXACT	file rename	-force
+PREFIX	file	rootname
+PREFIX	file	separator
+PREFIX	file	size
+PREFIX	file	split
+PREFIX	file	stat
+PREFIX	file	system
+PREFIX	file	tail
+PREFIX	file	tempfile
+PREFIX	file	type
+PREFIX	file	volumes
+PREFIX	file	writable
+PREFIX	glob	-directory
+PREFIX	glob	-join
+PREFIX	glob	-nocomplain
+PREFIX	glob	-path
+PREFIX	glob	-tails
+PREFIX	glob	-types
+PREFIX	history	add
+PREFIX	history	change
+PREFIX	history	clear
+PREFIX	history	event
+PREFIX	history	info
+PREFIX	history	keep
+PREFIX	history	nextid
+PREFIX	history	redo
+EXACT	http::geturl	-binary
+EXACT	http::geturl	-blocksize
+EXACT	http::geturl	-channel
+EXACT	http::geturl	-command
+EXACT	http::geturl	-handler
+EXACT	http::geturl	-headers
+EXACT	http::geturl	-keepalive
+EXACT	http::geturl	-method
+EXACT	http::geturl	-myaddr
+EXACT	http::geturl	-progress
+EXACT	http::geturl	-protocol
+NONE	http::geturl	-query
+EXACT	http::geturl	-queryblocksize
+EXACT	http::geturl	-querychannel
+EXACT	http::geturl	-queryprogress
+EXACT	http::geturl	-strict
+EXACT	http::geturl	-timeout
+EXACT	http::geturl	-type
+EXACT	http::geturl	-validate
+PREFIX	info	args
+PREFIX	info	body
+PREFIX	info	class
+PREFIX	info class	call
+PREFIX	info class	constructor
+PREFIX	info class	definition
+PREFIX	info class	destructor
+PREFIX	info class	filters
+PREFIX	info class	forward
+PREFIX	info class	instances
+NONE	info class	methods
+PREFIX	info class methods	-all
+PREFIX	info class methods	-localprivate
+PREFIX	info class methods	-private
+PREFIX	info class	methodtype
+PREFIX	info class	mixins
+PREFIX	info class	subclasses
+PREFIX	info class	superclasses
+PREFIX	info class	variables
+PREFIX	info	cmdcount
+PREFIX	info	commands
+PREFIX	info	complete
+PREFIX	info	coroutine
+PREFIX	info	default
+PREFIX	info	errorstack
+PREFIX	info	exists
+PREFIX	info	frame
+PREFIX	info	functions
+PREFIX	info	globals
+PREFIX	info	hostname
+PREFIX	info	level
+PREFIX	info	library
+PREFIX	info	loaded
+PREFIX	info	locals
+PREFIX	info	nameofexecutable
+PREFIX	info	object
+PREFIX	info object	call
+PREFIX	info object	class
+PREFIX	info object	definition
+PREFIX	info object	filters
+PREFIX	info object	forward
+PREFIX	info object	isa
+PREFIX	info object isa	class
+PREFIX	info object isa	metaclass
+PREFIX	info object isa	mixin
+PREFIX	info object isa	object
+PREFIX	info object isa	typeof
+NONE	info object	methods
+PREFIX	info object methods	-all
+PREFIX	info object methods	-localprivate
+PREFIX	info object methods	-private
+PREFIX	info object	methodtype
+PREFIX	info object	mixins
+PREFIX	info object	namespace
+PREFIX	info object	variables
+NONE	info object	vars
+PREFIX	info	patchlevel
+PREFIX	info	procs
+PREFIX	info	script
+PREFIX	info	sharedlibextension
+PREFIX	info	tclversion
+PREFIX	info	vars
+NONE	interp	alias
+PREFIX	interp	aliases
+PREFIX	interp	bgerror
+PREFIX	interp	cancel
+PREFIX	interp cancel	-unwind
+PREFIX	interp	children
+PREFIX	interp	create
+PREFIX	interp create	-safe
+PREFIX	interp	debug
+PREFIX	interp	delete
+PREFIX	interp	eval
+PREFIX	interp	exists
+PREFIX	interp	expose
+PREFIX	interp	hidden
+NONE	interp	hide
+PREFIX	interp	invokehidden
+PREFIX	interp invokehidden	-global
+PREFIX	interp invokehidden	-namespace
+PREFIX	interp	issafe
+PREFIX	interp	limit
+PREFIX	interp	marktrusted
+PREFIX	interp	recursionlimit
+PREFIX	interp	share
+PREFIX	interp	slaves
+PREFIX	interp	target
+PREFIX	interp	transfer
+PREFIX	load	-global
+PREFIX	load	-lazy
+PREFIX	lsearch	-all
+PREFIX	lsearch	-ascii
+PREFIX	lsearch	-bisect
+PREFIX	lsearch	-decreasing
+PREFIX	lsearch	-dictionary
+PREFIX	lsearch	-exact
+PREFIX	lsearch	-glob
+PREFIX	lsearch	-increasing
+PREFIX	lsearch	-index
+PREFIX	lsearch	-inline
+PREFIX	lsearch	-integer
+PREFIX	lsearch	-nocase
+NONE	lsearch	-not
+PREFIX	lsearch	-real
+PREFIX	lsearch	-regexp
+PREFIX	lsearch	-sorted
+PREFIX	lsearch	-start
+PREFIX	lsearch	-subindices
+PREFIX	lsort	-ascii
+PREFIX	lsort	-command
+PREFIX	lsort	-decreasing
+PREFIX	lsort	-dictionary
+PREFIX	lsort	-increasing
+PREFIX	lsort	-index
+PREFIX	lsort	-indices
+PREFIX	lsort	-integer
+PREFIX	lsort	-nocase
+PREFIX	lsort	-real
+PREFIX	lsort	-stride
+PREFIX	lsort	-unique
+EXACT	msgcat::mcexists	-exactlocale
+EXACT	msgcat::mcexists	-exactnamespace
+PREFIX	msgcat::mcpackageconfig	get
+PREFIX	msgcat::mcpackageconfig	isset
+PREFIX	msgcat::mcpackageconfig	set
+PREFIX	msgcat::mcpackageconfig	unset
+EXACT	msgcat::mcpackagelocale	clear
+EXACT	msgcat::mcpackagelocale	get
+EXACT	msgcat::mcpackagelocale	isset
+EXACT	msgcat::mcpackagelocale	loaded
+EXACT	msgcat::mcpackagelocale	preferences
+EXACT	msgcat::mcpackagelocale	present
+EXACT	msgcat::mcpackagelocale	set
+EXACT	msgcat::mcpackagelocale	unset
+PREFIX	namespace	children
+PREFIX	namespace	code
+PREFIX	namespace	current
+PREFIX	namespace	delete
+PREFIX	namespace	ensemble
+PREFIX	namespace ensemble	configure
+PREFIX	namespace ensemble	create
+PREFIX	namespace ensemble create	-command
+PREFIX	namespace ensemble create	-map
+PREFIX	namespace ensemble create	-parameters
+PREFIX	namespace ensemble create	-prefixes
+PREFIX	namespace ensemble create	-subcommands
+PREFIX	namespace ensemble create	-unknown
+PREFIX	namespace ensemble	exists
+PREFIX	namespace	eval
+PREFIX	namespace	exists
+PREFIX	namespace	export
+PREFIX	namespace export	-clear
+PREFIX	namespace	forget
+PREFIX	namespace	import
+EXACT	namespace import	-force
+PREFIX	namespace	inscope
+PREFIX	namespace	origin
+PREFIX	namespace	parent
+PREFIX	namespace	path
+PREFIX	namespace	qualifiers
+PREFIX	namespace	tail
+PREFIX	namespace	unknown
+PREFIX	namespace	upvar
+PREFIX	namespace	which
+PREFIX	namespace which	-command
+PREFIX	namespace which	-variable
+EXACT	oo::class	create
+EXACT	oo::class	destroy
+EXACT	oo::object	create
+EXACT	oo::object	destroy
+EXACT	oo::object	new
+PREFIX	package	forget
+PREFIX	package	ifneeded
+PREFIX	package	names
+PREFIX	package	prefer
+PREFIX	package	present
+EXACT	package present	-exact
+PREFIX	package	provide
+PREFIX	package	require
+EXACT	package require	-exact
+PREFIX	package	unknown
+PREFIX	package	vcompare
+PREFIX	package	versions
+PREFIX	package	vsatisfies
+EXACT	pkg::create	-name
+EXACT	pkg::create	-version
+EXACT	pkg::create	-load
+EXACT	pkg::create	-source
+EXACT	pkg_mkIndex	-direct
+EXACT	pkg_mkIndex	-lazy
+EXACT	pkg_mkIndex	-load
+EXACT	pkg_mkIndex	-verbose
+EXACT	puts	-nonewline
+EXACT	read	-nonewline
+EXACT	regexp	-all
+EXACT	regexp	-expanded
+EXACT	regexp	-indices
+EXACT	regexp	-inline
+NONE	regexp	-line
+EXACT	regexp	-lineanchor
+EXACT	regexp	-linestop
+PREFIX	regexp	-nocase	compiled-only
+EXACT	regexp	-start
+EXACT	regexp	-about
+EXACT	regsub	-all
+EXACT	regsub	-expanded
+NONE	regsub	-line
+EXACT	regsub	-lineanchor
+EXACT	regsub	-linestop
+EXACT	regsub	-nocase
+EXACT	regsub	-start
+EXACT	socket	-async
+EXACT	socket	-myaddr
+EXACT	socket	-myport
+EXACT	socket	-server
+PREFIX	string	bytelength
+PREFIX	string	cat
+PREFIX	string	compare
+PREFIX	string compare	-nocase
+PREFIX	string compare	-length
+PREFIX	string	equal
+PREFIX	string equal	-nocase
+PREFIX	string equal	-length
+PREFIX	string	first
+PREFIX	string	index
+NONE	string	is
+PREFIX	string is	-strict
+PREFIX	string is	-failindex
+PREFIX	string	last
+PREFIX	string	length
+NONE	string	map
+PREFIX	string map	-nocase
+PREFIX	string	match
+PREFIX	string match	-nocase
+PREFIX	string	range
+PREFIX	string	repeat
+PREFIX	string	replace
+PREFIX	string	reverse
+PREFIX	string	tolower
+PREFIX	string	totitle
+PREFIX	string	toupper
+NONE	string	trim
+PREFIX	string	trimleft
+PREFIX	string	trimright
+PREFIX	string	wordend
+PREFIX	string	wordstart
+PREFIX	subst	-nobackslashes
+PREFIX	subst	-nocommands
+PREFIX	subst	-novariables
+PREFIX	tcl::prefix	all
+PREFIX	tcl::prefix	longest
+PREFIX	tcl::prefix	match
+PREFIX	tcl::prefix match	-error
+PREFIX	tcl::prefix match	-exact
+PREFIX	tcl::prefix match	-message
+PREFIX	tcl::tm::path	add
+PREFIX	tcl::tm::path	list
+PREFIX	tcl::tm::path	remove
+EXACT	tcltest::test	-body
+EXACT	tcltest::test	-cleanup
+EXACT	tcltest::test	-constraints
+EXACT	tcltest::test	-errorCode
+EXACT	tcltest::test	-errorOutput
+EXACT	tcltest::test	-match
+EXACT	tcltest::test	-output
+EXACT	tcltest::test	-result
+EXACT	tcltest::test	-returnCodes
+EXACT	tcltest::test	-setup
+EXACT	timerate	-calibrate
+EXACT	timerate	-direct
+EXACT	timerate	-overhead
+PREFIX	trace	add
+PREFIX	trace add	command
+PREFIX	trace add	execution
+PREFIX	trace add	variable
+PREFIX	trace	info
+PREFIX	trace info	command
+PREFIX	trace info	execution
+PREFIX	trace info	variable
+PREFIX	trace	remove
+PREFIX	trace remove	command
+PREFIX	trace remove	execution
+PREFIX	trace remove	variable
+PREFIX	trace	variable
+PREFIX	trace	vdelete
+PREFIX	trace	vinfo
+PREFIX	unload	-keeplibrary
+PREFIX	unload	-nocomplain
+EXACT	unset	-nocomplain
+PREFIX	zlib	adler32
+PREFIX	zlib	compress
+PREFIX	zlib	crc32
+PREFIX	zlib	decompress
+PREFIX	zlib	deflate
+PREFIX	zlib	gunzip
+PREFIX	zlib gunzip	-buffersize
+PREFIX	zlib gunzip	-headerVar
+PREFIX	zlib	gzip
+PREFIX	zlib gzip	-header
+PREFIX	zlib gzip	-level
+PREFIX	zlib	inflate
+PREFIX	zlib	push
+PREFIX	zlib push	-dictionary
+PREFIX	zlib push	-header
+PREFIX	zlib push	-level
+PREFIX	zlib push	-limit
+PREFIX	zlib	stream
+PREFIX	zlib stream	compress
+PREFIX	zlib stream compress	-dictionary
+PREFIX	zlib stream compress	-level
+PREFIX	zlib stream	decompress
+PREFIX	zlib stream decompress	-dictionary
+PREFIX	zlib stream	deflate
+PREFIX	zlib stream deflate	-dictionary
+PREFIX	zlib stream deflate	-level
+PREFIX	zlib stream	gunzip
+PREFIX	zlib stream	gzip
+PREFIX	zlib stream gzip	-header
+PREFIX	zlib stream gzip	-level
+PREFIX	zlib stream	inflate
+PREFIX	zlib stream inflate	-dictionary

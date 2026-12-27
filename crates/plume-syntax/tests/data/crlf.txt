@@ -1,0 +1,166 @@
+SCRIPT@0..294
+  COMMENT@0..35 "# Windows line ending ..."
+  NEWLINE@35..36 "\n"
+  COMMAND@36..59
+    BARE_WORD@36..43
+      TEXT@36..43 "package"
+    WHITESPACE@43..44 " "
+    BARE_WORD@44..51
+      TEXT@44..51 "require"
+    WHITESPACE@51..52 " "
+    BARE_WORD@52..55
+      TEXT@52..55 "Tcl"
+    WHITESPACE@55..56 " "
+    BARE_WORD@56..59
+      TEXT@56..59 "8.6"
+  WHITESPACE@59..60 "\r"
+  NEWLINE@60..61 "\n"
+  WHITESPACE@61..62 "\r"
+  NEWLINE@62..63 "\n"
+  COMMAND@63..205
+    BARE_WORD@63..67
+      TEXT@63..67 "proc"
+    WHITESPACE@67..68 " "
+    BARE_WORD@68..73
+      TEXT@68..73 "greet"
+    WHITESPACE@73..74 " "
+    BRACED_WORD@74..97
+      L_BRACE@74..75 "{"
+      LIST@75..96
+        BARE_WORD@75..79
+          TEXT@75..79 "name"
+        WHITESPACE@79..80 " "
+        BRACED_WORD@80..96
+          L_BRACE@80..81 "{"
+          LIST@81..95
+            BARE_WORD@81..89
+              TEXT@81..89 "greeting"
+            WHITESPACE@89..90 " "
+            BARE_WORD@90..95
+              TEXT@90..95 "hello"
+          R_BRACE@95..96 "}"
+      R_BRACE@96..97 "}"
+    WHITESPACE@97..98 " "
+    BRACED_WORD@98..205
+      L_BRACE@98..99 "{"
+      SCRIPT@99..204
+        WHITESPACE@99..100 "\r"
+        NEWLINE@100..101 "\n"
+        WHITESPACE@101..105 "    "
+        COMMENT@105..127 "# comment inside body\r"
+        NEWLINE@127..128 "\n"
+        WHITESPACE@128..132 "    "
+        COMMAND@132..155
+          BARE_WORD@132..136
+            TEXT@132..136 "puts"
+          WHITESPACE@136..137 " "
+          QUOTED_WORD@137..155
+            QUOTE@137..138 "\""
+            VAR_SUBST@138..147
+              DOLLAR@138..139 "$"
+              VAR_NAME@139..147 "greeting"
+            TEXT@147..149 ", "
+            VAR_SUBST@149..154
+              DOLLAR@149..150 "$"
+              VAR_NAME@150..154 "name"
+            QUOTE@154..155 "\""
+        WHITESPACE@155..156 "\r"
+        NEWLINE@156..157 "\n"
+        WHITESPACE@157..161 "    "
+        COMMAND@161..202
+          BARE_WORD@161..163
+            TEXT@161..163 "if"
+          WHITESPACE@163..164 " "
+          BRACED_WORD@164..177
+            L_BRACE@164..165 "{"
+            EXPR@165..176
+              BINARY_EXPR@165..176
+                VAR_SUBST@165..170
+                  DOLLAR@165..166 "$"
+                  VAR_NAME@166..170 "name"
+                WHITESPACE@170..171 " "
+                OP@171..173 "eq"
+                WHITESPACE@173..174 " "
+                QUOTED_WORD@174..176
+                  QUOTE@174..175 "\""
+                  QUOTE@175..176 "\""
+            R_BRACE@176..177 "}"
+          WHITESPACE@177..178 " "
+          BRACED_WORD@178..202
+            L_BRACE@178..179 "{"
+            SCRIPT@179..201
+              WHITESPACE@179..180 "\r"
+              NEWLINE@180..181 "\n"
+              WHITESPACE@181..189 "        "
+              COMMAND@189..195
+                BARE_WORD@189..195
+                  TEXT@189..195 "return"
+              WHITESPACE@195..196 "\r"
+              NEWLINE@196..197 "\n"
+              WHITESPACE@197..201 "    "
+            R_BRACE@201..202 "}"
+        WHITESPACE@202..203 "\r"
+        NEWLINE@203..204 "\n"
+      R_BRACE@204..205 "}"
+  WHITESPACE@205..206 "\r"
+  NEWLINE@206..207 "\n"
+  WHITESPACE@207..208 "\r"
+  NEWLINE@208..209 "\n"
+  COMMAND@209..235
+    BARE_WORD@209..212
+      TEXT@209..212 "set"
+    WHITESPACE@212..213 " "
+    BARE_WORD@213..216
+      TEXT@213..216 "cmd"
+    WHITESPACE@216..217 " "
+    BARE_WORD@217..235
+      CMD_SUBST@217..235
+        L_BRACKET@217..218 "["
+        SCRIPT@218..234
+          COMMAND@218..234
+            BARE_WORD@218..222
+              TEXT@218..222 "list"
+            WHITESPACE@222..223 " "
+            BARE_WORD@223..228
+              TEXT@223..228 "greet"
+            WHITESPACE@228..229 " "
+            BARE_WORD@229..234
+              TEXT@229..234 "world"
+        R_BRACKET@234..235 "]"
+  WHITESPACE@235..236 "\r"
+  NEWLINE@236..237 "\n"
+  COMMAND@237..278
+    BARE_WORD@237..249
+      TEXT@237..249 "create_clock"
+    WHITESPACE@249..250 " "
+    BARE_WORD@250..255
+      TEXT@250..255 "-name"
+    WHITESPACE@255..256 " "
+    BARE_WORD@256..259
+      TEXT@256..259 "clk"
+    WHITESPACE@259..260 " "
+    CONTINUATION@260..267 "\\\r\n    "
+    BARE_WORD@267..274
+      TEXT@267..274 "-period"
+    WHITESPACE@274..275 " "
+    BARE_WORD@275..278
+      TEXT@275..278 "2.5"
+  WHITESPACE@278..279 "\r"
+  NEWLINE@279..280 "\n"
+  COMMAND@280..292
+    BARE_WORD@280..284
+      TEXT@280..284 "expr"
+    WHITESPACE@284..285 " "
+    BRACED_WORD@285..292
+      L_BRACE@285..286 "{"
+      EXPR@286..291
+        BINARY_EXPR@286..291
+          NUMBER@286..287 "1"
+          WHITESPACE@287..288 " "
+          OP@288..289 "+"
+          WHITESPACE@289..290 " "
+          NUMBER@290..291 "2"
+      R_BRACE@291..292 "}"
+  WHITESPACE@292..293 "\r"
+  NEWLINE@293..294 "\n"
+errors:

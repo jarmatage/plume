@@ -1,0 +1,16 @@
+29:31 missing-dollar "names" is a variable; did you mean "$names"?
+31:19 abbreviated-name "-dict" is an abbreviation of "-dictionary"
+43:9 unused-variable variable "started" is set but never read
+64:19 string-compare-op "==" compares as numbers when it can; use "eq" for strings
+67:17 redundant-expr [expr] inside an expression is redundant
+74:16 trailing-whitespace trailing whitespace
+79:40 unbraced-expr expression should be braced
+82:5 eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+85:41 dynamic-code script is only known at runtime, so it can't be checked
+87:11 unbraced-body body is not braced, so its substitutions happen before it runs
+94:51 unknown-variable can't read "stage": no such variable
+103:9 suspicious-switch pattern "others" is a literal; use "default" for the catch-all
+106:13 command-args wrong # args: should be "string range string first last"
+114:101 line-length line is 105 characters long (limit 100)
+116:35 trailing-whitespace "\ " at the end of a line is an escaped space, not a line continuation
+119:12 syntax-error extra characters after close-quote

@@ -1,0 +1,14 @@
+./flow/run.tcl:10:1: command-before-require "vendorlib::log" is a command of package "vendorlib", which is required later (line 11)
+./flow/run.tcl:32:33: unknown-method unknown method "summry" for class "flowlib::Rect"
+./flow/run.tcl:40:15: command-args wrong # args: should be "flowlib::Circle new name radius"
+./flow/run.tcl:43:11: unknown-method method "Validate" of class "flowlib::Circle" isn't exported, so only "my Validate" can call it
+./flow/run.tcl:54:38: command-args wrong # args: should be "fmt_ns value ?digits?"
+./flow/run.tcl:56:5: command-args wrong # args: should be "vendorlib::log level msg"
+./flow/signoff.tcl:8:17: package-not-found package "vendorlib" has no version that satisfies 2.0 (found 1.4)
+./flow/signoff.tcl:10:17: package-not-found package "flowshapes" can't be found in the workspace or on the package path
+./flow/signoff.tcl:12:8: source-not-found sourced file "<fixture>/repo/flow/corners.tcl" doesn't exist
+./pkg/main.tcl:26:33: unknown-variable can't read "lable": no such variable
+./pkg/shapes.tcl:40:9: command-args wrong # args: should be "my scale factor"
+./pkg/shapes.tcl:59:31: unknown-method unknown method "radius" for class "flowlib::Circle"
+./scripts/setup.tcl:17:42: unknown-variable can't read "design_nmae": no such variable
+Found 13 problems in 5 files.

@@ -1,0 +1,391 @@
+SCRIPT@0..762
+  COMMAND@0..731
+    BARE_WORD@0..9
+      TEXT@0..9 "namespace"
+    WHITESPACE@9..10 " "
+    BARE_WORD@10..14
+      TEXT@10..14 "eval"
+    WHITESPACE@14..15 " "
+    BARE_WORD@15..21
+      TEXT@15..21 "::flow"
+    WHITESPACE@21..22 " "
+    BRACED_WORD@22..731
+      L_BRACE@22..23 "{"
+      SCRIPT@23..730
+        NEWLINE@23..24 "\n"
+        WHITESPACE@24..28 "    "
+        COMMAND@28..71
+          BARE_WORD@28..36
+            TEXT@28..36 "variable"
+          WHITESPACE@36..37 " "
+          BARE_WORD@37..43
+            TEXT@37..43 "stages"
+          WHITESPACE@43..44 " "
+          BRACED_WORD@44..71
+            L_BRACE@44..45 "{"
+            BRACED_TEXT@45..70 "floorplan place cts r ..."
+            R_BRACE@70..71 "}"
+        NEWLINE@71..72 "\n"
+        NEWLINE@72..73 "\n"
+        WHITESPACE@73..77 "    "
+        COMMAND@77..623
+          BARE_WORD@77..81
+            TEXT@77..81 "proc"
+          WHITESPACE@81..82 " "
+          BARE_WORD@82..85
+            TEXT@82..85 "run"
+          WHITESPACE@85..86 " "
+          BRACED_WORD@86..113
+            L_BRACE@86..87 "{"
+            LIST@87..112
+              BARE_WORD@87..93
+                TEXT@87..93 "design"
+              WHITESPACE@93..94 " "
+              BRACED_WORD@94..107
+                L_BRACE@94..95 "{"
+                LIST@95..106
+                  BARE_WORD@95..101
+                    TEXT@95..101 "effort"
+                  WHITESPACE@101..102 " "
+                  BARE_WORD@102..106
+                    TEXT@102..106 "high"
+                R_BRACE@106..107 "}"
+              WHITESPACE@107..108 " "
+              BARE_WORD@108..112
+                TEXT@108..112 "args"
+            R_BRACE@112..113 "}"
+          WHITESPACE@113..114 " "
+          BRACED_WORD@114..623
+            L_BRACE@114..115 "{"
+            SCRIPT@115..622
+              NEWLINE@115..116 "\n"
+              WHITESPACE@116..124 "        "
+              COMMAND@124..139
+                BARE_WORD@124..132
+                  TEXT@124..132 "variable"
+                WHITESPACE@132..133 " "
+                BARE_WORD@133..139
+                  TEXT@133..139 "stages"
+              NEWLINE@139..140 "\n"
+              WHITESPACE@140..148 "        "
+              COMMAND@148..162
+                BARE_WORD@148..151
+                  TEXT@148..151 "set"
+                WHITESPACE@151..152 " "
+                BARE_WORD@152..159
+                  TEXT@152..159 "results"
+                WHITESPACE@159..160 " "
+                BRACED_WORD@160..162
+                  L_BRACE@160..161 "{"
+                  R_BRACE@161..162 "}"
+              NEWLINE@162..163 "\n"
+              WHITESPACE@163..171 "        "
+              COMMAND@171..509
+                BARE_WORD@171..178
+                  TEXT@171..178 "foreach"
+                WHITESPACE@178..179 " "
+                BARE_WORD@179..184
+                  TEXT@179..184 "stage"
+                WHITESPACE@184..185 " "
+                BARE_WORD@185..192
+                  VAR_SUBST@185..192
+                    DOLLAR@185..186 "$"
+                    VAR_NAME@186..192 "stages"
+                WHITESPACE@192..193 " "
+                BRACED_WORD@193..509
+                  L_BRACE@193..194 "{"
+                  SCRIPT@194..508
+                    NEWLINE@194..195 "\n"
+                    WHITESPACE@195..207 "            "
+                    COMMAND@207..447
+                      BARE_WORD@207..209
+                        TEXT@207..209 "if"
+                      WHITESPACE@209..210 " "
+                      BRACED_WORD@210..250
+                        L_BRACE@210..211 "{"
+                        EXPR@211..249
+                          BINARY_EXPR@211..249
+                            BINARY_EXPR@211..228
+                              VAR_SUBST@211..217
+                                DOLLAR@211..212 "$"
+                                VAR_NAME@212..217 "stage"
+                              WHITESPACE@217..218 " "
+                              OP@218..220 "eq"
+                              WHITESPACE@220..221 " "
+                              QUOTED_WORD@221..228
+                                QUOTE@221..222 "\""
+                                TEXT@222..227 "route"
+                                QUOTE@227..228 "\""
+                            WHITESPACE@228..229 " "
+                            OP@229..231 "&&"
+                            WHITESPACE@231..232 " "
+                            BINARY_EXPR@232..249
+                              VAR_SUBST@232..239
+                                DOLLAR@232..233 "$"
+                                VAR_NAME@233..239 "effort"
+                              WHITESPACE@239..240 " "
+                              OP@240..242 "ne"
+                              WHITESPACE@242..243 " "
+                              QUOTED_WORD@243..249
+                                QUOTE@243..244 "\""
+                                TEXT@244..248 "high"
+                                QUOTE@248..249 "\""
+                        R_BRACE@249..250 "}"
+                      WHITESPACE@250..251 " "
+                      BRACED_WORD@251..291
+                        L_BRACE@251..252 "{"
+                        SCRIPT@252..290
+                          NEWLINE@252..253 "\n"
+                          WHITESPACE@253..269 "                "
+                          COMMAND@269..277
+                            BARE_WORD@269..277
+                              TEXT@269..277 "continue"
+                          NEWLINE@277..278 "\n"
+                          WHITESPACE@278..290 "            "
+                        R_BRACE@290..291 "}"
+                      WHITESPACE@291..292 " "
+                      BARE_WORD@292..298
+                        TEXT@292..298 "elseif"
+                      WHITESPACE@298..299 " "
+                      BRACED_WORD@299..316
+                        L_BRACE@299..300 "{"
+                        EXPR@300..315
+                          BINARY_EXPR@300..315
+                            VAR_SUBST@300..306
+                              DOLLAR@300..301 "$"
+                              VAR_NAME@301..306 "stage"
+                            WHITESPACE@306..307 " "
+                            OP@307..309 "eq"
+                            WHITESPACE@309..310 " "
+                            QUOTED_WORD@310..315
+                              QUOTE@310..311 "\""
+                              TEXT@311..314 "cts"
+                              QUOTE@314..315 "\""
+                        R_BRACE@315..316 "}"
+                      WHITESPACE@316..317 " "
+                      BRACED_WORD@317..378
+                        L_BRACE@317..318 "{"
+                        SCRIPT@318..377
+                          NEWLINE@318..319 "\n"
+                          WHITESPACE@319..335 "                "
+                          COMMAND@335..364
+                            BARE_WORD@335..339
+                              TEXT@335..339 "puts"
+                            WHITESPACE@339..340 " "
+                            QUOTED_WORD@340..364
+                              QUOTE@340..341 "\""
+                              TEXT@341..356 "clock tree for "
+                              VAR_SUBST@356..363
+                                DOLLAR@356..357 "$"
+                                VAR_NAME@357..363 "design"
+                              QUOTE@363..364 "\""
+                          NEWLINE@364..365 "\n"
+                          WHITESPACE@365..377 "            "
+                        R_BRACE@377..378 "}"
+                      WHITESPACE@378..379 " "
+                      BARE_WORD@379..383
+                        TEXT@379..383 "else"
+                      WHITESPACE@383..384 " "
+                      BRACED_WORD@384..447
+                        L_BRACE@384..385 "{"
+                        SCRIPT@385..446
+                          NEWLINE@385..386 "\n"
+                          WHITESPACE@386..402 "                "
+                          COMMAND@402..433
+                            BARE_WORD@402..406
+                              TEXT@402..406 "puts"
+                            WHITESPACE@406..407 " "
+                            QUOTED_WORD@407..433
+                              QUOTE@407..408 "\""
+                              TEXT@408..416 "running "
+                              VAR_SUBST@416..422
+                                DOLLAR@416..417 "$"
+                                VAR_NAME@417..422 "stage"
+                              TEXT@422..424 " ("
+                              VAR_SUBST@424..431
+                                DOLLAR@424..425 "$"
+                                VAR_NAME@425..431 "effort"
+                              TEXT@431..432 ")"
+                              QUOTE@432..433 "\""
+                          NEWLINE@433..434 "\n"
+                          WHITESPACE@434..446 "            "
+                        R_BRACE@446..447 "}"
+                    NEWLINE@447..448 "\n"
+                    WHITESPACE@448..460 "            "
+                    COMMAND@460..499
+                      BARE_WORD@460..467
+                        TEXT@460..467 "lappend"
+                      WHITESPACE@467..468 " "
+                      BARE_WORD@468..475
+                        TEXT@468..475 "results"
+                      WHITESPACE@475..476 " "
+                      BARE_WORD@476..499
+                        CMD_SUBST@476..499
+                          L_BRACKET@476..477 "["
+                          SCRIPT@477..498
+                            COMMAND@477..498
+                              BARE_WORD@477..483
+                                TEXT@477..483 "string"
+                              WHITESPACE@483..484 " "
+                              BARE_WORD@484..491
+                                TEXT@484..491 "toupper"
+                              WHITESPACE@491..492 " "
+                              BARE_WORD@492..498
+                                VAR_SUBST@492..498
+                                  DOLLAR@492..493 "$"
+                                  VAR_NAME@493..498 "stage"
+                          R_BRACKET@498..499 "]"
+                    NEWLINE@499..500 "\n"
+                    WHITESPACE@500..508 "        "
+                  R_BRACE@508..509 "}"
+              NEWLINE@509..510 "\n"
+              WHITESPACE@510..518 "        "
+              COMMAND@518..525
+                BARE_WORD@518..521
+                  TEXT@518..521 "set"
+                WHITESPACE@521..522 " "
+                BARE_WORD@522..523
+                  TEXT@522..523 "i"
+                WHITESPACE@523..524 " "
+                BARE_WORD@524..525
+                  TEXT@524..525 "0"
+              NEWLINE@525..526 "\n"
+              WHITESPACE@526..534 "        "
+              COMMAND@534..593
+                BARE_WORD@534..539
+                  TEXT@534..539 "while"
+                WHITESPACE@539..540 " "
+                BRACED_WORD@540..562
+                  L_BRACE@540..541 "{"
+                  EXPR@541..561
+                    BINARY_EXPR@541..561
+                      VAR_SUBST@541..543
+                        DOLLAR@541..542 "$"
+                        VAR_NAME@542..543 "i"
+                      WHITESPACE@543..544 " "
+                      OP@544..545 "<"
+                      WHITESPACE@545..546 " "
+                      CMD_SUBST@546..561
+                        L_BRACKET@546..547 "["
+                        SCRIPT@547..560
+                          COMMAND@547..560
+                            BARE_WORD@547..554
+                              TEXT@547..554 "llength"
+                            WHITESPACE@554..555 " "
+                            BARE_WORD@555..560
+                              VAR_SUBST@555..560
+                                DOLLAR@555..556 "$"
+                                VAR_NAME@556..560 "args"
+                        R_BRACKET@560..561 "]"
+                  R_BRACE@561..562 "}"
+                WHITESPACE@562..563 " "
+                BRACED_WORD@563..593
+                  L_BRACE@563..564 "{"
+                  SCRIPT@564..592
+                    NEWLINE@564..565 "\n"
+                    WHITESPACE@565..577 "            "
+                    COMMAND@577..583
+                      BARE_WORD@577..581
+                        TEXT@577..581 "incr"
+                      WHITESPACE@581..582 " "
+                      BARE_WORD@582..583
+                        TEXT@582..583 "i"
+                    NEWLINE@583..584 "\n"
+                    WHITESPACE@584..592 "        "
+                  R_BRACE@592..593 "}"
+              NEWLINE@593..594 "\n"
+              WHITESPACE@594..602 "        "
+              COMMAND@602..617
+                BARE_WORD@602..608
+                  TEXT@602..608 "return"
+                WHITESPACE@608..609 " "
+                BARE_WORD@609..617
+                  VAR_SUBST@609..617
+                    DOLLAR@609..610 "$"
+                    VAR_NAME@610..617 "results"
+              NEWLINE@617..618 "\n"
+              WHITESPACE@618..622 "    "
+            R_BRACE@622..623 "}"
+        NEWLINE@623..624 "\n"
+        NEWLINE@624..625 "\n"
+        WHITESPACE@625..629 "    "
+        COMMAND@629..729
+          BARE_WORD@629..633
+            TEXT@629..633 "proc"
+          WHITESPACE@633..634 " "
+          BARE_WORD@634..640
+            TEXT@634..640 "report"
+          WHITESPACE@640..641 " "
+          BRACED_WORD@641..676
+            L_BRACE@641..642 "{"
+            LIST@642..675
+              BARE_WORD@642..648
+                TEXT@642..648 "design"
+              WHITESPACE@648..649 " "
+              BRACED_WORD@649..663
+                L_BRACE@649..650 "{"
+                LIST@650..662
+                  BARE_WORD@650..654
+                    TEXT@650..654 "mode"
+                  WHITESPACE@654..655 " "
+                  BARE_WORD@655..662
+                    TEXT@655..662 "summary"
+                R_BRACE@662..663 "}"
+              WHITESPACE@663..664 " "
+              BRACED_WORD@664..675
+                L_BRACE@664..665 "{"
+                LIST@665..674
+                  BARE_WORD@665..667
+                    TEXT@665..667 "fh"
+                  WHITESPACE@667..668 " "
+                  BARE_WORD@668..674
+                    TEXT@668..674 "stdout"
+                R_BRACE@674..675 "}"
+            R_BRACE@675..676 "}"
+          WHITESPACE@676..677 " "
+          BRACED_WORD@677..729
+            L_BRACE@677..678 "{"
+            SCRIPT@678..728
+              NEWLINE@678..679 "\n"
+              WHITESPACE@679..687 "        "
+              COMMAND@687..723
+                BARE_WORD@687..691
+                  TEXT@687..691 "puts"
+                WHITESPACE@691..692 " "
+                BARE_WORD@692..695
+                  VAR_SUBST@692..695
+                    DOLLAR@692..693 "$"
+                    VAR_NAME@693..695 "fh"
+                WHITESPACE@695..696 " "
+                QUOTED_WORD@696..723
+                  QUOTE@696..697 "\""
+                  TEXT@697..708 "report for "
+                  VAR_SUBST@708..715
+                    DOLLAR@708..709 "$"
+                    VAR_NAME@709..715 "design"
+                  TEXT@715..717 ": "
+                  VAR_SUBST@717..722
+                    DOLLAR@717..718 "$"
+                    VAR_NAME@718..722 "mode"
+                  QUOTE@722..723 "\""
+              NEWLINE@723..724 "\n"
+              WHITESPACE@724..728 "    "
+            R_BRACE@728..729 "}"
+        NEWLINE@729..730 "\n"
+      R_BRACE@730..731 "}"
+  NEWLINE@731..732 "\n"
+  NEWLINE@732..733 "\n"
+  COMMAND@733..761
+    BARE_WORD@733..744
+      TEXT@733..744 "::flow::run"
+    WHITESPACE@744..745 " "
+    BARE_WORD@745..748
+      TEXT@745..748 "top"
+    WHITESPACE@748..749 " "
+    BARE_WORD@749..752
+      TEXT@749..752 "low"
+    WHITESPACE@752..753 " "
+    BARE_WORD@753..761
+      TEXT@753..761 "-verbose"
+  NEWLINE@761..762 "\n"
+errors:

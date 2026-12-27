@@ -1,0 +1,14 @@
+# Rust
+/target
+
+# Private planning notes
+/.planning/
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
+.claude/.gate-*
+
+# Editor workspaces
+*.code-workspace
+__pycache__/

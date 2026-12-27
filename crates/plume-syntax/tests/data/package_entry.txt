@@ -1,0 +1,259 @@
+SCRIPT@0..499
+  COMMENT@0..47 "# Entry point for the ..."
+  NEWLINE@47..48 "\n"
+  COMMAND@48..76
+    BARE_WORD@48..55
+      TEXT@48..55 "package"
+    WHITESPACE@55..56 " "
+    BARE_WORD@56..63
+      TEXT@56..63 "provide"
+    WHITESPACE@63..64 " "
+    BARE_WORD@64..72
+      TEXT@64..72 "fphelper"
+    WHITESPACE@72..73 " "
+    BARE_WORD@73..76
+      TEXT@73..76 "1.2"
+  NEWLINE@76..77 "\n"
+  NEWLINE@77..78 "\n"
+  COMMAND@78..101
+    BARE_WORD@78..85
+      TEXT@78..85 "package"
+    WHITESPACE@85..86 " "
+    BARE_WORD@86..93
+      TEXT@86..93 "require"
+    WHITESPACE@93..94 " "
+    BARE_WORD@94..97
+      TEXT@94..97 "Tcl"
+    WHITESPACE@97..98 " "
+    BARE_WORD@98..101
+      TEXT@98..101 "8.6"
+  NEWLINE@101..102 "\n"
+  COMMAND@102..130
+    BARE_WORD@102..109
+      TEXT@102..109 "package"
+    WHITESPACE@109..110 " "
+    BARE_WORD@110..117
+      TEXT@110..117 "require"
+    WHITESPACE@117..118 " "
+    BARE_WORD@118..130
+      TEXT@118..130 "struct::list"
+  NEWLINE@130..131 "\n"
+  NEWLINE@131..132 "\n"
+  COMMAND@132..169
+    BARE_WORD@132..135
+      TEXT@132..135 "set"
+    WHITESPACE@135..136 " "
+    BARE_WORD@136..140
+      TEXT@136..140 "here"
+    WHITESPACE@140..141 " "
+    BARE_WORD@141..169
+      CMD_SUBST@141..169
+        L_BRACKET@141..142 "["
+        SCRIPT@142..168
+          COMMAND@142..168
+            BARE_WORD@142..146
+              TEXT@142..146 "file"
+            WHITESPACE@146..147 " "
+            BARE_WORD@147..154
+              TEXT@147..154 "dirname"
+            WHITESPACE@154..155 " "
+            BARE_WORD@155..168
+              CMD_SUBST@155..168
+                L_BRACKET@155..156 "["
+                SCRIPT@156..167
+                  COMMAND@156..167
+                    BARE_WORD@156..160
+                      TEXT@156..160 "info"
+                    WHITESPACE@160..161 " "
+                    BARE_WORD@161..167
+                      TEXT@161..167 "script"
+                R_BRACKET@167..168 "]"
+        R_BRACKET@168..169 "]"
+  NEWLINE@169..170 "\n"
+  COMMAND@170..226
+    BARE_WORD@170..176
+      TEXT@170..176 "source"
+    WHITESPACE@176..177 " "
+    BARE_WORD@177..226
+      CMD_SUBST@177..226
+        L_BRACKET@177..178 "["
+        SCRIPT@178..225
+          COMMAND@178..225
+            BARE_WORD@178..182
+              TEXT@178..182 "file"
+            WHITESPACE@182..183 " "
+            BARE_WORD@183..187
+              TEXT@183..187 "join"
+            WHITESPACE@187..188 " "
+            BARE_WORD@188..216
+              CMD_SUBST@188..216
+                L_BRACKET@188..189 "["
+                SCRIPT@189..215
+                  COMMAND@189..215
+                    BARE_WORD@189..193
+                      TEXT@189..193 "file"
+                    WHITESPACE@193..194 " "
+                    BARE_WORD@194..201
+                      TEXT@194..201 "dirname"
+                    WHITESPACE@201..202 " "
+                    BARE_WORD@202..215
+                      CMD_SUBST@202..215
+                        L_BRACKET@202..203 "["
+                        SCRIPT@203..214
+                          COMMAND@203..214
+                            BARE_WORD@203..207
+                              TEXT@203..207 "info"
+                            WHITESPACE@207..208 " "
+                            BARE_WORD@208..214
+                              TEXT@208..214 "script"
+                        R_BRACKET@214..215 "]"
+                R_BRACKET@215..216 "]"
+            WHITESPACE@216..217 " "
+            BARE_WORD@217..225
+              TEXT@217..225 "util.tcl"
+        R_BRACKET@225..226 "]"
+  NEWLINE@226..227 "\n"
+  COMMAND@227..269
+    BARE_WORD@227..233
+      TEXT@227..233 "source"
+    WHITESPACE@233..234 " "
+    BARE_WORD@234..269
+      CMD_SUBST@234..269
+        L_BRACKET@234..235 "["
+        SCRIPT@235..268
+          COMMAND@235..268
+            BARE_WORD@235..239
+              TEXT@235..239 "file"
+            WHITESPACE@239..240 " "
+            BARE_WORD@240..244
+              TEXT@240..244 "join"
+            WHITESPACE@244..245 " "
+            BARE_WORD@245..250
+              VAR_SUBST@245..250
+                DOLLAR@245..246 "$"
+                VAR_NAME@246..250 "here"
+            WHITESPACE@250..251 " "
+            BARE_WORD@251..254
+              TEXT@251..254 "lib"
+            WHITESPACE@254..255 " "
+            BARE_WORD@255..268
+              TEXT@255..268 "floorplan.tcl"
+        R_BRACKET@268..269 "]"
+  NEWLINE@269..270 "\n"
+  NEWLINE@270..271 "\n"
+  COMMAND@271..348
+    BARE_WORD@271..280
+      TEXT@271..280 "namespace"
+    WHITESPACE@280..281 " "
+    BARE_WORD@281..285
+      TEXT@281..285 "eval"
+    WHITESPACE@285..286 " "
+    BARE_WORD@286..296
+      TEXT@286..296 "::fphelper"
+    WHITESPACE@296..297 " "
+    BRACED_WORD@297..348
+      L_BRACE@297..298 "{"
+      SCRIPT@298..347
+        NEWLINE@298..299 "\n"
+        WHITESPACE@299..303 "    "
+        COMMAND@303..323
+          BARE_WORD@303..311
+            TEXT@303..311 "variable"
+          WHITESPACE@311..312 " "
+          BARE_WORD@312..319
+            TEXT@312..319 "version"
+          WHITESPACE@319..320 " "
+          BARE_WORD@320..323
+            TEXT@320..323 "1.2"
+        NEWLINE@323..324 "\n"
+        WHITESPACE@324..328 "    "
+        COMMAND@328..346
+          BARE_WORD@328..336
+            TEXT@328..336 "variable"
+          WHITESPACE@336..337 " "
+          BARE_WORD@337..344
+            TEXT@337..344 "verbose"
+          WHITESPACE@344..345 " "
+          BARE_WORD@345..346
+            TEXT@345..346 "0"
+        NEWLINE@346..347 "\n"
+      R_BRACE@347..348 "}"
+  NEWLINE@348..349 "\n"
+  NEWLINE@349..350 "\n"
+  COMMAND@350..422
+    BARE_WORD@350..354
+      TEXT@350..354 "proc"
+    WHITESPACE@354..355 " "
+    BARE_WORD@355..374
+      TEXT@355..374 "::fphelper::version"
+    WHITESPACE@374..375 " "
+    BRACED_WORD@375..377
+      L_BRACE@375..376 "{"
+      LIST@376..376
+      R_BRACE@376..377 "}"
+    WHITESPACE@377..378 " "
+    BRACED_WORD@378..422
+      L_BRACE@378..379 "{"
+      SCRIPT@379..421
+        NEWLINE@379..380 "\n"
+        WHITESPACE@380..384 "    "
+        COMMAND@384..400
+          BARE_WORD@384..392
+            TEXT@384..392 "variable"
+          WHITESPACE@392..393 " "
+          BARE_WORD@393..400
+            TEXT@393..400 "version"
+        NEWLINE@400..401 "\n"
+        WHITESPACE@401..405 "    "
+        COMMAND@405..420
+          BARE_WORD@405..411
+            TEXT@405..411 "return"
+          WHITESPACE@411..412 " "
+          BARE_WORD@412..420
+            VAR_SUBST@412..420
+              DOLLAR@412..413 "$"
+              VAR_NAME@413..420 "version"
+        NEWLINE@420..421 "\n"
+      R_BRACE@421..422 "}"
+  NEWLINE@422..423 "\n"
+  NEWLINE@423..424 "\n"
+  COMMAND@424..498
+    BARE_WORD@424..426
+      TEXT@424..426 "if"
+    WHITESPACE@426..427 " "
+    BRACED_WORD@427..464
+      L_BRACE@427..428 "{"
+      EXPR@428..463
+        CMD_SUBST@428..463
+          L_BRACKET@428..429 "["
+          SCRIPT@429..462
+            COMMAND@429..462
+              BARE_WORD@429..433
+                TEXT@429..433 "info"
+              WHITESPACE@433..434 " "
+              BARE_WORD@434..440
+                TEXT@434..440 "exists"
+              WHITESPACE@440..441 " "
+              BARE_WORD@441..462
+                TEXT@441..462 "::env(FPHELPER_DEBUG)"
+          R_BRACKET@462..463 "]"
+      R_BRACE@463..464 "}"
+    WHITESPACE@464..465 " "
+    BRACED_WORD@465..498
+      L_BRACE@465..466 "{"
+      SCRIPT@466..497
+        NEWLINE@466..467 "\n"
+        WHITESPACE@467..471 "    "
+        COMMAND@471..496
+          BARE_WORD@471..474
+            TEXT@471..474 "set"
+          WHITESPACE@474..475 " "
+          BARE_WORD@475..494
+            TEXT@475..494 "::fphelper::verbose"
+          WHITESPACE@494..495 " "
+          BARE_WORD@495..496
+            TEXT@495..496 "1"
+        NEWLINE@496..497 "\n"
+      R_BRACE@497..498 "}"
+  NEWLINE@498..499 "\n"
+errors:

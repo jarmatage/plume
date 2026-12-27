@@ -1,0 +1,11 @@
+# The settings `just corpus` checks OpenROAD-flow-scripts with, in `standard`
+# mode, from its `flow/` directory.
+
+[project]
+# No interpreter's `auto_path`, so the findings don't depend on what the
+# machine has installed.
+tclsh = ""
+
+[project.env]
+# Where the flow's makefile or launcher says its scripts are.
+SCRIPTS_DIR = "./scripts"

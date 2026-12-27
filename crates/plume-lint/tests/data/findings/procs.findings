@@ -1,0 +1,13 @@
+21:12 unknown-variable can't read "settings": no such variable
+41:18 dollar-in-name "$count" uses the value of count as a variable name; did you mean "count"?
+52:21 array-scalar-mismatch variable "bins" is used as both an array and a scalar
+58:9 suspicious-switch "#" starts a pattern here, not a comment
+66:30 proc-params parameter "value" has no default but follows a parameter with one
+86:5 brace-in-comment comment has an unbalanced brace, which Tcl still counts when matching braces
+90:5 brace-in-comment comment has an unbalanced brace, which Tcl still counts when matching braces
+94:6 proc-redefined proc "util::warn" is redefined with different parameters (first defined on line 70)
+99:6 redefined-builtin proc redefines the known command "lmap"
+109:20 unopened-quote quote in the middle of a word is a literal character
+112:17 misplaced-comment "#" starts an argument here, not a comment; use ";#"
+117:46 comment-continuation comment ends in "\", so the next line is part of the comment
+120:21 expr-syntax missing operand

@@ -1,0 +1,534 @@
+core append
+core apply
+core auto_execok
+core auto_import
+core auto_load
+core auto_load_index
+core auto_mkindex
+core auto_mkindex_old
+core auto_qualify
+core auto_reset
+core break
+core case
+core catch
+core cd
+core close
+core concat
+core continue
+core coroutine
+core eof
+core error
+core eval
+core exec
+core exit
+core expr
+core fblocked
+core fconfigure
+core fcopy
+core fileevent
+core flush
+core for
+core foreach
+core format
+core gets
+core glob
+core global
+core if
+core incr
+core join
+core lappend
+core lassign
+core lindex
+core linsert
+core list
+core llength
+core lmap
+core load
+core lrange
+core lrepeat
+core lreplace
+core lreverse
+core lsearch
+core lset
+core lsort
+core open
+core parray
+core pid
+core pkg_mkIndex
+core proc
+core puts
+core pwd
+core read
+core regexp
+core regsub
+core rename
+core return
+core scan
+core seek
+core set
+core socket
+core source
+core split
+core subst
+core switch
+core tailcall
+core tclLog
+core tclPkgSetup
+core tclPkgUnknown
+core tcl_endOfWord
+core tcl_findLibrary
+core tcl_startOfNextWord
+core tcl_startOfPreviousWord
+core tcl_wordBreakAfter
+core tcl_wordBreakBefore
+core tell
+core throw
+core time
+core timerate
+core try
+core unknown
+core unload
+core unset
+core update
+core uplevel
+core upvar
+core variable
+core vwait
+core while
+core yield
+core yieldto
+ensembles after cancel
+ensembles after idle
+ensembles after info
+ensembles array anymore
+ensembles array donesearch
+ensembles array exists
+ensembles array get
+ensembles array names
+ensembles array nextelement
+ensembles array set
+ensembles array size
+ensembles array startsearch
+ensembles array statistics
+ensembles array unset
+ensembles binary decode base64
+ensembles binary decode hex
+ensembles binary decode uuencode
+ensembles binary encode base64
+ensembles binary encode hex
+ensembles binary encode uuencode
+ensembles binary format
+ensembles binary scan
+ensembles chan blocked
+ensembles chan close
+ensembles chan configure
+ensembles chan copy
+ensembles chan create
+ensembles chan eof
+ensembles chan event
+ensembles chan flush
+ensembles chan gets
+ensembles chan names
+ensembles chan pending
+ensembles chan pipe
+ensembles chan pop
+ensembles chan postevent
+ensembles chan push
+ensembles chan puts
+ensembles chan read
+ensembles chan seek
+ensembles chan tell
+ensembles chan truncate
+ensembles clock add
+ensembles clock clicks
+ensembles clock format
+ensembles clock microseconds
+ensembles clock milliseconds
+ensembles clock scan
+ensembles clock seconds
+ensembles dict append
+ensembles dict create
+ensembles dict exists
+ensembles dict filter
+ensembles dict for
+ensembles dict get
+ensembles dict incr
+ensembles dict info
+ensembles dict keys
+ensembles dict lappend
+ensembles dict map
+ensembles dict merge
+ensembles dict remove
+ensembles dict replace
+ensembles dict set
+ensembles dict size
+ensembles dict unset
+ensembles dict update
+ensembles dict values
+ensembles dict with
+ensembles encoding convertfrom
+ensembles encoding convertto
+ensembles encoding dirs
+ensembles encoding names
+ensembles encoding system
+ensembles file atime
+ensembles file attributes
+ensembles file channels
+ensembles file copy
+ensembles file delete
+ensembles file dirname
+ensembles file executable
+ensembles file exists
+ensembles file extension
+ensembles file isdirectory
+ensembles file isfile
+ensembles file join
+ensembles file link
+ensembles file lstat
+ensembles file mkdir
+ensembles file mtime
+ensembles file nativename
+ensembles file normalize
+ensembles file owned
+ensembles file pathtype
+ensembles file readable
+ensembles file readlink
+ensembles file rename
+ensembles file rootname
+ensembles file separator
+ensembles file size
+ensembles file split
+ensembles file stat
+ensembles file system
+ensembles file tail
+ensembles file tempfile
+ensembles file type
+ensembles file volumes
+ensembles file writable
+ensembles history add
+ensembles history change
+ensembles history clear
+ensembles history event
+ensembles history info
+ensembles history keep
+ensembles history nextid
+ensembles history redo
+ensembles info args
+ensembles info body
+ensembles info class call
+ensembles info class constructor
+ensembles info class definition
+ensembles info class destructor
+ensembles info class filters
+ensembles info class forward
+ensembles info class instances
+ensembles info class methods
+ensembles info class methodtype
+ensembles info class mixins
+ensembles info class subclasses
+ensembles info class superclasses
+ensembles info class variables
+ensembles info cmdcount
+ensembles info commands
+ensembles info complete
+ensembles info coroutine
+ensembles info default
+ensembles info errorstack
+ensembles info exists
+ensembles info frame
+ensembles info functions
+ensembles info globals
+ensembles info hostname
+ensembles info level
+ensembles info library
+ensembles info loaded
+ensembles info locals
+ensembles info nameofexecutable
+ensembles info object call
+ensembles info object class
+ensembles info object definition
+ensembles info object filters
+ensembles info object forward
+ensembles info object isa
+ensembles info object methods
+ensembles info object methodtype
+ensembles info object mixins
+ensembles info object namespace
+ensembles info object variables
+ensembles info object vars
+ensembles info patchlevel
+ensembles info procs
+ensembles info script
+ensembles info sharedlibextension
+ensembles info tclversion
+ensembles info vars
+ensembles interp alias
+ensembles interp aliases
+ensembles interp bgerror
+ensembles interp cancel
+ensembles interp children
+ensembles interp create
+ensembles interp debug
+ensembles interp delete
+ensembles interp eval
+ensembles interp exists
+ensembles interp expose
+ensembles interp hidden
+ensembles interp hide
+ensembles interp invokehidden
+ensembles interp issafe
+ensembles interp limit
+ensembles interp marktrusted
+ensembles interp recursionlimit
+ensembles interp share
+ensembles interp slaves
+ensembles interp target
+ensembles interp transfer
+ensembles namespace children
+ensembles namespace code
+ensembles namespace current
+ensembles namespace delete
+ensembles namespace ensemble
+ensembles namespace eval
+ensembles namespace exists
+ensembles namespace export
+ensembles namespace forget
+ensembles namespace import
+ensembles namespace inscope
+ensembles namespace origin
+ensembles namespace parent
+ensembles namespace path
+ensembles namespace qualifiers
+ensembles namespace tail
+ensembles namespace unknown
+ensembles namespace upvar
+ensembles namespace which
+ensembles package forget
+ensembles package ifneeded
+ensembles package names
+ensembles package prefer
+ensembles package present
+ensembles package provide
+ensembles package require
+ensembles package unknown
+ensembles package vcompare
+ensembles package versions
+ensembles package vsatisfies
+ensembles string bytelength
+ensembles string cat
+ensembles string compare
+ensembles string equal
+ensembles string first
+ensembles string index
+ensembles string is
+ensembles string last
+ensembles string length
+ensembles string map
+ensembles string match
+ensembles string range
+ensembles string repeat
+ensembles string replace
+ensembles string reverse
+ensembles string tolower
+ensembles string totitle
+ensembles string toupper
+ensembles string trim
+ensembles string trimleft
+ensembles string trimright
+ensembles string wordend
+ensembles string wordstart
+ensembles tcl::prefix all
+ensembles tcl::prefix longest
+ensembles tcl::prefix match
+ensembles tcl::tm::add
+ensembles tcl::tm::list
+ensembles tcl::tm::path add
+ensembles tcl::tm::path list
+ensembles tcl::tm::path remove
+ensembles tcl::tm::remove
+ensembles tcl::tm::roots
+ensembles trace add
+ensembles trace info
+ensembles trace remove
+ensembles trace variable
+ensembles trace vdelete
+ensembles trace vinfo
+ensembles zlib adler32
+ensembles zlib compress
+ensembles zlib crc32
+ensembles zlib decompress
+ensembles zlib deflate
+ensembles zlib gunzip
+ensembles zlib gzip
+ensembles zlib inflate
+ensembles zlib push
+ensembles zlib stream
+math tcl::mathfunc::abs
+math tcl::mathfunc::acos
+math tcl::mathfunc::asin
+math tcl::mathfunc::atan
+math tcl::mathfunc::atan2
+math tcl::mathfunc::bool
+math tcl::mathfunc::ceil
+math tcl::mathfunc::cos
+math tcl::mathfunc::cosh
+math tcl::mathfunc::double
+math tcl::mathfunc::entier
+math tcl::mathfunc::exp
+math tcl::mathfunc::floor
+math tcl::mathfunc::fmod
+math tcl::mathfunc::hypot
+math tcl::mathfunc::int
+math tcl::mathfunc::isqrt
+math tcl::mathfunc::log
+math tcl::mathfunc::log10
+math tcl::mathfunc::max
+math tcl::mathfunc::min
+math tcl::mathfunc::pow
+math tcl::mathfunc::rand
+math tcl::mathfunc::round
+math tcl::mathfunc::sin
+math tcl::mathfunc::sinh
+math tcl::mathfunc::sqrt
+math tcl::mathfunc::srand
+math tcl::mathfunc::tan
+math tcl::mathfunc::tanh
+math tcl::mathfunc::wide
+math tcl::mathop::!
+math tcl::mathop::!=
+math tcl::mathop::%
+math tcl::mathop::&
+math tcl::mathop::*
+math tcl::mathop::**
+math tcl::mathop::+
+math tcl::mathop::-
+math tcl::mathop::/
+math tcl::mathop::<
+math tcl::mathop::<<
+math tcl::mathop::<=
+math tcl::mathop::==
+math tcl::mathop::>
+math tcl::mathop::>=
+math tcl::mathop::>>
+math tcl::mathop::^
+math tcl::mathop::eq
+math tcl::mathop::in
+math tcl::mathop::ne
+math tcl::mathop::ni
+math tcl::mathop::|
+math tcl::mathop::~
+packages http::config
+packages http::formatQuery
+packages http::geturl
+packages http::quoteString
+packages http::register
+packages http::registerError
+packages http::reset
+packages http::unregister
+packages http::wait
+packages msgcat::mc
+packages msgcat::mcexists
+packages msgcat::mcflmset
+packages msgcat::mcflset
+packages msgcat::mcforgetpackage
+packages msgcat::mcload
+packages msgcat::mcloadedlocales
+packages msgcat::mclocale
+packages msgcat::mcmax
+packages msgcat::mcmset
+packages msgcat::mcpackageconfig
+packages msgcat::mcpackagelocale
+packages msgcat::mcpreferences
+packages msgcat::mcset
+packages msgcat::mcunknown
+packages platform::generic
+packages platform::identify
+packages platform::patterns
+packages platform::shell::generic
+packages platform::shell::identify
+packages platform::shell::platform
+packages tcl::Lassign
+packages tcl::Lempty
+packages tcl::Lget
+packages tcl::Lvarincr
+packages tcl::Lvarpop
+packages tcl::Lvarpop1
+packages tcl::Lvarset
+packages tcl::OptKeyDelete
+packages tcl::OptKeyError
+packages tcl::OptKeyParse
+packages tcl::OptKeyRegister
+packages tcl::OptParse
+packages tcl::OptProc
+packages tcl::OptProcArgGiven
+packages tcl::SetMax
+packages tcl::SetMin
+packages tcltest::bytestring
+packages tcltest::cleanupTests
+packages tcltest::configure
+packages tcltest::customMatch
+packages tcltest::debug
+packages tcltest::errorChannel
+packages tcltest::errorFile
+packages tcltest::getMatchingFiles
+packages tcltest::interpreter
+packages tcltest::limitConstraints
+packages tcltest::loadFile
+packages tcltest::loadScript
+packages tcltest::loadTestedCommands
+packages tcltest::mainThread
+packages tcltest::makeDirectory
+packages tcltest::makeFile
+packages tcltest::match
+packages tcltest::matchDirectories
+packages tcltest::matchFiles
+packages tcltest::normalizeMsg
+packages tcltest::normalizePath
+packages tcltest::outputChannel
+packages tcltest::outputFile
+packages tcltest::preserveCore
+packages tcltest::removeDirectory
+packages tcltest::removeFile
+packages tcltest::restoreState
+packages tcltest::runAllTests
+packages tcltest::saveState
+packages tcltest::singleProcess
+packages tcltest::skip
+packages tcltest::skipDirectories
+packages tcltest::skipFiles
+packages tcltest::temporaryDirectory
+packages tcltest::test
+packages tcltest::testConstraint
+packages tcltest::testsDirectory
+packages tcltest::threadReap
+packages tcltest::verbose
+packages tcltest::viewFile
+packages tcltest::workingDirectory
+tcloo oo::class
+tcloo oo::copy
+tcloo oo::define
+tcloo oo::define::constructor
+tcloo oo::define::deletemethod
+tcloo oo::define::destructor
+tcloo oo::define::export
+tcloo oo::define::filter
+tcloo oo::define::forward
+tcloo oo::define::method
+tcloo oo::define::mixin
+tcloo oo::define::renamemethod
+tcloo oo::define::self
+tcloo oo::define::superclass
+tcloo oo::define::unexport
+tcloo oo::define::variable
+tcloo oo::objdefine
+tcloo oo::objdefine::class
+tcloo oo::objdefine::deletemethod
+tcloo oo::objdefine::export
+tcloo oo::objdefine::filter
+tcloo oo::objdefine::forward
+tcloo oo::objdefine::method
+tcloo oo::objdefine::mixin
+tcloo oo::objdefine::renamemethod
+tcloo oo::objdefine::unexport
+tcloo oo::objdefine::variable
+tcloo oo::object

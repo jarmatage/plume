@@ -1,0 +1,90 @@
+# The findings of `just corpus` in this tree, each under the reason it is true.
+# See README.md, "Recording a finding".
+
+# A deliberate error in a `catch`, to load the package: `safe::interpConfigure`
+# without its argument (2).
+./safe-stock.test:45:8: command-args wrong # args: should be "::safe::interpConfigure child ?-accessPath pathList? ?-statics boolean? ?-noStatics? ?-nested boolean? ?-nestedLoadOk? ?-deleteHook script?"
+./safe.test:55:8: command-args wrong # args: should be "::safe::interpConfigure child ?-accessPath pathList? ?-statics boolean? ?-noStatics? ?-nested boolean? ?-nestedLoadOk? ?-deleteHook script?"
+
+# A bug: `info loaded "" Dde` passes a second argument that 8.6 rejects (1).
+./winDde.test:24:35: command-args wrong # args: should be "info loaded ?interp?"
+
+# A method whose `args` isn't the last parameter, an ordinary name there (1).
+./oo.test:3481:34: proc-params "args" is only special as the last parameter
+
+# The suite defines the same procs over again with other parameters (5).
+./proc-old.test:27:6: proc-redefined proc "tproc" is redefined with different parameters (first defined on line 25)
+./proc-old.test:386:6: proc-redefined proc "tproc" is redefined with different parameters (first defined on line 25)
+./trace.test:1821:6: proc-redefined proc "traceDelete" is redefined with different parameters (first defined on line 1484)
+./trace.test:1862:6: proc-redefined proc "traceDelete" is redefined with different parameters (first defined on line 1484)
+./trace.test:1979:6: proc-redefined proc "traceDelete" is redefined with different parameters (first defined on line 1484)
+
+# Variables that are set and that nothing reads (10).
+./error.test:42:9: unused-variable variable "a" is set but never read
+./error.test:48:9: unused-variable variable "a" is set but never read
+./expr.test:7288:9: unused-variable variable "trouble" is set but never read
+./expr.test:7306:17: unused-variable variable "numer" is set but never read
+./for.test:369:6: unused-variable variable "break" is set but never read
+./for.test:373:9: unused-variable variable "xmailer" is set but never read
+./httpPipeline.test:72:10: unused-variable variable "resLong" is set but never read
+./httpTest.tcl:221:13: unused-variable variable "nxt" is set but never read
+./info.test:112:9: unused-variable variable "y" is set but never read
+./regexpComp.test:24:9: unused-variable variable "status" is set but never read
+
+# Bodies built from strings on purpose (6).
+./mathop.test:64:29: unbraced-body body is not braced, so its substitutions happen before it runs
+./mathop.test:66:29: unbraced-body body is not braced, so its substitutions happen before it runs
+./mathop.test:68:29: unbraced-body body is not braced, so its substitutions happen before it runs
+./namespace-old.test:561:35: unbraced-body body is not braced, so its substitutions happen before it runs
+./namespace-old.test:605:33: unbraced-body body is not braced, so its substitutions happen before it runs
+./reg.test:270:3: unbraced-body body is not braced, so its substitutions happen before it runs
+
+# `eval` and `uplevel` that join their words, what the rule is for (8).
+./namespace-old.test:853:1: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./trace.test:1033:26: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./trace.test:1034:14: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./trace.test:35:46: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./trace.test:39:44: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./trace.test:43:46: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./trace.test:65:5: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./uplevel.test:24:5: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+
+# Expressions without braces, or with an `[expr]` inside one: what the tests of
+# `expr` test (37).
+./compExpr-old.test:101:31: unbraced-expr expression should be braced
+./compExpr-old.test:101:53: unbraced-expr expression should be braced
+./compExpr-old.test:102:107: redundant-expr [expr] inside an expression is redundant
+./compExpr-old.test:102:113: unbraced-expr expression should be braced
+./compExpr-old.test:102:64: unbraced-expr expression should be braced
+./compExpr-old.test:104:346: unbraced-expr expression should be braced
+./compExpr-old.test:104:552: unbraced-expr expression should be braced
+./compExpr-old.test:104:94: unbraced-expr expression should be braced
+./compExpr-old.test:105:23: unbraced-expr expression should be braced
+./compExpr-old.test:106:136: unbraced-expr expression should be braced
+./compExpr-old.test:106:22: redundant-expr [expr] inside an expression is redundant
+./compExpr-old.test:106:28: unbraced-expr expression should be braced
+./compExpr-old.test:107:39: unbraced-expr expression should be braced
+./compExpr-old.test:115:8: unbraced-expr expression should be braced
+./compExpr-old.test:116:43: unbraced-expr expression should be braced
+./compExpr-old.test:117:12: unbraced-expr expression should be braced
+./compExpr-old.test:117:52: unbraced-expr expression should be braced
+./compExpr-old.test:121:57: unbraced-expr expression should be braced
+./expr.test:106:31: unbraced-expr expression should be braced
+./expr.test:106:53: unbraced-expr expression should be braced
+./expr.test:107:107: redundant-expr [expr] inside an expression is redundant
+./expr.test:107:113: unbraced-expr expression should be braced
+./expr.test:107:64: unbraced-expr expression should be braced
+./expr.test:109:346: unbraced-expr expression should be braced
+./expr.test:109:552: unbraced-expr expression should be braced
+./expr.test:109:94: unbraced-expr expression should be braced
+./expr.test:110:23: unbraced-expr expression should be braced
+./expr.test:111:136: unbraced-expr expression should be braced
+./expr.test:111:22: redundant-expr [expr] inside an expression is redundant
+./expr.test:111:28: unbraced-expr expression should be braced
+./expr.test:112:39: unbraced-expr expression should be braced
+./expr.test:120:8: unbraced-expr expression should be braced
+./expr.test:121:43: unbraced-expr expression should be braced
+./expr.test:122:12: unbraced-expr expression should be braced
+./expr.test:122:52: unbraced-expr expression should be braced
+./expr.test:126:57: unbraced-expr expression should be braced
+./expr.test:7290:21: unbraced-expr expression should be braced

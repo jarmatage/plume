@@ -1,0 +1,804 @@
+# Signatures of the commands of the packages bundled with Tcl 8.6: http,
+# msgcat, tcltest, platform, platform::shell and opt. Each is signed by its
+# fully qualified name (without the leading "::"); a command reached
+# through "namespace import" isn't covered.
+#
+# Authored from the Tcl 8.6 manual pages (http, msgcat, tcltest, platform
+# and platform_shell at https://www.tcl-lang.org/man/tcl8.6/TclCmd/) and
+# checked against the package sources and tclsh 8.6.14 (http 2.9.8, msgcat
+# 1.6.1, tcltest 2.5.7, platform 1.0.19, platform::shell 1.1.4, opt 0.4.9).
+# All of these commands are Tcl procs (http::quoteString is an alias of
+# one), so a proc's argument list is the hard limit: where the manual and the proc disagree, the signature takes
+# the looser of the two and a comment says so. The opt package has no
+# manual page, and the manual doesn't document the exported tcltest
+# helpers bytestring, getMatchingFiles, mainThread, restoreState, saveState
+# and threadReap; those follow their procs' arguments, with synopses
+# written in the manual's style. http's documented but unexported token
+# accessors (cleanup, code, data, error, meta, ncode, size, status) are
+# signed too, since scripts call them by their qualified names.
+#
+# These signatures drive "wrong arguments" errors, so each must accept every
+# call real Tcl accepts. Where Tcl's argument handling can't be described
+# exactly, the signature is looser than Tcl, never stricter, and a comment
+# says why.
+#
+# The procs match option names and subcommands exactly, so those carry
+# `exact = true` (see `scripts/probe-prefixes.tcl`, whose output
+# `scripts/probe-prefixes.out` the `probe_results_recorded` test checks).
+#
+# Command prefixes that a package calls later with extra arguments appended
+# (http callbacks, tcltest::customMatch, msgcat callbacks) are values, not
+# scripts.
+
+# ---------------------------------------------------------------------------
+# http
+
+[[command]]
+name = "http::cleanup"
+synopsis = "::http::cleanup token"
+summary = "Free the state array of an HTTP transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::code"
+synopsis = "::http::code token"
+summary = "Return the HTTP status line of a transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::config"
+synopsis = "::http::config ?-option value ...?"
+summary = "Set or query the http package's configuration"
+# No arguments lists the configuration, one option queries it, and pairs
+# set it; the proc pads an odd trailing option with an empty value. An
+# arbitrary -key value list, so it's variadic.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "http::data"
+synopsis = "::http::data token"
+summary = "Return the body of an HTTP transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::error"
+synopsis = "::http::error token"
+summary = "Return the error of an HTTP transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::formatQuery"
+synopsis = "::http::formatQuery key value ?key value ...?"
+summary = "Encode key/value pairs as an x-www-form-urlencoded query"
+# The proc takes "args" and only rejects an odd count; no arguments returns
+# the empty string.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "http::geturl"
+synopsis = "::http::geturl url ?-option value ...?"
+summary = "Perform an HTTP transaction"
+# Option names are matched exactly. Callbacks (-command, -handler,
+# -progress, -queryprogress) are command prefixes.
+#
+# The proc reads its options with "foreach {flag value}", so a trailing
+# option without a value gets an empty one: "http::geturl $u -channel"
+# works. The first form binds well-formed calls with option roles; the
+# second exists only so that such a call isn't reported as a missing
+# option value. It is looser than Tcl: it also accepts an unknown option,
+# a stray word after the url, or a valueless -timeout, which the proc
+# rejects.
+[[command.form]]
+options-after = 1
+options = [
+  { name = "-binary", value = "value", exact = true },
+  { name = "-blocksize", value = "value", exact = true },
+  { name = "-channel", value = "value", exact = true },
+  { name = "-command", value = "value", exact = true },
+  { name = "-handler", value = "value", exact = true },
+  { name = "-headers", value = "value", exact = true },
+  { name = "-keepalive", value = "value", exact = true },
+  { name = "-method", value = "value", exact = true },
+  { name = "-myaddr", value = "value", exact = true },
+  { name = "-progress", value = "value", exact = true },
+  { name = "-protocol", value = "value", exact = true },
+  { name = "-query", value = "value" },
+  { name = "-queryblocksize", value = "value", exact = true },
+  { name = "-querychannel", value = "value", exact = true },
+  { name = "-queryprogress", value = "value", exact = true },
+  { name = "-strict", value = "value", exact = true },
+  { name = "-timeout", value = "value", exact = true },
+  { name = "-type", value = "value", exact = true },
+  { name = "-validate", value = "value", exact = true },
+]
+args = [{ name = "url" }]
+[[command.form]]
+args = [{ name = "url" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "http::meta"
+synopsis = "::http::meta token"
+summary = "Return the response headers of an HTTP transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::ncode"
+synopsis = "::http::ncode token"
+summary = "Return the numeric HTTP status code of a transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::quoteString"
+synopsis = "::http::quoteString value"
+summary = "Encode a string as x-www-form-urlencoded"
+args = [{ name = "value" }]
+
+[[command]]
+name = "http::register"
+synopsis = "::http::register proto port command"
+summary = "Register a socket command for a URL protocol"
+args = [{ name = "proto" }, { name = "port" }, { name = "command" }]
+
+[[command]]
+name = "http::registerError"
+synopsis = "::http::registerError port ?message?"
+summary = "Register or query an error message for a socket"
+args = [{ name = "port" }, { name = "message", optional = true }]
+
+[[command]]
+name = "http::reset"
+synopsis = "::http::reset token ?why?"
+summary = "Abort an HTTP transaction"
+args = [{ name = "token" }, { name = "why", optional = true }]
+
+[[command]]
+name = "http::size"
+synopsis = "::http::size token"
+summary = "Return the number of bytes received in an HTTP transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::status"
+synopsis = "::http::status token"
+summary = "Return the status of an HTTP transaction"
+args = [{ name = "token" }]
+
+[[command]]
+name = "http::unregister"
+synopsis = "::http::unregister proto"
+summary = "Remove a URL protocol registration"
+args = [{ name = "proto" }]
+
+[[command]]
+name = "http::wait"
+synopsis = "::http::wait token"
+summary = "Wait for an HTTP transaction to finish"
+args = [{ name = "token" }]
+
+# ---------------------------------------------------------------------------
+# msgcat
+
+[[command]]
+name = "msgcat::mc"
+synopsis = "::msgcat::mc src-string ?arg arg ...?"
+summary = "Translate a string to the current locale"
+args = [{ name = "src-string" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "msgcat::mcexists"
+synopsis = "::msgcat::mcexists ?-exactnamespace? ?-exactlocale? src-string"
+summary = "Check whether a translation exists"
+# A lone argument is always the source string, even one that starts with
+# "-"; the binder never scans the word its required argument needs.
+options = [{ name = "-exactlocale", exact = true }, { name = "-exactnamespace", exact = true }]
+args = [{ name = "src-string" }]
+
+[[command]]
+name = "msgcat::mcflmset"
+synopsis = "::msgcat::mcflmset src-trans-list"
+summary = "Set translations for the locale of the message file being loaded"
+args = [{ name = "src-trans-list" }]
+
+[[command]]
+name = "msgcat::mcflset"
+synopsis = "::msgcat::mcflset src-string ?translate-string?"
+summary = "Set a translation for the locale of the message file being loaded"
+args = [{ name = "src-string" }, { name = "translate-string", optional = true }]
+
+[[command]]
+name = "msgcat::mcforgetpackage"
+synopsis = "::msgcat::mcforgetpackage"
+summary = "Forget the calling package's msgcat configuration"
+
+[[command]]
+name = "msgcat::mcload"
+synopsis = "::msgcat::mcload dirname"
+summary = "Load the message files for the current locales"
+args = [{ name = "dirname" }]
+
+[[command]]
+name = "msgcat::mcloadedlocales"
+synopsis = "::msgcat::mcloadedlocales subcommand ?locale?"
+summary = "Query or clear the loaded locales"
+# msgcat 1.6.1 (tclsh 8.6.14) takes one argument, the subcommand clear or
+# loaded; the 8.6 manual documents get, present locale and clear. The
+# signature takes the union, so the subcommand is a value.
+args = [{ name = "subcommand" }, { name = "locale", optional = true }]
+
+[[command]]
+name = "msgcat::mclocale"
+synopsis = "::msgcat::mclocale ?newLocale?"
+summary = "Set or query the current locale"
+args = [{ name = "newLocale", optional = true }]
+
+[[command]]
+name = "msgcat::mcmax"
+synopsis = "::msgcat::mcmax ?src-string src-string ...?"
+summary = "Return the length of the longest translated string"
+args = [{ name = "src-string", variadic = true }]
+
+[[command]]
+name = "msgcat::mcmset"
+synopsis = "::msgcat::mcmset locale src-trans-list"
+summary = "Set several translations for a locale"
+args = [{ name = "locale" }, { name = "src-trans-list" }]
+
+[[command]]
+name = "msgcat::mcpackageconfig"
+synopsis = "::msgcat::mcpackageconfig subcommand option ?value?"
+summary = "Get or set a package option of msgcat"
+# The option (mcfolder, loadcmd, changecmd or unknowncmd) is checked at run
+# time; it stays a value here.
+
+[[command.subcommand]]
+name = "get"
+synopsis = "::msgcat::mcpackageconfig get option"
+summary = "Return the value of a package option"
+args = [{ name = "option" }]
+
+[[command.subcommand]]
+name = "isset"
+synopsis = "::msgcat::mcpackageconfig isset option"
+summary = "Check whether a package option is set"
+args = [{ name = "option" }]
+
+[[command.subcommand]]
+name = "set"
+synopsis = "::msgcat::mcpackageconfig set option value"
+summary = "Set a package option"
+args = [{ name = "option" }, { name = "value" }]
+
+[[command.subcommand]]
+name = "unset"
+synopsis = "::msgcat::mcpackageconfig unset option"
+summary = "Unset a package option"
+args = [{ name = "option" }]
+
+[[command]]
+name = "msgcat::mcpackagelocale"
+synopsis = "::msgcat::mcpackagelocale subcommand ?locale?"
+summary = "Manage the calling package's private locale"
+
+[[command.subcommand]]
+name = "clear"
+exact = true
+synopsis = "::msgcat::mcpackagelocale clear"
+summary = "Clear the package's loaded locales that aren't in its preferences"
+
+[[command.subcommand]]
+name = "get"
+exact = true
+synopsis = "::msgcat::mcpackagelocale get"
+summary = "Return the package locale, or the global one if none is set"
+
+[[command.subcommand]]
+name = "isset"
+exact = true
+synopsis = "::msgcat::mcpackagelocale isset"
+summary = "Check whether a package locale is set"
+
+[[command.subcommand]]
+name = "loaded"
+exact = true
+synopsis = "::msgcat::mcpackagelocale loaded"
+summary = "Return the locales loaded for the package"
+
+[[command.subcommand]]
+name = "preferences"
+exact = true
+synopsis = "::msgcat::mcpackagelocale preferences"
+summary = "Return the package's locale preferences"
+
+[[command.subcommand]]
+name = "present"
+exact = true
+synopsis = "::msgcat::mcpackagelocale present locale"
+summary = "Check whether a locale is loaded for the package"
+args = [{ name = "locale" }]
+
+[[command.subcommand]]
+name = "set"
+exact = true
+synopsis = "::msgcat::mcpackagelocale set ?locale?"
+summary = "Set or change the package locale"
+args = [{ name = "locale", optional = true }]
+
+[[command.subcommand]]
+name = "unset"
+exact = true
+synopsis = "::msgcat::mcpackagelocale unset"
+summary = "Unset the package locale and use the global one"
+
+[[command]]
+name = "msgcat::mcpreferences"
+synopsis = "::msgcat::mcpreferences"
+summary = "Return the locale preference list"
+
+[[command]]
+name = "msgcat::mcset"
+synopsis = "::msgcat::mcset locale src-string ?translate-string?"
+summary = "Set a translation for a locale"
+args = [
+  { name = "locale" },
+  { name = "src-string" },
+  { name = "translate-string", optional = true },
+]
+
+[[command]]
+name = "msgcat::mcunknown"
+synopsis = "::msgcat::mcunknown locale src-string ?arg arg ...?"
+summary = "Handle a missing translation (meant to be redefined)"
+# The proc takes "args" and passes them on to the default handler, which
+# takes "locale src args".
+args = [
+  { name = "locale" },
+  { name = "src-string" },
+  { name = "arg", variadic = true },
+]
+
+# ---------------------------------------------------------------------------
+# platform and platform::shell
+
+[[command]]
+name = "platform::generic"
+synopsis = "platform::generic"
+summary = "Return a simplified identifier of the current platform"
+
+[[command]]
+name = "platform::identify"
+synopsis = "platform::identify"
+summary = "Return an identifier of the current platform"
+
+[[command]]
+name = "platform::patterns"
+synopsis = "platform::patterns identifier"
+summary = "Return the identifiers of the platforms compatible with one"
+args = [{ name = "identifier" }]
+
+[[command]]
+name = "platform::shell::generic"
+synopsis = "platform::shell::generic shell"
+summary = "Return a simplified platform identifier of a Tcl shell"
+args = [{ name = "shell" }]
+
+[[command]]
+name = "platform::shell::identify"
+synopsis = "platform::shell::identify shell"
+summary = "Return the platform identifier of a Tcl shell"
+args = [{ name = "shell" }]
+
+[[command]]
+name = "platform::shell::platform"
+synopsis = "platform::shell::platform shell"
+summary = "Return tcl_platform(platform) of a Tcl shell"
+args = [{ name = "shell" }]
+
+# ---------------------------------------------------------------------------
+# tcltest
+
+[[command]]
+name = "tcltest::bytestring"
+synopsis = "tcltest::bytestring string"
+summary = "Convert a string to its byte representation (internal)"
+args = [{ name = "string" }]
+
+[[command]]
+name = "tcltest::cleanupTests"
+synopsis = "tcltest::cleanupTests ?runningMultipleTests?"
+summary = "Report test statistics and clean up after a test file"
+args = [{ name = "runningMultipleTests", optional = true }]
+
+[[command]]
+name = "tcltest::configure"
+synopsis = "tcltest::configure\ntcltest::configure -option\ntcltest::configure -option value ?-option value ...?"
+summary = "Set or query tcltest's configuration"
+# An arbitrary -key value list (or a single option to query), so it's
+# variadic.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcltest::customMatch"
+synopsis = "tcltest::customMatch mode command"
+summary = "Register a custom -match mode for tests"
+# The command is a prefix called with the expected and actual results.
+args = [{ name = "mode" }, { name = "command" }]
+
+[[command]]
+name = "tcltest::debug"
+synopsis = "tcltest::debug ?level?"
+summary = "Set or query the debug level"
+args = [{ name = "level", optional = true }]
+
+[[command]]
+name = "tcltest::errorChannel"
+synopsis = "tcltest::errorChannel ?channel?"
+summary = "Set or query the channel for error output"
+args = [{ name = "channel", optional = true }]
+
+[[command]]
+name = "tcltest::errorFile"
+synopsis = "tcltest::errorFile ?filename?"
+summary = "Set or query the file for error output"
+args = [{ name = "filename", optional = true }]
+
+[[command]]
+name = "tcltest::getMatchingFiles"
+synopsis = "tcltest::getMatchingFiles ?directory ...?"
+summary = "Return the test files that match the configured patterns (internal)"
+args = [{ name = "directory", variadic = true }]
+
+[[command]]
+name = "tcltest::interpreter"
+synopsis = "tcltest::interpreter ?interp?"
+summary = "Set or query the interpreter that runs test files"
+args = [{ name = "interp", optional = true }]
+
+[[command]]
+name = "tcltest::limitConstraints"
+synopsis = "tcltest::limitConstraints ?boolean?"
+summary = "Set or query whether only the configured constraints run"
+args = [{ name = "boolean", optional = true }]
+
+[[command]]
+name = "tcltest::loadFile"
+synopsis = "tcltest::loadFile ?filename?"
+summary = "Set or query the file loadTestedCommands evaluates"
+args = [{ name = "filename", optional = true }]
+
+[[command]]
+name = "tcltest::loadScript"
+synopsis = "tcltest::loadScript ?script?"
+summary = "Set or query the script loadTestedCommands evaluates"
+# Stored, not evaluated here.
+args = [{ name = "script", optional = true }]
+
+[[command]]
+name = "tcltest::loadTestedCommands"
+synopsis = "tcltest::loadTestedCommands"
+summary = "Evaluate the configured load script"
+
+[[command]]
+name = "tcltest::mainThread"
+synopsis = "tcltest::mainThread ?thread?"
+summary = "Set or query the main thread id (internal)"
+args = [{ name = "thread", optional = true }]
+
+[[command]]
+name = "tcltest::makeDirectory"
+synopsis = "tcltest::makeDirectory name ?directory?"
+summary = "Create a directory for a test"
+args = [{ name = "name" }, { name = "directory", optional = true }]
+
+[[command]]
+name = "tcltest::makeFile"
+synopsis = "tcltest::makeFile contents name ?directory?"
+summary = "Create a file for a test"
+args = [
+  { name = "contents" },
+  { name = "name" },
+  { name = "directory", optional = true },
+]
+
+[[command]]
+name = "tcltest::match"
+synopsis = "tcltest::match ?patternList?"
+summary = "Set or query the patterns of the tests to run"
+args = [{ name = "patternList", optional = true }]
+
+[[command]]
+name = "tcltest::matchDirectories"
+synopsis = "tcltest::matchDirectories ?patternList?"
+summary = "Set or query the patterns of the test directories to run"
+args = [{ name = "patternList", optional = true }]
+
+[[command]]
+name = "tcltest::matchFiles"
+synopsis = "tcltest::matchFiles ?patternList?"
+summary = "Set or query the patterns of the test files to run"
+args = [{ name = "patternList", optional = true }]
+
+[[command]]
+name = "tcltest::normalizeMsg"
+synopsis = "tcltest::normalizeMsg msg"
+summary = "Normalize a message for comparison"
+args = [{ name = "msg" }]
+
+[[command]]
+name = "tcltest::normalizePath"
+synopsis = "tcltest::normalizePath pathVar"
+summary = "Normalize the path held in a variable"
+# The proc reads the variable inside a catch and then sets it, so an unset
+# variable is created.
+args = [{ name = "pathVar", kind = "var", access = "readwrite" }]
+
+[[command]]
+name = "tcltest::outputChannel"
+synopsis = "tcltest::outputChannel ?channel?"
+summary = "Set or query the channel for test output"
+args = [{ name = "channel", optional = true }]
+
+[[command]]
+name = "tcltest::outputFile"
+synopsis = "tcltest::outputFile ?filename?"
+summary = "Set or query the file for test output"
+args = [{ name = "filename", optional = true }]
+
+[[command]]
+name = "tcltest::preserveCore"
+synopsis = "tcltest::preserveCore ?level?"
+summary = "Set or query how core files are handled"
+args = [{ name = "level", optional = true }]
+
+[[command]]
+name = "tcltest::removeDirectory"
+synopsis = "tcltest::removeDirectory name ?directory?"
+summary = "Remove a directory made for a test"
+args = [{ name = "name" }, { name = "directory", optional = true }]
+
+[[command]]
+name = "tcltest::removeFile"
+synopsis = "tcltest::removeFile name ?directory?"
+summary = "Remove a file made for a test"
+args = [{ name = "name" }, { name = "directory", optional = true }]
+
+[[command]]
+name = "tcltest::restoreState"
+synopsis = "tcltest::restoreState"
+summary = "Restore the state saved by saveState (internal)"
+
+[[command]]
+name = "tcltest::runAllTests"
+synopsis = "tcltest::runAllTests ?shell?"
+summary = "Run every matching test file"
+# The manual shows no arguments; the proc takes an optional shell.
+args = [{ name = "shell", optional = true }]
+
+[[command]]
+name = "tcltest::saveState"
+synopsis = "tcltest::saveState"
+summary = "Save the interpreter's procs and globals (internal)"
+
+[[command]]
+name = "tcltest::singleProcess"
+synopsis = "tcltest::singleProcess ?boolean?"
+summary = "Set or query whether test files run in this process"
+args = [{ name = "boolean", optional = true }]
+
+[[command]]
+name = "tcltest::skip"
+synopsis = "tcltest::skip ?patternList?"
+summary = "Set or query the patterns of the tests to skip"
+args = [{ name = "patternList", optional = true }]
+
+[[command]]
+name = "tcltest::skipDirectories"
+synopsis = "tcltest::skipDirectories ?patternList?"
+summary = "Set or query the patterns of the test directories to skip"
+args = [{ name = "patternList", optional = true }]
+
+[[command]]
+name = "tcltest::skipFiles"
+synopsis = "tcltest::skipFiles ?patternList?"
+summary = "Set or query the patterns of the test files to skip"
+args = [{ name = "patternList", optional = true }]
+
+[[command]]
+name = "tcltest::temporaryDirectory"
+synopsis = "tcltest::temporaryDirectory ?directory?"
+summary = "Set or query the directory for temporary files"
+args = [{ name = "directory", optional = true }]
+
+[[command]]
+name = "tcltest::test"
+synopsis = "tcltest::test name description ?-option value ...?\ntcltest::test name description ?constraints? body result\ntcltest::test name description optionList"
+summary = "Run a test"
+# The proc picks the format from its third argument: one that starts with
+# "-" (or no third argument at all) means options, matched exactly; a lone
+# third argument is a list of options; otherwise it's the old
+# "?constraints? body result" format. -setup, -body and -cleanup are
+# evaluated in the caller. Residual: a third argument that starts with "-"
+# fails the first form and can then bind to an old format, which Tcl
+# doesn't allow.
+[[command.form]]
+options-after = 2
+options = [
+  { name = "-body", value = "script", exact = true },
+  { name = "-cleanup", value = "script", exact = true },
+  { name = "-constraints", value = "value", exact = true },
+  { name = "-errorCode", value = "value", exact = true },
+  { name = "-errorOutput", value = "value", exact = true },
+  { name = "-match", value = "value", exact = true },
+  { name = "-output", value = "value", exact = true },
+  { name = "-result", value = "value", exact = true },
+  { name = "-returnCodes", value = "value", exact = true },
+  { name = "-setup", value = "script", exact = true },
+]
+args = [{ name = "name" }, { name = "description" }]
+[[command.form]]
+args = [
+  { name = "name" },
+  { name = "description" },
+  { name = "body", kind = "script" },
+  { name = "result" },
+]
+[[command.form]]
+args = [
+  { name = "name" },
+  { name = "description" },
+  { name = "constraints" },
+  { name = "body", kind = "script" },
+  { name = "result" },
+]
+[[command.form]]
+args = [{ name = "name" }, { name = "description" }, { name = "optionList" }]
+
+[[command]]
+name = "tcltest::testConstraint"
+synopsis = "tcltest::testConstraint constraint ?value?"
+summary = "Set or query a test constraint"
+args = [{ name = "constraint" }, { name = "value", optional = true }]
+
+[[command]]
+name = "tcltest::testsDirectory"
+synopsis = "tcltest::testsDirectory ?directory?"
+summary = "Set or query the directory holding the test files"
+args = [{ name = "directory", optional = true }]
+
+[[command]]
+name = "tcltest::threadReap"
+synopsis = "tcltest::threadReap"
+summary = "Release every thread but the main one (internal)"
+
+[[command]]
+name = "tcltest::verbose"
+synopsis = "tcltest::verbose ?level?"
+summary = "Set or query the verbosity of test output"
+args = [{ name = "level", optional = true }]
+
+[[command]]
+name = "tcltest::viewFile"
+synopsis = "tcltest::viewFile name ?directory?"
+summary = "Return the contents of a file"
+args = [{ name = "name" }, { name = "directory", optional = true }]
+
+[[command]]
+name = "tcltest::workingDirectory"
+synopsis = "tcltest::workingDirectory ?dir?"
+summary = "Set or query the working directory"
+args = [{ name = "dir", optional = true }]
+
+# ---------------------------------------------------------------------------
+# opt (tcl::*): no manual page; the procs' arguments
+
+[[command]]
+name = "tcl::Lassign"
+synopsis = "tcl::Lassign list ?varName ...?"
+summary = "Assign list elements to variables and return the list's length"
+args = [
+  { name = "list" },
+  { name = "varName", kind = "var", access = "write", variadic = true },
+]
+
+[[command]]
+name = "tcl::Lempty"
+synopsis = "tcl::Lempty list"
+summary = "Check whether a list is empty"
+args = [{ name = "list" }]
+
+[[command]]
+name = "tcl::Lget"
+synopsis = "tcl::Lget list indexList"
+summary = "Return an element of a nested list"
+args = [{ name = "list" }, { name = "indexList" }]
+
+[[command]]
+name = "tcl::Lvarincr"
+synopsis = "tcl::Lvarincr listName indexList ?howMuch?"
+summary = "Increment an element of a nested list held in a variable"
+args = [
+  { name = "listName", kind = "var", access = "readwrite", creates = false },
+  { name = "indexList" },
+  { name = "howMuch", optional = true },
+]
+
+[[command]]
+name = "tcl::Lvarpop"
+synopsis = "tcl::Lvarpop listName"
+summary = "Remove and return the first element of a list variable"
+args = [{ name = "listName", kind = "var", access = "readwrite", creates = false }]
+
+[[command]]
+name = "tcl::Lvarpop1"
+synopsis = "tcl::Lvarpop1 listName"
+summary = "Remove the first element of a list variable"
+args = [{ name = "listName", kind = "var", access = "readwrite", creates = false }]
+
+[[command]]
+name = "tcl::Lvarset"
+synopsis = "tcl::Lvarset listName indexList newValue"
+summary = "Set an element of a nested list held in a variable"
+args = [
+  { name = "listName", kind = "var", access = "readwrite", creates = false },
+  { name = "indexList" },
+  { name = "newValue" },
+]
+
+[[command]]
+name = "tcl::OptKeyDelete"
+synopsis = "tcl::OptKeyDelete key"
+summary = "Delete a registered option description"
+args = [{ name = "key" }]
+
+[[command]]
+name = "tcl::OptKeyError"
+synopsis = "tcl::OptKeyError prefix descKey ?header?"
+summary = "Return a usage message for a registered option description"
+args = [{ name = "prefix" }, { name = "descKey" }, { name = "header", optional = true }]
+
+[[command]]
+name = "tcl::OptKeyParse"
+synopsis = "tcl::OptKeyParse descKey arglist"
+summary = "Parse arguments against a registered option description"
+args = [{ name = "descKey" }, { name = "arglist" }]
+
+[[command]]
+name = "tcl::OptKeyRegister"
+synopsis = "tcl::OptKeyRegister desc ?key?"
+summary = "Register an option description"
+args = [{ name = "desc" }, { name = "key", optional = true }]
+
+[[command]]
+name = "tcl::OptParse"
+synopsis = "tcl::OptParse desc arglist"
+summary = "Parse arguments against an option description"
+args = [{ name = "desc" }, { name = "arglist" }]
+
+[[command]]
+name = "tcl::OptProc"
+synopsis = "tcl::OptProc name desc body"
+summary = "Create a procedure whose arguments are parsed by an option description"
+# The body becomes the body of a proc that takes "args"; OptKeyParse sets
+# the variables desc names before it runs.
+args = [
+  { name = "name" },
+  { name = "desc" },
+  { name = "body", kind = "script", context = "proc" },
+]
+
+[[command]]
+name = "tcl::OptProcArgGiven"
+synopsis = "tcl::OptProcArgGiven argname"
+summary = "Check whether an OptProc argument was given by the caller"
+args = [{ name = "argname" }]
+
+[[command]]
+name = "tcl::SetMax"
+synopsis = "tcl::SetMax varName value"
+summary = "Set a variable to a value if it's unset or smaller"
+args = [{ name = "varName", kind = "var", access = "readwrite" }, { name = "value" }]
+
+[[command]]
+name = "tcl::SetMin"
+synopsis = "tcl::SetMin varName value"
+summary = "Set a variable to a value if it's unset or larger"
+args = [{ name = "varName", kind = "var", access = "readwrite" }, { name = "value" }]

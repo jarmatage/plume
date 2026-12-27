@@ -1,0 +1,495 @@
+array	anymore
+array	donesearch
+array	exists
+array	get
+array	names
+array	nextelement
+array	set
+array	size
+array	startsearch
+array	statistics
+array	unset
+binary	decode
+binary decode	base64
+binary decode base64	-strict
+binary decode	hex
+binary decode hex	-strict
+binary decode	uuencode
+binary decode uuencode	-strict
+binary	encode
+binary encode	base64
+binary encode base64	-maxlen
+binary encode base64	-wrapchar
+binary encode	hex
+binary encode	uuencode
+binary encode uuencode	-maxlen
+binary encode uuencode	-wrapchar
+binary	format
+binary	scan
+chan	blocked
+chan	close
+chan	configure
+chan	copy
+chan copy	-size
+chan copy	-command
+chan	create
+chan	eof
+chan	event
+chan	flush
+chan	gets
+chan	names
+chan	pending
+chan	pipe
+chan	pop
+chan	postevent
+chan	push
+chan	puts
+chan puts	-nonewline
+chan	read
+chan read	-nonewline
+chan	seek
+chan	tell
+chan	truncate
+clock	add
+clock add	-gmt
+clock add	-locale
+clock add	-timezone
+clock	clicks
+clock clicks	-milliseconds
+clock clicks	-microseconds
+clock	format
+clock format	-format
+clock format	-gmt
+clock format	-locale
+clock format	-timezone
+clock	microseconds
+clock	milliseconds
+clock	scan
+clock scan	-base
+clock scan	-format
+clock scan	-gmt
+clock scan	-locale
+clock scan	-timezone
+clock	seconds
+dict	append
+dict	create
+dict	exists
+dict	filter
+dict	for
+dict	get
+dict	incr
+dict	info
+dict	keys
+dict	lappend
+dict	map
+dict	merge
+dict	remove
+dict	replace
+dict	set
+dict	size
+dict	unset
+dict	update
+dict	values
+dict	with
+encoding	convertfrom
+encoding	convertto
+encoding	dirs
+encoding	names
+encoding	system
+exec	-ignorestderr
+exec	-keepnewline
+fcopy	-size
+fcopy	-command
+file	atime
+file	attributes
+file	channels
+file	copy
+file copy	-force
+file	delete
+file delete	-force
+file	dirname
+file	executable
+file	exists
+file	extension
+file	isdirectory
+file	isfile
+file	join
+file	link
+file link	-hard
+file link	-symbolic
+file	lstat
+file	mkdir
+file	mtime
+file	nativename
+file	normalize
+file	owned
+file	pathtype
+file	readable
+file	readlink
+file	rename
+file rename	-force
+file	rootname
+file	separator
+file	size
+file	split
+file	stat
+file	system
+file	tail
+file	tempfile
+file	type
+file	volumes
+file	writable
+glob	-directory
+glob	-join
+glob	-nocomplain
+glob	-path
+glob	-tails
+glob	-types
+history	add
+history	change
+history	clear
+history	event
+history	info
+history	keep
+history	nextid
+history	redo
+http::geturl	-binary
+http::geturl	-blocksize
+http::geturl	-channel
+http::geturl	-command
+http::geturl	-handler
+http::geturl	-headers
+http::geturl	-keepalive
+http::geturl	-method
+http::geturl	-myaddr
+http::geturl	-progress
+http::geturl	-protocol
+http::geturl	-query
+http::geturl	-queryblocksize
+http::geturl	-querychannel
+http::geturl	-queryprogress
+http::geturl	-strict
+http::geturl	-timeout
+http::geturl	-type
+http::geturl	-validate
+info	args
+info	body
+info	class
+info class	call
+info class	constructor
+info class	definition
+info class	destructor
+info class	filters
+info class	forward
+info class	instances
+info class	methods
+info class methods	-all
+info class methods	-localprivate
+info class methods	-private
+info class	methodtype
+info class	mixins
+info class	subclasses
+info class	superclasses
+info class	variables
+info	cmdcount
+info	commands
+info	complete
+info	coroutine
+info	default
+info	errorstack
+info	exists
+info	frame
+info	functions
+info	globals
+info	hostname
+info	level
+info	library
+info	loaded
+info	locals
+info	nameofexecutable
+info	object
+info object	call
+info object	class
+info object	definition
+info object	filters
+info object	forward
+info object	isa
+info object isa	class
+info object isa	metaclass
+info object isa	mixin
+info object isa	object
+info object isa	typeof
+info object	methods
+info object methods	-all
+info object methods	-localprivate
+info object methods	-private
+info object	methodtype
+info object	mixins
+info object	namespace
+info object	variables
+info object	vars
+info	patchlevel
+info	procs
+info	script
+info	sharedlibextension
+info	tclversion
+info	vars
+interp	alias
+interp	aliases
+interp	bgerror
+interp	cancel
+interp cancel	-unwind
+interp	children
+interp	create
+interp create	-safe
+interp	debug
+interp	delete
+interp	eval
+interp	exists
+interp	expose
+interp	hidden
+interp	hide
+interp	invokehidden
+interp invokehidden	-global
+interp invokehidden	-namespace
+interp	issafe
+interp	limit
+interp	marktrusted
+interp	recursionlimit
+interp	share
+interp	slaves
+interp	target
+interp	transfer
+load	-global
+load	-lazy
+lsearch	-all
+lsearch	-ascii
+lsearch	-bisect
+lsearch	-decreasing
+lsearch	-dictionary
+lsearch	-exact
+lsearch	-glob
+lsearch	-increasing
+lsearch	-index
+lsearch	-inline
+lsearch	-integer
+lsearch	-nocase
+lsearch	-not
+lsearch	-real
+lsearch	-regexp
+lsearch	-sorted
+lsearch	-start
+lsearch	-subindices
+lsort	-ascii
+lsort	-command
+lsort	-decreasing
+lsort	-dictionary
+lsort	-increasing
+lsort	-index
+lsort	-indices
+lsort	-integer
+lsort	-nocase
+lsort	-real
+lsort	-stride
+lsort	-unique
+msgcat::mcexists	-exactlocale
+msgcat::mcexists	-exactnamespace
+msgcat::mcpackageconfig	get
+msgcat::mcpackageconfig	isset
+msgcat::mcpackageconfig	set
+msgcat::mcpackageconfig	unset
+msgcat::mcpackagelocale	clear
+msgcat::mcpackagelocale	get
+msgcat::mcpackagelocale	isset
+msgcat::mcpackagelocale	loaded
+msgcat::mcpackagelocale	preferences
+msgcat::mcpackagelocale	present
+msgcat::mcpackagelocale	set
+msgcat::mcpackagelocale	unset
+namespace	children
+namespace	code
+namespace	current
+namespace	delete
+namespace	ensemble
+namespace ensemble	configure
+namespace ensemble	create
+namespace ensemble create	-command
+namespace ensemble create	-map
+namespace ensemble create	-parameters
+namespace ensemble create	-prefixes
+namespace ensemble create	-subcommands
+namespace ensemble create	-unknown
+namespace ensemble	exists
+namespace	eval
+namespace	exists
+namespace	export
+namespace export	-clear
+namespace	forget
+namespace	import
+namespace import	-force
+namespace	inscope
+namespace	origin
+namespace	parent
+namespace	path
+namespace	qualifiers
+namespace	tail
+namespace	unknown
+namespace	upvar
+namespace	which
+namespace which	-command
+namespace which	-variable
+oo::class	create
+oo::class	destroy
+oo::object	create
+oo::object	destroy
+oo::object	new
+package	forget
+package	ifneeded
+package	names
+package	prefer
+package	present
+package present	-exact
+package	provide
+package	require
+package require	-exact
+package	unknown
+package	vcompare
+package	versions
+package	vsatisfies
+pkg::create	-name
+pkg::create	-version
+pkg::create	-load
+pkg::create	-source
+pkg_mkIndex	-direct
+pkg_mkIndex	-lazy
+pkg_mkIndex	-load
+pkg_mkIndex	-verbose
+puts	-nonewline
+read	-nonewline
+regexp	-all
+regexp	-expanded
+regexp	-indices
+regexp	-inline
+regexp	-line
+regexp	-lineanchor
+regexp	-linestop
+regexp	-nocase
+regexp	-start
+regexp	-about
+regsub	-all
+regsub	-expanded
+regsub	-line
+regsub	-lineanchor
+regsub	-linestop
+regsub	-nocase
+regsub	-start
+socket	-async
+socket	-myaddr
+socket	-myport
+socket	-server
+string	bytelength
+string	cat
+string	compare
+string compare	-nocase
+string compare	-length
+string	equal
+string equal	-nocase
+string equal	-length
+string	first
+string	index
+string	is
+string is	-strict
+string is	-failindex
+string	last
+string	length
+string	map
+string map	-nocase
+string	match
+string match	-nocase
+string	range
+string	repeat
+string	replace
+string	reverse
+string	tolower
+string	totitle
+string	toupper
+string	trim
+string	trimleft
+string	trimright
+string	wordend
+string	wordstart
+subst	-nobackslashes
+subst	-nocommands
+subst	-novariables
+tcl::prefix	all
+tcl::prefix	longest
+tcl::prefix	match
+tcl::prefix match	-error
+tcl::prefix match	-exact
+tcl::prefix match	-message
+tcl::tm::path	add
+tcl::tm::path	list
+tcl::tm::path	remove
+tcltest::test	-body
+tcltest::test	-cleanup
+tcltest::test	-constraints
+tcltest::test	-errorCode
+tcltest::test	-errorOutput
+tcltest::test	-match
+tcltest::test	-output
+tcltest::test	-result
+tcltest::test	-returnCodes
+tcltest::test	-setup
+timerate	-calibrate
+timerate	-direct
+timerate	-overhead
+trace	add
+trace add	command
+trace add	execution
+trace add	variable
+trace	info
+trace info	command
+trace info	execution
+trace info	variable
+trace	remove
+trace remove	command
+trace remove	execution
+trace remove	variable
+trace	variable
+trace	vdelete
+trace	vinfo
+unload	-keeplibrary
+unload	-nocomplain
+unset	-nocomplain
+zlib	adler32
+zlib	compress
+zlib	crc32
+zlib	decompress
+zlib	deflate
+zlib	gunzip
+zlib gunzip	-buffersize
+zlib gunzip	-headerVar
+zlib	gzip
+zlib gzip	-header
+zlib gzip	-level
+zlib	inflate
+zlib	push
+zlib push	-dictionary
+zlib push	-header
+zlib push	-level
+zlib push	-limit
+zlib	stream
+zlib stream	compress
+zlib stream compress	-dictionary
+zlib stream compress	-level
+zlib stream	decompress
+zlib stream decompress	-dictionary
+zlib stream	deflate
+zlib stream deflate	-dictionary
+zlib stream deflate	-level
+zlib stream	gunzip
+zlib stream	gzip
+zlib stream gzip	-header
+zlib stream gzip	-level
+zlib stream	inflate
+zlib stream inflate	-dictionary

@@ -1,0 +1,7 @@
+47:17 proc-params "args" is only special as the last parameter
+57:25 missing-dollar "pending" is a variable; did you mean "$pending"?
+64:39 unknown-variable can't read "retries": no such variable
+71:13 unused-variable variable "finished" is set but never read
+79:31 string-compare-op "!=" compares as numbers when it can; use "ne" for strings
+87:42 dollar-in-name "$queue" uses the value of queue as a variable name; did you mean "queue"?
+94:27 unbraced-expr expression should be braced

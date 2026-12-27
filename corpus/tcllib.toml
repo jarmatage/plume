@@ -1,0 +1,10 @@
+# The settings `just corpus` checks tcllib 2.0 with, in `standard` mode.
+
+# The files under a `build/` directory are fragments that are concatenated
+# into module files, which are checked themselves.
+exclude = ["build/"]
+
+[project]
+# No interpreter's `auto_path`, so the findings don't depend on what the
+# machine has installed.
+tclsh = ""

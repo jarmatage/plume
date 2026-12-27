@@ -1,0 +1,52 @@
+[[command]]
+name = "t-pos"
+args = [{ name = "a" }, { name = "b", optional = true }, { name = "c", kind = "script" }]
+[[command]]
+name = "t-var"
+args = [{ name = "a", kind = "var", access = "read" }, { name = "rest", variadic = true }, { name = "last", kind = "expr" }]
+[[command]]
+name = "t-forms"
+[[command.form]]
+args = [{ name = "v", kind = "var", access = "read" }]
+[[command.form]]
+args = [{ name = "v", kind = "var", access = "write" }, { name = "x" }]
+[[command]]
+name = "t-ens"
+[[command.subcommand]]
+name = "length"
+args = [{ name = "s" }]
+[[command.subcommand]]
+name = "last"
+args = [{ name = "s" }]
+[[command.subcommand]]
+name = "nested"
+[[command.subcommand.subcommand]]
+name = "deep"
+args = [{ name = "body", kind = "script", context = "global" }]
+[[command]]
+name = "t-opts"
+end-of-options = true
+options = [{ name = "-nocase" }, { name = "-start", value = "value" }, { name = "-var", value = "var", access = "write" }, { name = "-all" }, { name = "-alpha" }]
+args = [{ name = "exp" }, { name = "string", optional = true }]
+[[command]]
+name = "t-after"
+options-after = 2
+options = [{ name = "-body", value = "script" }, { name = "-result", value = "value" }, { name = "-must", required = true }]
+args = [{ name = "name" }, { name = "desc" }]
+[[command]]
+name = "t-none"
+[[command]]
+name = "t-exact"
+end-of-options = true
+options = [{ name = "-nocomplain", exact = true }, { name = "-all" }]
+args = [{ name = "v", variadic = true }]
+[[command]]
+name = "t-hist"
+default-subcommand = "info"
+[[command.subcommand]]
+name = "info"
+args = [{ name = "n", optional = true }]
+[[command.subcommand]]
+name = "add"
+exact = true
+args = [{ name = "c" }]

@@ -1,0 +1,7 @@
+# The flow repository. Vendor packages are checked out beside it.
+[project]
+package-paths = ["../deps"]
+# Set by the launch script: innovus -execute "set flow_mode place" -init ...
+known-globals = ["flow_mode"]
+# Packages come from the workspace and package-paths only.
+tclsh = ""

@@ -1,0 +1,51 @@
+# Every push to a branch, and every pull request, runs the full gate from
+# scratch: a fresh checkout has no notes of what has passed. Tags don't: each
+# names a commit that a branch has run. A push to one of Dependabot's branches
+# doesn't either: its pull request runs.
+name: CI
+
+on:
+  push:
+    branches: ["**", "!dependabot/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The channel and components of rust-toolchain.toml, before the cache
+      # takes the compiler version into its key.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+          workspaces: |
+            .
+            fuzz
+      # The trees that corpus.sh pins. This step stays below rust-cache, which
+      # empties target/corpus when it saves: the lowest step saves first.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/corpus/*.tar.gz
+            target/corpus/*.git
+          key: corpus-${{ hashFiles('scripts/corpus.sh') }}
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: just,cargo-nextest,cargo-deny
+      - run: just check

@@ -1,0 +1,20 @@
+name: Rule request
+description: A mistake plume should report.
+labels: ["rule request"]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't paste confidential code, such as vendor scripts or anything under an NDA.
+  - type: textarea
+    id: script
+    attributes:
+      label: Code the rule should report
+      render: tcl
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What goes wrong in Tcl, and similar code that must not be reported
+    validations:
+      required: true

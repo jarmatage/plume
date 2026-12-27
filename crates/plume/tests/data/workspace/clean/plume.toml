@@ -1,0 +1,7 @@
+# The negative workspace idioms: `plume check . --select unknown-command`
+# finds nothing here.
+[project]
+# Set by the launch script.
+known-globals = ["flow_root"]
+# Packages come from the workspace only.
+tclsh = ""

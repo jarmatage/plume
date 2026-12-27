@@ -1,0 +1,310 @@
+# Signatures of TclOO in Tcl 8.6: the oo::class, oo::object and oo::copy
+# commands, oo::define and oo::objdefine with every definition command, and
+# the method-context commands my, self, next and nextto.
+#
+# Authored from the Tcl 8.6 manual pages (class, copy, define, my, next,
+# object and self at https://www.tcl-lang.org/man/tcl8.6/TclCmd/) and
+# checked against tclsh 8.6.14.
+#
+# These signatures drive "wrong arguments" errors, so each must accept every
+# call real Tcl accepts. Where Tcl's argument handling can't be described
+# exactly, the signature is looser than Tcl, never stricter, and a comment
+# says why.
+#
+# oo::class and oo::object are objects, so their subcommands are their
+# exported methods. Tcl matches method names exactly, so they carry
+# `exact = true` where `scripts/probe-prefixes.tcl` checked them.
+#
+# my, self, next and nextto live in ::oo::Helpers, which every method's
+# namespace path includes. They're signed here as global names, so code
+# outside a method that calls them binds too; Tcl would report "invalid
+# command name" there, which isn't an argument error.
+#
+# Inside a definition script, a bare name resolves to oo::define::<name> or
+# oo::objdefine::<name> first (see Registry::lookup), so these signatures
+# never shadow the global variable command or the method-context self.
+
+# ---------------------------------------------------------------------------
+# Classes and objects
+
+[[command]]
+name = "oo::class"
+synopsis = "oo::class method ?arg ...?"
+summary = "The class of all classes"
+# `oo::class bogus` → "unknown method "bogus": must be create or destroy".
+# The manual: "the oo::class object hides the new method on itself, so new
+# classes should always be made using the create method".
+
+[[command.subcommand]]
+name = "create"
+exact = true
+synopsis = "oo::class create name ?definitionScript?"
+summary = "Create a class, optionally configuring it with oo::define"
+args = [
+  { name = "name" },
+  { name = "definitionScript", kind = "oo-define", optional = true },
+]
+
+[[command.subcommand]]
+name = "destroy"
+exact = true
+synopsis = "obj destroy"
+summary = "Destroy the object"
+
+[[command]]
+name = "oo::object"
+synopsis = "oo::object method ?arg ...?"
+summary = "The root class of the object hierarchy"
+# `oo::object bogus` → "unknown method "bogus": must be create, destroy or
+# new". oo::object has no constructor, so create and new ignore any further
+# arguments (`oo::object create o x` works in tclsh).
+
+[[command.subcommand]]
+name = "create"
+exact = true
+synopsis = "cls create name ?arg ...?"
+summary = "Create an object with the given name"
+args = [{ name = "name" }, { name = "arg", variadic = true }]
+
+[[command.subcommand]]
+name = "destroy"
+exact = true
+synopsis = "obj destroy"
+summary = "Destroy the object"
+
+[[command.subcommand]]
+name = "new"
+exact = true
+synopsis = "cls new ?arg ...?"
+summary = "Create an object with a unique name"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "oo::copy"
+synopsis = "oo::copy sourceObject ?targetObject? ?targetNamespace?"
+summary = "Create a copy of an object or class"
+args = [
+  { name = "sourceObject" },
+  { name = "targetObject", optional = true },
+  { name = "targetNamespace", optional = true },
+]
+
+# ---------------------------------------------------------------------------
+# oo::define
+
+[[command]]
+name = "oo::define"
+synopsis = "oo::define class defScript\noo::define class subcommand arg ?arg ...?"
+summary = "Define or configure a class"
+handler = "oo-define"
+
+[[command]]
+name = "oo::define::constructor"
+synopsis = "constructor argList bodyScript"
+summary = "Create or update the constructor of a class"
+args = [
+  { name = "argList", kind = "param-list" },
+  { name = "bodyScript", kind = "script", context = "proc" },
+]
+
+[[command]]
+name = "oo::define::deletemethod"
+synopsis = "deletemethod name ?name ...?"
+summary = "Delete methods from a class"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command]]
+name = "oo::define::destructor"
+synopsis = "destructor bodyScript"
+summary = "Create or update the destructor of a class"
+args = [{ name = "bodyScript", kind = "script", context = "proc" }]
+
+[[command]]
+name = "oo::define::export"
+synopsis = "export name ?name ...?"
+summary = "Export methods of a class"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command]]
+name = "oo::define::filter"
+synopsis = "filter ?-slotOperation? ?methodName ...?"
+summary = "Set or update the filters of a class (a slot)"
+# A slot: an optional slot operation (-append, -clear, -set, or one a user
+# defines on oo::Slot), then any number of members, so every word is a
+# value. tclsh 8.6.14 has no "--" slot operation.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "oo::define::forward"
+synopsis = "forward name cmdName ?arg ...?"
+summary = "Create or update a forwarded method of a class"
+# The target is a command prefix: a value, not a script.
+args = [
+  { name = "name" },
+  { name = "cmdName" },
+  { name = "arg", variadic = true },
+]
+
+[[command]]
+name = "oo::define::method"
+synopsis = "method name argList bodyScript"
+summary = "Create or update a method of a class"
+args = [
+  { name = "name" },
+  { name = "argList", kind = "param-list" },
+  { name = "bodyScript", kind = "script", context = "proc" },
+]
+
+[[command]]
+name = "oo::define::mixin"
+synopsis = "mixin ?-slotOperation? ?className ...?"
+summary = "Set or update the classes mixed into a class (a slot)"
+# A slot; see oo::define::filter.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "oo::define::renamemethod"
+synopsis = "renamemethod fromName toName"
+summary = "Rename a method of a class"
+args = [{ name = "fromName" }, { name = "toName" }]
+
+[[command]]
+name = "oo::define::self"
+synopsis = "self subcommand arg ...\nself script"
+summary = "Configure the class being defined as an object (like oo::objdefine)"
+handler = "oo-define-self"
+
+[[command]]
+name = "oo::define::superclass"
+synopsis = "superclass ?-slotOperation? ?className ...?"
+summary = "Set or update the superclasses of a class (a slot)"
+# A slot; see oo::define::filter.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "oo::define::unexport"
+synopsis = "unexport name ?name ...?"
+summary = "Stop exporting methods of a class"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command]]
+name = "oo::define::variable"
+synopsis = "variable ?-slotOperation? ?name ...?"
+summary = "Declare the instance variables a class's methods see (a slot)"
+# A slot; see oo::define::filter.
+args = [{ name = "arg", variadic = true }]
+
+# ---------------------------------------------------------------------------
+# oo::objdefine
+
+[[command]]
+name = "oo::objdefine"
+synopsis = "oo::objdefine object defScript\noo::objdefine object subcommand arg ?arg ...?"
+summary = "Define or configure an object"
+handler = "oo-objdefine"
+
+[[command]]
+name = "oo::objdefine::class"
+synopsis = "class className"
+summary = "Change the class of an object"
+args = [{ name = "className" }]
+
+[[command]]
+name = "oo::objdefine::deletemethod"
+synopsis = "deletemethod name ?name ...?"
+summary = "Delete methods from an object"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command]]
+name = "oo::objdefine::export"
+synopsis = "export name ?name ...?"
+summary = "Export methods of an object"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command]]
+name = "oo::objdefine::filter"
+synopsis = "filter ?-slotOperation? ?methodName ...?"
+summary = "Set or update the filters of an object (a slot)"
+# A slot; see oo::define::filter.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "oo::objdefine::forward"
+synopsis = "forward name cmdName ?arg ...?"
+summary = "Create or update a forwarded method of an object"
+# The target is a command prefix: a value, not a script.
+args = [
+  { name = "name" },
+  { name = "cmdName" },
+  { name = "arg", variadic = true },
+]
+
+[[command]]
+name = "oo::objdefine::method"
+synopsis = "method name argList bodyScript"
+summary = "Create, update or delete a method of an object"
+args = [
+  { name = "name" },
+  { name = "argList", kind = "param-list" },
+  { name = "bodyScript", kind = "script", context = "proc" },
+]
+
+[[command]]
+name = "oo::objdefine::mixin"
+synopsis = "mixin ?-slotOperation? ?className ...?"
+summary = "Set or update the classes mixed into an object (a slot)"
+# A slot; see oo::define::filter.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "oo::objdefine::renamemethod"
+synopsis = "renamemethod fromName toName"
+summary = "Rename a method of an object"
+args = [{ name = "fromName" }, { name = "toName" }]
+
+[[command]]
+name = "oo::objdefine::unexport"
+synopsis = "unexport name ?name ...?"
+summary = "Stop exporting methods of an object"
+args = [{ name = "name" }, { name = "name", variadic = true }]
+
+[[command]]
+name = "oo::objdefine::variable"
+synopsis = "variable ?-slotOperation? ?name ...?"
+summary = "Declare the instance variables an object's methods see (a slot)"
+# A slot; see oo::define::filter.
+args = [{ name = "arg", variadic = true }]
+
+# ---------------------------------------------------------------------------
+# Method-context commands (::oo::Helpers)
+
+[[command]]
+name = "my"
+synopsis = "my methodName ?arg ...?"
+summary = "Invoke any method of the current object"
+# The methods are the object's own, so the method name is a value.
+args = [{ name = "methodName" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "next"
+synopsis = "next ?arg ...?"
+summary = "Invoke the next implementation in the method chain"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "nextto"
+synopsis = "nextto class ?arg ...?"
+summary = "Invoke a given class's implementation in the method chain"
+args = [{ name = "class" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "self"
+synopsis = "self ?subcommand?"
+summary = "Return information about the current method call"
+# The subcommand (call, caller, class, filter, method, namespace, next,
+# object or target) is optional: bare `self` is `self object`. The format
+# has no optional subcommand, so it's a value. That also matches tclsh
+# 8.6.14 better than subcommands would: inside a compiled method body
+# `self n` returns the namespace, although `self n` evaluated dynamically
+# is an ambiguous subcommand.
+args = [{ name = "subcommand", optional = true }]

@@ -1,0 +1,341 @@
+# Signatures of the Tcl 8.6 math commands: the operator commands in
+# tcl::mathop and the function commands in tcl::mathfunc.
+#
+# Synopses and summaries from the Tcl 8.6 manual pages (mathop and mathfunc
+# at https://www.tcl-lang.org/man/tcl8.6/TclCmd/).
+#
+# Every command takes any number of values. That's looser than Tcl, which
+# checks each command's arity (tcl::mathfunc::abs takes one argument,
+# tcl::mathop::% two), and it's deliberate: a script may redefine a
+# tcl::mathfunc function with other arguments, and an arity error is better
+# reported by expression checks than as a command-argument error.
+
+# ---------------------------------------------------------------------------
+# tcl::mathfunc
+
+[[command]]
+name = "tcl::mathfunc::abs"
+synopsis = "::tcl::mathfunc::abs arg"
+summary = "Absolute value"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::acos"
+synopsis = "::tcl::mathfunc::acos arg"
+summary = "Arc cosine"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::asin"
+synopsis = "::tcl::mathfunc::asin arg"
+summary = "Arc sine"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::atan"
+synopsis = "::tcl::mathfunc::atan arg"
+summary = "Arc tangent"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::atan2"
+synopsis = "::tcl::mathfunc::atan2 y x"
+summary = "Arc tangent of y/x"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::bool"
+synopsis = "::tcl::mathfunc::bool arg"
+summary = "Convert to a boolean"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::ceil"
+synopsis = "::tcl::mathfunc::ceil arg"
+summary = "Smallest integral value not less than the argument"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::cos"
+synopsis = "::tcl::mathfunc::cos arg"
+summary = "Cosine"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::cosh"
+synopsis = "::tcl::mathfunc::cosh arg"
+summary = "Hyperbolic cosine"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::double"
+synopsis = "::tcl::mathfunc::double arg"
+summary = "Convert to a floating-point number"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::entier"
+synopsis = "::tcl::mathfunc::entier arg"
+summary = "Convert to an integer of any size"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::exp"
+synopsis = "::tcl::mathfunc::exp arg"
+summary = "Exponential"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::floor"
+synopsis = "::tcl::mathfunc::floor arg"
+summary = "Largest integral value not greater than the argument"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::fmod"
+synopsis = "::tcl::mathfunc::fmod x y"
+summary = "Floating-point remainder"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::hypot"
+synopsis = "::tcl::mathfunc::hypot x y"
+summary = "Euclidean distance"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::int"
+synopsis = "::tcl::mathfunc::int arg"
+summary = "Convert to a machine-word integer"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::isqrt"
+synopsis = "::tcl::mathfunc::isqrt arg"
+summary = "Integer square root"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::log"
+synopsis = "::tcl::mathfunc::log arg"
+summary = "Natural logarithm"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::log10"
+synopsis = "::tcl::mathfunc::log10 arg"
+summary = "Base 10 logarithm"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::max"
+synopsis = "::tcl::mathfunc::max arg ?arg ...?"
+summary = "Largest argument"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::min"
+synopsis = "::tcl::mathfunc::min arg ?arg ...?"
+summary = "Smallest argument"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::pow"
+synopsis = "::tcl::mathfunc::pow x y"
+summary = "Power"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::rand"
+synopsis = "::tcl::mathfunc::rand"
+summary = "Pseudo-random number"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::round"
+synopsis = "::tcl::mathfunc::round arg"
+summary = "Round to the nearest integer"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::sin"
+synopsis = "::tcl::mathfunc::sin arg"
+summary = "Sine"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::sinh"
+synopsis = "::tcl::mathfunc::sinh arg"
+summary = "Hyperbolic sine"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::sqrt"
+synopsis = "::tcl::mathfunc::sqrt arg"
+summary = "Square root"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::srand"
+synopsis = "::tcl::mathfunc::srand arg"
+summary = "Seed the random number generator"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::tan"
+synopsis = "::tcl::mathfunc::tan arg"
+summary = "Tangent"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::tanh"
+synopsis = "::tcl::mathfunc::tanh arg"
+summary = "Hyperbolic tangent"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathfunc::wide"
+synopsis = "::tcl::mathfunc::wide arg"
+summary = "Convert to a 64-bit integer"
+args = [{ name = "arg", variadic = true }]
+
+# ---------------------------------------------------------------------------
+# tcl::mathop
+
+[[command]]
+name = "tcl::mathop::!"
+synopsis = "::tcl::mathop::! number"
+summary = "Logical not"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::!="
+synopsis = "::tcl::mathop::!= arg arg"
+summary = "Inequality (numeric where possible)"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::%"
+synopsis = "::tcl::mathop::% number number"
+summary = "Integer remainder"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::&"
+synopsis = "::tcl::mathop::& ?number ...?"
+summary = "Bitwise and"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::*"
+synopsis = "::tcl::mathop::* ?number ...?"
+summary = "Multiplication"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::**"
+synopsis = "::tcl::mathop::** ?number ...?"
+summary = "Exponentiation (right-associative)"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::+"
+synopsis = "::tcl::mathop::+ ?number ...?"
+summary = "Addition"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::-"
+synopsis = "::tcl::mathop::- number ?number ...?"
+summary = "Negation or subtraction"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::/"
+synopsis = "::tcl::mathop::/ number ?number ...?"
+summary = "Reciprocal or division"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::<"
+synopsis = "::tcl::mathop::< ?arg ...?"
+summary = "Strictly increasing order"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::<<"
+synopsis = "::tcl::mathop::<< number number"
+summary = "Left shift"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::<="
+synopsis = "::tcl::mathop::<= ?arg ...?"
+summary = "Non-decreasing order"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::=="
+synopsis = "::tcl::mathop::== ?arg ...?"
+summary = "Equality (numeric where possible)"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::>"
+synopsis = "::tcl::mathop::> ?arg ...?"
+summary = "Strictly decreasing order"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::>="
+synopsis = "::tcl::mathop::>= ?arg ...?"
+summary = "Non-increasing order"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::>>"
+synopsis = "::tcl::mathop::>> number number"
+summary = "Right shift"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::^"
+synopsis = "::tcl::mathop::^ ?number ...?"
+summary = "Bitwise exclusive or"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::eq"
+synopsis = "::tcl::mathop::eq ?arg ...?"
+summary = "String equality"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::in"
+synopsis = "::tcl::mathop::in arg list"
+summary = "List membership"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::ne"
+synopsis = "::tcl::mathop::ne arg arg"
+summary = "String inequality"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::ni"
+synopsis = "::tcl::mathop::ni arg list"
+summary = "List non-membership"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::|"
+synopsis = "::tcl::mathop::| ?number ...?"
+summary = "Bitwise or"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl::mathop::~"
+synopsis = "::tcl::mathop::~ number"
+summary = "Bitwise not"
+args = [{ name = "arg", variadic = true }]

@@ -1,0 +1,19 @@
+# The findings of `just corpus` in this tree, each under the reason it is true.
+# See README.md, "Recording a finding".
+
+# A bug: `lappend $non_clock_inputs $input` appends to the variable named by
+# the list, the empty name, so `non_clock_inputs` stays empty (3).
+./designs/ihp-sg13g2/riscv32i/constraint.sdc:17:13: dollar-in-name "$non_clock_inputs" uses the value of non_clock_inputs as a variable name; did you mean "non_clock_inputs"?
+./designs/sky130hd/riscv32i/constraint.sdc:17:13: dollar-in-name "$non_clock_inputs" uses the value of non_clock_inputs as a variable name; did you mean "non_clock_inputs"?
+./designs/sky130hs/riscv32i/constraint.sdc:17:13: dollar-in-name "$non_clock_inputs" uses the value of non_clock_inputs as a variable name; did you mean "non_clock_inputs"?
+
+# A bug: `move_m2_pins_to_edge` takes two arguments and is given three (1).
+./util/cell-veneer/wrap_stdcells.tcl:440:15: command-args wrong # args: should be "move_m2_pins_to_edge cell_name cell_data"
+
+# A variable that is set and that nothing reads (1).
+./util/cell-veneer/wrap_stdcells.tcl:472:7: unused-variable variable "pin_info" is set but never read
+
+# `expr` words with substitutions and no braces, what the rule is for (3).
+./scripts/view_cells.tcl:33:23: unbraced-expr expression should be braced
+./scripts/view_cells.tcl:34:24: unbraced-expr expression should be braced
+./util/cell-veneer/lefdef.tcl:17:4: unbraced-expr expression should be braced

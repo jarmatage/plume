@@ -1,0 +1,21 @@
+[package]
+name = "plume-lint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+plume-syntax.workspace = true
+plume-signatures.workspace = true
+plume-analysis.workspace = true
+
+[dev-dependencies]
+expect-test.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

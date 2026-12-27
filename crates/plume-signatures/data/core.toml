@@ -1,0 +1,970 @@
+# Signatures of the Tcl 8.6 core built-ins: the global commands without
+# subcommands, the global library procs, and the commands that need a Rust
+# handler.
+#
+# Authored from the Tcl 8.6 manual pages (https://www.tcl-lang.org/man/tcl8.6/)
+# and checked against tclsh 8.6.14. Commands the manual doesn't document
+# (auto_load_index, auto_mkindex_old, case, tclLog, tclPkgSetup,
+# tclPkgUnknown) follow tclsh's own "wrong # args" message or proc arguments.
+#
+# These signatures drive "wrong arguments" errors, so each must accept every
+# call real Tcl accepts. Where Tcl's argument handling can't be described
+# exactly, the signature is looser than Tcl, never stricter, and a comment
+# says why.
+#
+# Names that Tcl 8.6.14 matches only in full carry `exact = true`: the binder
+# then rejects a prefix of them, as Tcl does. `scripts/probe-prefixes.tcl`
+# finds them by calling each option and subcommand with its shortest unique
+# prefix; its output, `scripts/probe-prefixes.out`, is checked against this
+# file by the `probe_results_recorded` test. `regexp -nocase` stays a prefix
+# match: the bytecode compiler accepts `-n` for it, though the command's own
+# code doesn't.
+
+[[command]]
+name = "after"
+synopsis = "after ms\nafter ms ?script script script ...?\nafter cancel id\nafter cancel script script script ...\nafter idle ?script script script ...?\nafter info ?id?"
+summary = "Execute a command after a time delay"
+handler = "after"
+
+[[command]]
+name = "append"
+synopsis = "append varName ?value value value ...?"
+summary = "Append to variable"
+args = [
+  { name = "varName", kind = "var", access = "readwrite" },
+  { name = "value", variadic = true },
+]
+
+[[command]]
+name = "apply"
+synopsis = "apply func ?arg1 arg2 ...?"
+summary = "Apply an anonymous function"
+args = [
+  { name = "func", kind = "lambda" },
+  { name = "arg1", variadic = true },
+]
+
+[[command]]
+name = "auto_execok"
+synopsis = "auto_execok cmd"
+summary = "Find the executable that a command name would run"
+args = [{ name = "cmd" }]
+
+[[command]]
+name = "auto_import"
+synopsis = "auto_import pattern"
+summary = "Autoload the commands that a namespace import pattern names"
+args = [{ name = "pattern" }]
+
+[[command]]
+name = "auto_load"
+synopsis = "auto_load cmd"
+summary = "Autoload a command from the auto_path index"
+# The proc also takes an optional namespace: "auto_load cmd ?namespace?".
+args = [{ name = "cmd" }, { name = "namespace", optional = true }]
+
+[[command]]
+name = "auto_load_index"
+synopsis = "auto_load_index"
+summary = "Load the auto_path tclIndex files into auto_index (internal)"
+
+[[command]]
+name = "auto_mkindex"
+synopsis = "auto_mkindex dir pattern pattern ..."
+summary = "Generate a tclIndex file for autoloading"
+# The proc is "auto_mkindex dir args"; the patterns default to *.tcl.
+args = [{ name = "dir" }, { name = "pattern", variadic = true }]
+
+[[command]]
+name = "auto_mkindex_old"
+synopsis = "auto_mkindex_old dir ?pattern ...?"
+summary = "Generate a tclIndex file with the old regexp-based indexer (internal)"
+args = [{ name = "dir" }, { name = "pattern", variadic = true }]
+
+[[command]]
+name = "auto_qualify"
+synopsis = "auto_qualify command namespace"
+summary = "Compute the fully qualified names a command could resolve to"
+args = [{ name = "command" }, { name = "namespace" }]
+
+[[command]]
+name = "auto_reset"
+synopsis = "auto_reset"
+summary = "Forget all autoload information"
+
+[[command]]
+name = "break"
+synopsis = "break"
+summary = "Abort looping command"
+
+[[command]]
+name = "case"
+synopsis = "case string ?in? ?pattern body ...? ?default body?"
+summary = "Evaluate one of several scripts, depending on a value (deprecated; use switch)"
+# The optional "in" keyword and the braced-list form can't be told apart
+# from patterns by position, so the rest are plain values.
+args = [{ name = "string" }, { name = "patternBody", variadic = true }]
+
+[[command]]
+name = "catch"
+synopsis = "catch script ?resultVarName? ?optionsVarName?"
+summary = "Evaluate script and trap exceptional returns"
+args = [
+  { name = "script", kind = "script" },
+  { name = "resultVarName", kind = "var", access = "write", optional = true },
+  { name = "optionsVarName", kind = "var", access = "write", optional = true },
+]
+
+[[command]]
+name = "cd"
+synopsis = "cd ?dirName?"
+summary = "Change working directory"
+args = [{ name = "dirName", optional = true }]
+
+[[command]]
+name = "close"
+synopsis = "close channelId ?r(ead)|w(rite)?"
+summary = "Close an open channel"
+args = [{ name = "channelId" }, { name = "direction", kind = "choice", choices = ["read", "write"], optional = true }]
+
+[[command]]
+name = "concat"
+synopsis = "concat ?arg arg ...?"
+summary = "Join lists together"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "continue"
+synopsis = "continue"
+summary = "Skip to the next iteration of a loop"
+
+[[command]]
+name = "coroutine"
+synopsis = "coroutine name command ?arg...?"
+summary = "Create a coroutine and run a command in it"
+args = [
+  { name = "name" },
+  { name = "command" },
+  { name = "arg", variadic = true },
+]
+
+[[command]]
+name = "eof"
+synopsis = "eof channelId"
+summary = "Check for end of file condition on channel"
+args = [{ name = "channelId" }]
+
+[[command]]
+name = "error"
+synopsis = "error message ?info? ?code?"
+summary = "Generate an error"
+args = [
+  { name = "message" },
+  { name = "info", optional = true },
+  { name = "code", optional = true },
+]
+
+[[command]]
+name = "eval"
+synopsis = "eval arg ?arg ...?"
+summary = "Evaluate a Tcl script"
+# One argument is a script; several are concatenated first, so they're
+# values.
+[[command.form]]
+args = [{ name = "arg", kind = "script" }]
+[[command.form]]
+args = [{ name = "arg" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "exec"
+synopsis = "exec ?switches? arg ?arg ...? ?&?"
+summary = "Invoke subprocesses"
+end-of-options = true
+options = [{ name = "-ignorestderr", exact = true }, { name = "-keepnewline", exact = true }]
+args = [{ name = "arg" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "exit"
+synopsis = "exit ?returnCode?"
+summary = "End the application"
+# Simulators and other tools replace it with one that takes options
+# (`exit -force`), so the word is a plain value, as those of `source`.
+args = [{ name = "returnCode", optional = true }]
+
+[[command]]
+name = "expr"
+synopsis = "expr arg ?arg arg ...?"
+summary = "Evaluate an expression"
+# One argument is an expression; several are concatenated first, so
+# they're values.
+[[command.form]]
+args = [{ name = "arg", kind = "expr" }]
+[[command.form]]
+args = [{ name = "arg" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "fblocked"
+synopsis = "fblocked channelId"
+summary = "Test whether the last input operation exhausted all available input"
+args = [{ name = "channelId" }]
+
+[[command]]
+name = "fconfigure"
+synopsis = "fconfigure channelId\nfconfigure channelId name\nfconfigure channelId name value ?name value ...?"
+summary = "Set and get options on a channel"
+# Option names depend on the channel type, so only the values of the
+# options every channel has are checked.
+args = [{ name = "channelId" }, { name = "nameValue", kind = "channel-options", variadic = true }]
+
+[[command]]
+name = "fcopy"
+synopsis = "fcopy inchan outchan ?-size size? ?-command callback?"
+summary = "Copy data from one channel to another"
+options-after = 2
+options = [
+  { name = "-size", value = "integer" },
+  { name = "-command", value = "value" },
+]
+args = [{ name = "inchan" }, { name = "outchan" }]
+
+[[command]]
+name = "fileevent"
+synopsis = "fileevent channelId readable ?script?\nfileevent channelId writable ?script?"
+summary = "Execute a script when a channel becomes readable or writable"
+args = [
+  { name = "channelId" },
+  { name = "event", kind = "choice", choices = ["readable", "writable"], noun = "event name" },
+  { name = "script", kind = "script", context = "global", optional = true },
+]
+
+[[command]]
+name = "flush"
+synopsis = "flush channelId"
+summary = "Flush buffered output for a channel"
+args = [{ name = "channelId" }]
+
+[[command]]
+name = "for"
+synopsis = "for start test next body"
+summary = "'For' loop"
+args = [
+  { name = "start", kind = "script" },
+  { name = "test", kind = "expr" },
+  { name = "next", kind = "script" },
+  { name = "body", kind = "script" },
+]
+
+[[command]]
+name = "foreach"
+synopsis = "foreach varname list body\nforeach varlist1 list1 ?varlist2 list2 ...? body"
+summary = "Iterate over all elements in one or more lists"
+handler = "foreach"
+
+[[command]]
+name = "format"
+synopsis = "format formatString ?arg arg ...?"
+summary = "Format a string in the style of sprintf"
+args = [{ name = "formatString", kind = "format-string" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "gets"
+synopsis = "gets channelId ?varName?"
+summary = "Read a line from a channel"
+args = [
+  { name = "channelId" },
+  { name = "varName", kind = "var", access = "write", optional = true },
+]
+
+[[command]]
+name = "glob"
+synopsis = "glob ?switches? ?pattern ...?"
+summary = "Return names of files that match patterns"
+end-of-options = true
+options = [
+  { name = "-directory", value = "value" },
+  { name = "-join" },
+  { name = "-nocomplain" },
+  { name = "-path", value = "value" },
+  { name = "-tails" },
+  { name = "-types", value = "value" },
+]
+args = [{ name = "pattern", variadic = true }]
+
+[[command]]
+name = "global"
+synopsis = "global ?varname ...?"
+summary = "Access global variables"
+args = [{ name = "varname", kind = "var", access = "name", creates = true, variadic = true }]
+
+[[command]]
+name = "if"
+synopsis = "if expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?"
+summary = "Execute scripts conditionally"
+handler = "if"
+
+[[command]]
+name = "incr"
+synopsis = "incr varName ?increment?"
+summary = "Increment the value of a variable"
+args = [
+  { name = "varName", kind = "var", access = "readwrite" },
+  { name = "increment", kind = "integer", optional = true },
+]
+
+[[command]]
+name = "join"
+synopsis = "join list ?joinString?"
+summary = "Create a string by joining together list elements"
+args = [{ name = "list" }, { name = "joinString", optional = true }]
+
+[[command]]
+name = "lappend"
+synopsis = "lappend varName ?value value value ...?"
+summary = "Append list elements onto a variable"
+args = [
+  { name = "varName", kind = "var", access = "readwrite" },
+  { name = "value", variadic = true },
+]
+
+[[command]]
+name = "lassign"
+synopsis = "lassign list ?varName ...?"
+summary = "Assign list elements to variables"
+args = [
+  { name = "list" },
+  { name = "varName", kind = "var", access = "write", variadic = true },
+]
+
+[[command]]
+name = "lindex"
+synopsis = "lindex list ?index ...?"
+summary = "Retrieve an element from a list"
+args = [{ name = "list" }, { name = "index", kind = "index-list", variadic = true }]
+
+[[command]]
+name = "linsert"
+synopsis = "linsert list index ?element element ...?"
+summary = "Insert elements into a list"
+args = [{ name = "list" }, { name = "index", kind = "index" }, { name = "element", variadic = true }]
+
+[[command]]
+name = "list"
+synopsis = "list ?arg arg ...?"
+summary = "Create a list"
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "llength"
+synopsis = "llength list"
+summary = "Count the number of elements in a list"
+args = [{ name = "list" }]
+
+[[command]]
+name = "lmap"
+synopsis = "lmap varname list body\nlmap varlist1 list1 ?varlist2 list2 ...? body"
+summary = "Iterate over all elements in one or more lists and collect results"
+handler = "lmap"
+
+[[command]]
+name = "load"
+synopsis = "load ?-global? ?-lazy? ?--? fileName\nload ?-global? ?-lazy? ?--? fileName prefix\nload ?-global? ?-lazy? ?--? fileName prefix interp"
+summary = "Load machine code and initialize new commands"
+end-of-options = true
+options = [{ name = "-global" }, { name = "-lazy" }]
+args = [
+  { name = "fileName" },
+  { name = "prefix", optional = true },
+  { name = "interp", optional = true },
+]
+
+[[command]]
+name = "lrange"
+synopsis = "lrange list first last"
+summary = "Return one or more adjacent elements from a list"
+args = [{ name = "list" }, { name = "first", kind = "index" }, { name = "last", kind = "index" }]
+
+[[command]]
+name = "lrepeat"
+synopsis = "lrepeat count ?element ...?"
+summary = "Build a list by repeating elements"
+args = [{ name = "count", kind = "integer" }, { name = "element", variadic = true }]
+
+[[command]]
+name = "lreplace"
+synopsis = "lreplace list first last ?element element ...?"
+summary = "Replace elements in a list with new elements"
+args = [
+  { name = "list" },
+  { name = "first", kind = "index" },
+  { name = "last", kind = "index" },
+  { name = "element", variadic = true },
+]
+
+[[command]]
+name = "lreverse"
+synopsis = "lreverse list"
+summary = "Reverse the order of a list"
+args = [{ name = "list" }]
+
+[[command]]
+name = "lsearch"
+synopsis = "lsearch ?options? list pattern"
+summary = "See if a list contains a particular element"
+options = [
+  { name = "-all" },
+  { name = "-ascii" },
+  { name = "-bisect" },
+  { name = "-decreasing" },
+  { name = "-dictionary" },
+  { name = "-exact" },
+  { name = "-glob" },
+  { name = "-increasing" },
+  { name = "-index", value = "index-list" },
+  { name = "-inline" },
+  { name = "-integer" },
+  { name = "-nocase" },
+  { name = "-not" },
+  { name = "-real" },
+  { name = "-regexp" },
+  { name = "-sorted" },
+  { name = "-start", value = "index" },
+  { name = "-subindices" },
+]
+args = [{ name = "list" }, { name = "pattern" }]
+
+[[command]]
+name = "lset"
+synopsis = "lset varName ?index ...? newValue"
+summary = "Change an element in a list"
+args = [
+  { name = "varName", kind = "var", access = "readwrite", creates = false },
+  { name = "index", kind = "index-list", variadic = true },
+  { name = "newValue" },
+]
+
+[[command]]
+name = "lsort"
+synopsis = "lsort ?options? list"
+summary = "Sort the elements of a list"
+options = [
+  { name = "-ascii" },
+  { name = "-command", value = "value" },
+  { name = "-decreasing" },
+  { name = "-dictionary" },
+  { name = "-increasing" },
+  { name = "-index", value = "index-list" },
+  { name = "-indices" },
+  { name = "-integer" },
+  { name = "-nocase" },
+  { name = "-real" },
+  { name = "-stride", value = "integer" },
+  { name = "-unique" },
+]
+args = [{ name = "list" }]
+
+[[command]]
+name = "open"
+synopsis = "open fileName\nopen fileName access\nopen fileName access permissions"
+summary = "Open a file-based or command pipeline channel"
+args = [
+  { name = "fileName" },
+  { name = "access", kind = "access-mode", optional = true },
+  { name = "permissions", kind = "integer", optional = true },
+]
+
+[[command]]
+name = "parray"
+synopsis = "parray arrayName ?pattern?"
+summary = "Print an array's keys and values"
+args = [
+  { name = "arrayName", kind = "var", access = "read" },
+  { name = "pattern", optional = true },
+]
+
+[[command]]
+name = "pid"
+synopsis = "pid ?fileId?"
+summary = "Retrieve process identifiers"
+args = [{ name = "fileId", optional = true }]
+
+[[command]]
+name = "pkg_mkIndex"
+synopsis = "pkg_mkIndex ?options...? dir ?pattern pattern ...?"
+summary = "Build an index for automatic loading of packages"
+end-of-options = true
+options = [
+  { name = "-direct", exact = true },
+  { name = "-lazy", exact = true },
+  { name = "-load", value = "value", exact = true },
+  { name = "-verbose", exact = true },
+]
+args = [{ name = "dir" }, { name = "pattern", variadic = true }]
+
+[[command]]
+name = "proc"
+synopsis = "proc name args body"
+summary = "Create a Tcl procedure"
+args = [
+  { name = "name" },
+  { name = "args", kind = "param-list" },
+  { name = "body", kind = "script", context = "proc" },
+]
+
+[[command]]
+name = "puts"
+synopsis = "puts ?-nonewline? ?channelId? string"
+summary = "Write to a channel"
+# The second form is Tcl's legacy "puts channelId string nonewline". It
+# also takes "puts -foo x", which Tcl reads as a channel named "-foo".
+[[command.form]]
+options = [{ name = "-nonewline", exact = true }]
+args = [{ name = "channelId", optional = true }, { name = "string" }]
+[[command.form]]
+args = [
+  { name = "channelId" },
+  { name = "string" },
+  { name = "nonewline", kind = "keyword", choices = ["nonewline"], exact-choices = true, optional = true },
+]
+
+[[command]]
+name = "pwd"
+synopsis = "pwd"
+summary = "Return the absolute path of the current working directory"
+
+[[command]]
+name = "read"
+synopsis = "read ?-nonewline? channelId\nread channelId numChars"
+summary = "Read from a channel"
+[[command.form]]
+options = [{ name = "-nonewline", exact = true }]
+args = [{ name = "channelId" }]
+[[command.form]]
+args = [
+  { name = "channelId" },
+  { name = "numChars", kind = "keyword", choices = ["nonewline"], exact-choices = true },
+]
+
+[[command.form]]
+args = [{ name = "channelId" }, { name = "numChars", kind = "integer" }]
+
+[[command]]
+name = "regexp"
+synopsis = "regexp ?switches? exp string ?matchVar? ?subMatchVar subMatchVar ...?"
+summary = "Match a regular expression against a string"
+# With -about, only exp is required and nothing after it is assigned.
+[[command.form]]
+end-of-options = true
+options = [
+  { name = "-all", exact = true },
+  { name = "-expanded", exact = true },
+  { name = "-indices", exact = true },
+  { name = "-inline", exact = true },
+  { name = "-line" },
+  { name = "-lineanchor", exact = true },
+  { name = "-linestop", exact = true },
+  { name = "-nocase" },
+  { name = "-start", value = "index", exact = true },
+]
+args = [
+  { name = "exp" },
+  { name = "string" },
+  { name = "matchVar", kind = "var", access = "write", optional = true },
+  { name = "subMatchVar", kind = "var", access = "write", variadic = true },
+]
+[[command.form]]
+end-of-options = true
+options = [
+  { name = "-about", required = true, exact = true },
+  { name = "-all", exact = true },
+  { name = "-expanded", exact = true },
+  { name = "-indices", exact = true },
+  { name = "-inline", exact = true },
+  { name = "-line" },
+  { name = "-lineanchor", exact = true },
+  { name = "-linestop", exact = true },
+  { name = "-nocase" },
+  { name = "-start", value = "index", exact = true },
+]
+args = [{ name = "exp" }, { name = "ignored", variadic = true }]
+
+[[command]]
+name = "regsub"
+synopsis = "regsub ?switches? exp string subSpec ?varName?"
+summary = "Perform substitutions based on regular expression pattern matching"
+end-of-options = true
+options = [
+  { name = "-all", exact = true },
+  { name = "-expanded", exact = true },
+  { name = "-line" },
+  { name = "-lineanchor", exact = true },
+  { name = "-linestop", exact = true },
+  { name = "-nocase", exact = true },
+  { name = "-start", value = "index", exact = true },
+]
+args = [
+  { name = "exp" },
+  { name = "string" },
+  { name = "subSpec" },
+  { name = "varName", kind = "var", access = "write", optional = true },
+]
+
+[[command]]
+name = "rename"
+synopsis = "rename oldName newName"
+summary = "Rename or delete a command"
+args = [{ name = "oldName" }, { name = "newName" }]
+
+[[command]]
+name = "return"
+synopsis = "return ?result?\nreturn ?-code code? ?result?\nreturn ?option value ...? ?result?"
+summary = "Return from a procedure, or set return code of a script"
+# Any "-key value" pair is allowed and goes into the return options; only
+# the values of -code and -level are checked.
+args = [{ name = "arg", kind = "return-options", variadic = true }]
+
+[[command]]
+name = "scan"
+synopsis = "scan string format ?varName varName ...?"
+summary = "Parse string using conversion specifiers in the style of sscanf"
+args = [
+  { name = "string" },
+  { name = "format", kind = "scan-format" },
+  { name = "varName", kind = "var", access = "write", variadic = true },
+]
+
+[[command]]
+name = "seek"
+synopsis = "seek channelId offset ?origin?"
+summary = "Change the access position for an open channel"
+args = [{ name = "channelId" }, { name = "offset", kind = "integer" }, { name = "origin", kind = "choice", choices = ["start", "current", "end"], optional = true }]
+
+[[command]]
+name = "set"
+synopsis = "set varName ?value?"
+summary = "Read and write variables"
+[[command.form]]
+args = [{ name = "varName", kind = "var", access = "read" }]
+[[command.form]]
+args = [{ name = "varName", kind = "var", access = "write" }, { name = "value" }]
+
+[[command]]
+name = "socket"
+synopsis = "socket ?options? host port\nsocket -server command ?options? port"
+summary = "Open a TCP network connection"
+[[command.form]]
+options = [
+  { name = "-async", exact = true },
+  { name = "-myaddr", value = "value", exact = true },
+  { name = "-myport", value = "value", exact = true },
+]
+args = [{ name = "host" }, { name = "port" }]
+[[command.form]]
+options = [
+  { name = "-server", value = "value", required = true, exact = true },
+  { name = "-myaddr", value = "value", exact = true },
+]
+args = [{ name = "port" }]
+
+[[command]]
+name = "source"
+synopsis = "source fileName\nsource -encoding encodingName fileName"
+summary = "Evaluate a file or resource as a Tcl script"
+# Vendor shells add their own options (Synopsys: -echo, -verbose), so the
+# options are plain values and are never checked. The
+# file name is the last word.
+args = [{ name = "option", variadic = true }, { name = "fileName" }]
+
+[[command]]
+name = "split"
+synopsis = "split string ?splitChars?"
+summary = "Split a string into a proper Tcl list"
+args = [{ name = "string" }, { name = "splitChars", optional = true }]
+
+[[command]]
+name = "subst"
+synopsis = "subst ?-nobackslashes? ?-nocommands? ?-novariables? string"
+summary = "Perform backslash, command, and variable substitutions"
+options = [
+  { name = "-nobackslashes" },
+  { name = "-nocommands" },
+  { name = "-novariables" },
+]
+args = [{ name = "string" }]
+
+[[command]]
+name = "switch"
+synopsis = "switch ?options? string pattern body ?pattern body ...?\nswitch ?options? string {pattern body ?pattern body ...?}"
+summary = "Evaluate one of several scripts, depending on a given value"
+handler = "switch"
+
+[[command]]
+name = "tailcall"
+synopsis = "tailcall command ?arg ...?"
+summary = "Replace the current procedure with another command"
+# tclsh 8.6.14 accepts a bare "tailcall" inside a proc.
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "tclLog"
+synopsis = "tclLog string"
+summary = "Write a message to stderr (internal)"
+args = [{ name = "string" }]
+
+[[command]]
+name = "tclPkgSetup"
+synopsis = "tclPkgSetup dir pkg version files"
+summary = "Set up a package's autoloading from a pkgIndex.tcl file (internal)"
+args = [{ name = "dir" }, { name = "pkg" }, { name = "version" }, { name = "files" }]
+
+[[command]]
+name = "tclPkgUnknown"
+synopsis = "tclPkgUnknown name ?version? ?exact?"
+summary = "The default package unknown handler (internal)"
+args = [{ name = "name" }, { name = "arg", variadic = true }]
+
+[[command]]
+name = "tcl_endOfWord"
+synopsis = "tcl_endOfWord str start"
+summary = "Index of the first end-of-word after start"
+args = [{ name = "str" }, { name = "start" }]
+
+[[command]]
+name = "tcl_findLibrary"
+synopsis = "tcl_findLibrary basename version patch initScript enVarName varName"
+summary = "Find and source a package's script library"
+# varName is the name of a global variable that the proc sets.
+args = [
+  { name = "basename" },
+  { name = "version" },
+  { name = "patch" },
+  { name = "initScript" },
+  { name = "enVarName" },
+  { name = "varName" },
+]
+
+[[command]]
+name = "tcl_startOfNextWord"
+synopsis = "tcl_startOfNextWord str start"
+summary = "Index of the first start-of-word after start"
+args = [{ name = "str" }, { name = "start" }]
+
+[[command]]
+name = "tcl_startOfPreviousWord"
+synopsis = "tcl_startOfPreviousWord str start"
+summary = "Index of the first start-of-word before start"
+args = [{ name = "str" }, { name = "start" }]
+
+[[command]]
+name = "tcl_wordBreakAfter"
+synopsis = "tcl_wordBreakAfter str start"
+summary = "Index of the first word boundary after start"
+args = [{ name = "str" }, { name = "start" }]
+
+[[command]]
+name = "tcl_wordBreakBefore"
+synopsis = "tcl_wordBreakBefore str start"
+summary = "Index of the first word boundary before start"
+args = [{ name = "str" }, { name = "start" }]
+
+[[command]]
+name = "tell"
+synopsis = "tell channelId"
+summary = "Return current access position for an open channel"
+args = [{ name = "channelId" }]
+
+[[command]]
+name = "throw"
+synopsis = "throw type message"
+summary = "Generate a machine-readable error"
+args = [{ name = "type" }, { name = "message" }]
+
+[[command]]
+name = "time"
+synopsis = "time script ?count?"
+summary = "Time the execution of a script"
+args = [{ name = "script", kind = "script" }, { name = "count", kind = "integer", optional = true }]
+
+[[command]]
+name = "timerate"
+synopsis = "timerate script ?time? ?max-count?\ntimerate ?-direct? ?-overhead double? script ?time? ?max-count?\ntimerate ?-calibrate? ?-direct? script ?time? ?max-count?"
+summary = "Calibrated performance measurements of script execution time"
+# Tcl reads an unknown leading "-word" as the script, so the second form
+# has no options.
+[[command.form]]
+options = [
+  { name = "-calibrate", exact = true },
+  { name = "-direct", exact = true },
+  { name = "-overhead", value = "value", exact = true },
+]
+args = [
+  { name = "script", kind = "script" },
+  { name = "time", kind = "integer", optional = true },
+  { name = "max-count", kind = "integer", optional = true },
+]
+[[command.form]]
+args = [
+  { name = "script", kind = "script" },
+  { name = "time", kind = "integer", optional = true },
+  { name = "max-count", kind = "integer", optional = true },
+]
+
+[[command]]
+name = "try"
+synopsis = "try body ?handler...? ?finally script?"
+summary = "Trap and process errors and exceptions"
+handler = "try"
+
+[[command]]
+name = "unknown"
+synopsis = "unknown cmdName ?arg arg ...?"
+summary = "Handle attempts to use non-existent commands"
+# The default handler is the proc "unknown args".
+args = [{ name = "arg", variadic = true }]
+
+[[command]]
+name = "unload"
+synopsis = "unload ?switches? fileName\nunload ?switches? fileName prefix\nunload ?switches? fileName prefix interp"
+summary = "Unload machine code"
+end-of-options = true
+options = [{ name = "-keeplibrary" }, { name = "-nocomplain" }]
+args = [
+  { name = "fileName" },
+  { name = "prefix", optional = true },
+  { name = "interp", optional = true },
+]
+
+[[command]]
+name = "unset"
+synopsis = "unset ?-nocomplain? ?--? ?name name name ...?"
+summary = "Delete variables"
+# Tcl treats only a leading -nocomplain (matched exactly) and -- as
+# special; any other "-word" is a variable name. The second form takes
+# those: "unset -foo" fails the first form's option scan and binds here.
+[[command.form]]
+end-of-options = true
+options = [{ name = "-nocomplain", exact = true }]
+args = [{ name = "name", kind = "var", access = "name", variadic = true }]
+[[command.form]]
+args = [{ name = "name", kind = "var", access = "name", variadic = true }]
+
+[[command]]
+name = "update"
+synopsis = "update ?idletasks?"
+summary = "Process pending events and idle callbacks"
+args = [{ name = "idletasks", kind = "choice", choices = ["idletasks"], noun = "option", optional = true }]
+
+[[command]]
+name = "uplevel"
+synopsis = "uplevel ?level? arg ?arg ...?"
+summary = "Execute a script in a different stack frame"
+handler = "uplevel"
+
+[[command]]
+name = "upvar"
+synopsis = "upvar ?level? otherVar myVar ?otherVar myVar ...?"
+summary = "Create link to variable in a different stack frame"
+handler = "upvar"
+
+[[command]]
+name = "variable"
+synopsis = "variable name\nvariable ?name value...?"
+summary = "Create and initialize a namespace variable"
+handler = "variable"
+
+[[command]]
+name = "vwait"
+synopsis = "vwait varName"
+summary = "Process events until a variable is written"
+args = [{ name = "varName", kind = "var", access = "name" }]
+
+[[command]]
+name = "while"
+synopsis = "while test body"
+summary = "Execute script repeatedly as long as a condition is met"
+args = [{ name = "test", kind = "expr" }, { name = "body", kind = "script" }]
+
+[[command]]
+name = "yield"
+synopsis = "yield ?value?"
+summary = "Suspend a coroutine, producing a value"
+args = [{ name = "value", optional = true }]
+
+[[command]]
+name = "yieldto"
+synopsis = "yieldto command ?arg...?"
+summary = "Suspend a coroutine and run a command in its place"
+args = [{ name = "command" }, { name = "arg", variadic = true }]
+
+# ---------------------------------------------------------------------------
+# Tcl library procs (auto-loaded)
+#
+# pkg::create (from the pkgMkIndex manual page) is an alias of a proc in
+# package.tcl. The safe commands (the safe manual page) are the exported
+# procs of safe.tcl, which `package require safe` loads. Both are authored
+# from the manual pages and checked against the procs. bgerror stays
+# unsigned: it is a hook the user defines.
+
+[[command]]
+name = "pkg::create"
+synopsis = "pkg::create -name packageName -version packageVersion ?-load filespec ...? ?-source filespec ...?"
+summary = "Build a package ifneeded command for a package"
+# The proc compares each option name in full. At least one -load or -source
+# is required; the signature doesn't check that.
+options = [
+  { name = "-name", value = "value", required = true, exact = true },
+  { name = "-version", value = "value", required = true, exact = true },
+  { name = "-load", value = "value", repeatable = true, exact = true },
+  { name = "-source", value = "value", repeatable = true, exact = true },
+]
+
+# The safe procs parse their options with the opt package, which accepts a
+# flag after the interpreter name, with or without a value (interpConfigure
+# -nested only queries). The options are plain values here, because their
+# meaning depends on the count and the values.
+
+[[command]]
+name = "safe::interpAddToAccessPath"
+synopsis = "::safe::interpAddToAccessPath child directory"
+summary = "Add a directory to a safe interpreter's virtual access path"
+args = [{ name = "child" }, { name = "directory" }]
+
+[[command]]
+name = "safe::interpConfigure"
+synopsis = "::safe::interpConfigure child ?-accessPath pathList? ?-statics boolean? ?-noStatics? ?-nested boolean? ?-nestedLoadOk? ?-deleteHook script?"
+summary = "Query or set the options of a safe interpreter"
+args = [{ name = "child" }, { name = "option", variadic = true }]
+
+[[command]]
+name = "safe::interpCreate"
+synopsis = "::safe::interpCreate ?child? ?-accessPath pathList? ?-statics boolean? ?-noStatics? ?-nested boolean? ?-nestedLoadOk? ?-deleteHook script?"
+summary = "Create a safe interpreter"
+args = [
+  { name = "child", optional = true },
+  { name = "option", variadic = true },
+]
+
+[[command]]
+name = "safe::interpDelete"
+synopsis = "::safe::interpDelete child"
+summary = "Delete a safe interpreter"
+args = [{ name = "child" }]
+
+[[command]]
+name = "safe::interpFindInAccessPath"
+synopsis = "::safe::interpFindInAccessPath child directory"
+summary = "Find the token of a directory in a safe interpreter's access path"
+args = [{ name = "child" }, { name = "directory" }]
+
+[[command]]
+name = "safe::interpInit"
+synopsis = "::safe::interpInit child ?-accessPath pathList? ?-statics boolean? ?-noStatics? ?-nested boolean? ?-nestedLoadOk? ?-deleteHook script?"
+summary = "Make an existing interpreter safe"
+args = [{ name = "child" }, { name = "option", variadic = true }]
+
+# The log command is called with the message appended, so it is a command
+# prefix (a value), not a script. More than one word make up the prefix.
+[[command]]
+name = "safe::setLogCmd"
+synopsis = "::safe::setLogCmd ?cmd arg ...?"
+summary = "Query or set the command that logs safe interpreter errors"
+args = [{ name = "cmd", variadic = true }]

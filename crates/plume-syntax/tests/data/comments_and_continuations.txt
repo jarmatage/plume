@@ -1,0 +1,175 @@
+SCRIPT@0..584
+  COMMENT@0..30 "# Header comment for  ..."
+  NEWLINE@30..31 "\n"
+  COMMAND@31..300
+    BARE_WORD@31..35
+      TEXT@31..35 "proc"
+    WHITESPACE@35..36 " "
+    BARE_WORD@36..41
+      TEXT@36..41 "setup"
+    WHITESPACE@41..42 " "
+    BRACED_WORD@42..50
+      L_BRACE@42..43 "{"
+      LIST@43..49
+        BARE_WORD@43..49
+          TEXT@43..49 "design"
+      R_BRACE@49..50 "}"
+    WHITESPACE@50..51 " "
+    BRACED_WORD@51..300
+      L_BRACE@51..52 "{"
+      SCRIPT@52..299
+        NEWLINE@52..53 "\n"
+        WHITESPACE@53..57 "    "
+        COMMENT@57..117 "# a comment with an o ..."
+        NEWLINE@117..118 "\n"
+        WHITESPACE@118..122 "    "
+        COMMAND@122..138
+          BARE_WORD@122..125
+            TEXT@122..125 "set"
+          WHITESPACE@125..126 " "
+          BARE_WORD@126..130
+            TEXT@126..130 "name"
+          WHITESPACE@130..131 " "
+          BARE_WORD@131..138
+            VAR_SUBST@131..138
+              DOLLAR@131..132 "$"
+              VAR_NAME@132..138 "design"
+        NEWLINE@138..139 "\n"
+        WHITESPACE@139..143 "    "
+        COMMAND@143..153
+          BARE_WORD@143..147
+            TEXT@143..147 "puts"
+          WHITESPACE@147..148 " "
+          BARE_WORD@148..153
+            VAR_SUBST@148..153
+              DOLLAR@148..149 "$"
+              VAR_NAME@149..153 "name"
+        WHITESPACE@153..154 " "
+        SEMICOLON@154..155 ";"
+        COMMENT@155..191 "# trailing comment af ..."
+        NEWLINE@191..192 "\n"
+        WHITESPACE@192..196 "    "
+        COMMENT@196..281 "# a comment that ends ..."
+        NEWLINE@281..282 "\n"
+        WHITESPACE@282..286 "    "
+        COMMAND@286..298
+          BARE_WORD@286..292
+            TEXT@286..292 "return"
+          WHITESPACE@292..293 " "
+          BARE_WORD@293..298
+            VAR_SUBST@293..298
+              DOLLAR@293..294 "$"
+              VAR_NAME@294..298 "name"
+        NEWLINE@298..299 "\n"
+      R_BRACE@299..300 "}"
+  NEWLINE@300..301 "\n"
+  NEWLINE@301..302 "\n"
+  COMMAND@302..392
+    BARE_WORD@302..311
+      TEXT@302..311 "namespace"
+    WHITESPACE@311..312 " "
+    BARE_WORD@312..316
+      TEXT@312..316 "eval"
+    WHITESPACE@316..317 " "
+    BARE_WORD@317..322
+      TEXT@317..322 "::cfg"
+    WHITESPACE@322..323 " "
+    BRACED_WORD@323..392
+      L_BRACE@323..324 "{"
+      SCRIPT@324..391
+        NEWLINE@324..325 "\n"
+        WHITESPACE@325..329 "    "
+        COMMENT@329..368 "# another { in a comm ..."
+        NEWLINE@368..369 "\n"
+        WHITESPACE@369..373 "    "
+        COMMAND@373..390
+          BARE_WORD@373..381
+            TEXT@373..381 "variable"
+          WHITESPACE@381..382 " "
+          BARE_WORD@382..387
+            TEXT@382..387 "limit"
+          WHITESPACE@387..388 " "
+          BARE_WORD@388..390
+            TEXT@388..390 "10"
+        NEWLINE@390..391 "\n"
+      R_BRACE@391..392 "}"
+  NEWLINE@392..393 "\n"
+  NEWLINE@393..394 "\n"
+  COMMAND@394..519
+    BARE_WORD@394..406
+      TEXT@394..406 "create_clock"
+    WHITESPACE@406..407 " "
+    BARE_WORD@407..412
+      TEXT@407..412 "-name"
+    WHITESPACE@412..413 " "
+    BARE_WORD@413..416
+      TEXT@413..416 "clk"
+    WHITESPACE@416..419 "   "
+    CONTINUATION@419..434 "\\\n             "
+    BARE_WORD@434..441
+      TEXT@434..441 "-period"
+    WHITESPACE@441..446 "     "
+    BARE_WORD@446..449
+      TEXT@446..449 "2.5"
+    WHITESPACE@449..450 " "
+    CONTINUATION@450..465 "\\\n             "
+    BARE_WORD@465..474
+      TEXT@465..474 "-waveform"
+    WHITESPACE@474..477 "   "
+    BRACED_WORD@477..485
+      L_BRACE@477..478 "{"
+      BRACED_TEXT@478..484 "0 1.25"
+      R_BRACE@484..485 "}"
+    WHITESPACE@485..486 " "
+    CONTINUATION@486..501 "\\\n             "
+    BARE_WORD@501..519
+      CMD_SUBST@501..519
+        L_BRACKET@501..502 "["
+        SCRIPT@502..518
+          COMMAND@502..518
+            BARE_WORD@502..511
+              TEXT@502..511 "get_ports"
+            WHITESPACE@511..512 " "
+            BARE_WORD@512..518
+              TEXT@512..518 "clk_in"
+        R_BRACKET@518..519 "]"
+  NEWLINE@519..520 "\n"
+  NEWLINE@520..521 "\n"
+  COMMAND@521..545
+    BARE_WORD@521..524
+      TEXT@521..524 "set"
+    WHITESPACE@524..525 " "
+    BARE_WORD@525..530
+      TEXT@525..530 "total"
+    WHITESPACE@530..531 " "
+    BARE_WORD@531..545
+      CMD_SUBST@531..545
+        L_BRACKET@531..532 "["
+        SCRIPT@532..544
+          COMMAND@532..544
+            BARE_WORD@532..536
+              TEXT@532..536 "expr"
+            WHITESPACE@536..537 " "
+            BRACED_WORD@537..544
+              L_BRACE@537..538 "{"
+              EXPR@538..543
+                BINARY_EXPR@538..543
+                  NUMBER@538..539 "1"
+                  WHITESPACE@539..540 " "
+                  OP@540..541 "+"
+                  WHITESPACE@541..542 " "
+                  NUMBER@542..543 "2"
+              R_BRACE@543..544 "}"
+        R_BRACKET@544..545 "]"
+  SEMICOLON@545..546 ";"
+  WHITESPACE@546..547 " "
+  COMMENT@547..573 "# trailing after a br ..."
+  NEWLINE@573..574 "\n"
+  COMMAND@574..583
+    BARE_WORD@574..578
+      TEXT@574..578 "puts"
+    WHITESPACE@578..579 " "
+    BARE_WORD@579..583
+      TEXT@579..583 "done"
+  NEWLINE@583..584 "\n"
+errors:

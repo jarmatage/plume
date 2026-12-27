@@ -1,0 +1,638 @@
+SCRIPT@0..613
+  COMMAND@0..7
+    BARE_WORD@0..3
+      TEXT@0..3 "set"
+    WHITESPACE@3..4 " "
+    BARE_WORD@4..5
+      TEXT@4..5 "a"
+    WHITESPACE@5..6 " "
+    BARE_WORD@6..7
+      TEXT@6..7 "3"
+  NEWLINE@7..8 "\n"
+  COMMAND@8..15
+    BARE_WORD@8..11
+      TEXT@8..11 "set"
+    WHITESPACE@11..12 " "
+    BARE_WORD@12..13
+      TEXT@12..13 "b"
+    WHITESPACE@13..14 " "
+    BARE_WORD@14..15
+      TEXT@14..15 "4"
+  NEWLINE@15..16 "\n"
+  COMMAND@16..31
+    BARE_WORD@16..19
+      TEXT@16..19 "set"
+    WHITESPACE@19..20 " "
+    BARE_WORD@20..23
+      TEXT@20..23 "lst"
+    WHITESPACE@23..24 " "
+    BRACED_WORD@24..31
+      L_BRACE@24..25 "{"
+      BRACED_TEXT@25..30 "1 2 3"
+      R_BRACE@30..31 "}"
+  NEWLINE@31..32 "\n"
+  COMMAND@32..54
+    BARE_WORD@32..36
+      TEXT@32..36 "expr"
+    WHITESPACE@36..37 " "
+    BRACED_WORD@37..54
+      L_BRACE@37..38 "{"
+      EXPR@38..53
+        BINARY_EXPR@38..53
+          BINARY_EXPR@38..49
+            VAR_SUBST@38..40
+              DOLLAR@38..39 "$"
+              VAR_NAME@39..40 "a"
+            WHITESPACE@40..41 " "
+            OP@41..42 "+"
+            WHITESPACE@42..43 " "
+            BINARY_EXPR@43..49
+              VAR_SUBST@43..45
+                DOLLAR@43..44 "$"
+                VAR_NAME@44..45 "b"
+              WHITESPACE@45..46 " "
+              OP@46..47 "*"
+              WHITESPACE@47..48 " "
+              NUMBER@48..49 "2"
+          WHITESPACE@49..50 " "
+          OP@50..51 "-"
+          WHITESPACE@51..52 " "
+          NUMBER@52..53 "1"
+      R_BRACE@53..54 "}"
+  NEWLINE@54..55 "\n"
+  COMMAND@55..72
+    BARE_WORD@55..59
+      TEXT@55..59 "expr"
+    WHITESPACE@59..60 " "
+    BRACED_WORD@60..72
+      L_BRACE@60..61 "{"
+      EXPR@61..71
+        BINARY_EXPR@61..71
+          BINARY_EXPR@61..67
+            VAR_SUBST@61..63
+              DOLLAR@61..62 "$"
+              VAR_NAME@62..63 "a"
+            WHITESPACE@63..64 " "
+            OP@64..65 "/"
+            WHITESPACE@65..66 " "
+            NUMBER@66..67 "2"
+          WHITESPACE@67..68 " "
+          OP@68..69 "%"
+          WHITESPACE@69..70 " "
+          NUMBER@70..71 "3"
+      R_BRACE@71..72 "}"
+  NEWLINE@72..73 "\n"
+  COMMAND@73..87
+    BARE_WORD@73..77
+      TEXT@73..77 "expr"
+    WHITESPACE@77..78 " "
+    BRACED_WORD@78..87
+      L_BRACE@78..79 "{"
+      EXPR@79..86
+        BINARY_EXPR@79..86
+          VAR_SUBST@79..81
+            DOLLAR@79..80 "$"
+            VAR_NAME@80..81 "a"
+          WHITESPACE@81..82 " "
+          OP@82..84 "**"
+          WHITESPACE@84..85 " "
+          NUMBER@85..86 "2"
+      R_BRACE@86..87 "}"
+  NEWLINE@87..88 "\n"
+  COMMAND@88..104
+    BARE_WORD@88..92
+      TEXT@88..92 "expr"
+    WHITESPACE@92..93 " "
+    BRACED_WORD@93..104
+      L_BRACE@93..94 "{"
+      EXPR@94..103
+        BINARY_EXPR@94..103
+          UNARY_EXPR@94..97
+            OP@94..95 "-"
+            VAR_SUBST@95..97
+              DOLLAR@95..96 "$"
+              VAR_NAME@96..97 "a"
+          WHITESPACE@97..98 " "
+          OP@98..99 "+"
+          WHITESPACE@99..100 " "
+          UNARY_EXPR@100..103
+            OP@100..101 "+"
+            VAR_SUBST@101..103
+              DOLLAR@101..102 "$"
+              VAR_NAME@102..103 "b"
+      R_BRACE@103..104 "}"
+  NEWLINE@104..105 "\n"
+  COMMAND@105..123
+    BARE_WORD@105..109
+      TEXT@105..109 "expr"
+    WHITESPACE@109..110 " "
+    BRACED_WORD@110..123
+      L_BRACE@110..111 "{"
+      EXPR@111..122
+        UNARY_EXPR@111..122
+          OP@111..112 "!"
+          PAREN_EXPR@112..122
+            L_PAREN@112..113 "("
+            BINARY_EXPR@113..121
+              VAR_SUBST@113..115
+                DOLLAR@113..114 "$"
+                VAR_NAME@114..115 "a"
+              WHITESPACE@115..116 " "
+              OP@116..118 "=="
+              WHITESPACE@118..119 " "
+              VAR_SUBST@119..121
+                DOLLAR@119..120 "$"
+                VAR_NAME@120..121 "b"
+            R_PAREN@121..122 ")"
+      R_BRACE@122..123 "}"
+  NEWLINE@123..124 "\n"
+  COMMAND@124..152
+    BARE_WORD@124..128
+      TEXT@124..128 "expr"
+    WHITESPACE@128..129 " "
+    BRACED_WORD@129..152
+      L_BRACE@129..130 "{"
+      EXPR@130..151
+        BINARY_EXPR@130..151
+          BINARY_EXPR@130..140
+            UNARY_EXPR@130..133
+              OP@130..131 "~"
+              VAR_SUBST@131..133
+                DOLLAR@131..132 "$"
+                VAR_NAME@132..133 "a"
+            WHITESPACE@133..134 " "
+            OP@134..135 "&"
+            WHITESPACE@135..136 " "
+            NUMBER@136..140 "0xff"
+          WHITESPACE@140..141 " "
+          OP@141..142 "|"
+          WHITESPACE@142..143 " "
+          BINARY_EXPR@143..151
+            NUMBER@143..147 "0x10"
+            WHITESPACE@147..148 " "
+            OP@148..149 "^"
+            WHITESPACE@149..150 " "
+            NUMBER@150..151 "3"
+      R_BRACE@151..152 "}"
+  NEWLINE@152..153 "\n"
+  COMMAND@153..172
+    BARE_WORD@153..157
+      TEXT@153..157 "expr"
+    WHITESPACE@157..158 " "
+    BRACED_WORD@158..172
+      L_BRACE@158..159 "{"
+      EXPR@159..171
+        BINARY_EXPR@159..171
+          BINARY_EXPR@159..166
+            VAR_SUBST@159..161
+              DOLLAR@159..160 "$"
+              VAR_NAME@160..161 "a"
+            WHITESPACE@161..162 " "
+            OP@162..164 "<<"
+            WHITESPACE@164..165 " "
+            NUMBER@165..166 "2"
+          WHITESPACE@166..167 " "
+          OP@167..169 ">>"
+          WHITESPACE@169..170 " "
+          NUMBER@170..171 "1"
+      R_BRACE@171..172 "}"
+  NEWLINE@172..173 "\n"
+  COMMAND@173..209
+    BARE_WORD@173..177
+      TEXT@173..177 "expr"
+    WHITESPACE@177..178 " "
+    BRACED_WORD@178..209
+      L_BRACE@178..179 "{"
+      EXPR@179..208
+        BINARY_EXPR@179..208
+          BINARY_EXPR@179..197
+            BINARY_EXPR@179..186
+              VAR_SUBST@179..181
+                DOLLAR@179..180 "$"
+                VAR_NAME@180..181 "a"
+              WHITESPACE@181..182 " "
+              OP@182..183 "<"
+              WHITESPACE@183..184 " "
+              VAR_SUBST@184..186
+                DOLLAR@184..185 "$"
+                VAR_NAME@185..186 "b"
+            WHITESPACE@186..187 " "
+            OP@187..189 "&&"
+            WHITESPACE@189..190 " "
+            BINARY_EXPR@190..197
+              VAR_SUBST@190..192
+                DOLLAR@190..191 "$"
+                VAR_NAME@191..192 "b"
+              WHITESPACE@192..193 " "
+              OP@193..195 ">="
+              WHITESPACE@195..196 " "
+              NUMBER@196..197 "2"
+          WHITESPACE@197..198 " "
+          OP@198..200 "||"
+          WHITESPACE@200..201 " "
+          BINARY_EXPR@201..208
+            VAR_SUBST@201..203
+              DOLLAR@201..202 "$"
+              VAR_NAME@202..203 "a"
+            WHITESPACE@203..204 " "
+            OP@204..206 "!="
+            WHITESPACE@206..207 " "
+            NUMBER@207..208 "1"
+      R_BRACE@208..209 "}"
+  NEWLINE@209..210 "\n"
+  COMMAND@210..248
+    BARE_WORD@210..214
+      TEXT@210..214 "expr"
+    WHITESPACE@214..215 " "
+    BRACED_WORD@215..248
+      L_BRACE@215..216 "{"
+      EXPR@216..247
+        TERNARY_EXPR@216..247
+          BINARY_EXPR@216..224
+            VAR_SUBST@216..218
+              DOLLAR@216..217 "$"
+              VAR_NAME@217..218 "a"
+            WHITESPACE@218..219 " "
+            OP@219..221 "=="
+            WHITESPACE@221..222 " "
+            VAR_SUBST@222..224
+              DOLLAR@222..223 "$"
+              VAR_NAME@223..224 "b"
+          WHITESPACE@224..225 " "
+          OP@225..226 "?"
+          WHITESPACE@226..227 " "
+          QUOTED_WORD@227..233
+            QUOTE@227..228 "\""
+            TEXT@228..232 "same"
+            QUOTE@232..233 "\""
+          WHITESPACE@233..234 " "
+          OP@234..235 ":"
+          WHITESPACE@235..236 " "
+          QUOTED_WORD@236..247
+            QUOTE@236..237 "\""
+            TEXT@237..246 "different"
+            QUOTE@246..247 "\""
+      R_BRACE@247..248 "}"
+  NEWLINE@248..249 "\n"
+  COMMAND@249..284
+    BARE_WORD@249..253
+      TEXT@249..253 "expr"
+    WHITESPACE@253..254 " "
+    BRACED_WORD@254..284
+      L_BRACE@254..255 "{"
+      EXPR@255..283
+        BINARY_EXPR@255..283
+          BINARY_EXPR@255..269
+            QUOTED_WORD@255..260
+              QUOTE@255..256 "\""
+              TEXT@256..259 "abc"
+              QUOTE@259..260 "\""
+            WHITESPACE@260..261 " "
+            OP@261..263 "eq"
+            WHITESPACE@263..264 " "
+            QUOTED_WORD@264..269
+              QUOTE@264..265 "\""
+              TEXT@265..268 "abd"
+              QUOTE@268..269 "\""
+          WHITESPACE@269..270 " "
+          OP@270..272 "||"
+          WHITESPACE@272..273 " "
+          BINARY_EXPR@273..283
+            QUOTED_WORD@273..276
+              QUOTE@273..274 "\""
+              TEXT@274..275 "x"
+              QUOTE@275..276 "\""
+            WHITESPACE@276..277 " "
+            OP@277..279 "ne"
+            WHITESPACE@279..280 " "
+            QUOTED_WORD@280..283
+              QUOTE@280..281 "\""
+              TEXT@281..282 "y"
+              QUOTE@282..283 "\""
+      R_BRACE@283..284 "}"
+  NEWLINE@284..285 "\n"
+  COMMAND@285..316
+    BARE_WORD@285..289
+      TEXT@285..289 "expr"
+    WHITESPACE@289..290 " "
+    BRACED_WORD@290..316
+      L_BRACE@290..291 "{"
+      EXPR@291..315
+        BINARY_EXPR@291..315
+          BINARY_EXPR@291..301
+            VAR_SUBST@291..293
+              DOLLAR@291..292 "$"
+              VAR_NAME@292..293 "a"
+            WHITESPACE@293..294 " "
+            OP@294..296 "in"
+            WHITESPACE@296..297 " "
+            VAR_SUBST@297..301
+              DOLLAR@297..298 "$"
+              VAR_NAME@298..301 "lst"
+          WHITESPACE@301..302 " "
+          OP@302..304 "&&"
+          WHITESPACE@304..305 " "
+          BINARY_EXPR@305..315
+            VAR_SUBST@305..307
+              DOLLAR@305..306 "$"
+              VAR_NAME@306..307 "b"
+            WHITESPACE@307..308 " "
+            OP@308..310 "ni"
+            WHITESPACE@310..311 " "
+            VAR_SUBST@311..315
+              DOLLAR@311..312 "$"
+              VAR_NAME@312..315 "lst"
+      R_BRACE@315..316 "}"
+  NEWLINE@316..317 "\n"
+  COMMAND@317..372
+    BARE_WORD@317..321
+      TEXT@317..321 "expr"
+    WHITESPACE@321..322 " "
+    BRACED_WORD@322..372
+      L_BRACE@322..323 "{"
+      EXPR@323..371
+        BINARY_EXPR@323..371
+          BINARY_EXPR@323..354
+            BINARY_EXPR@323..344
+              FUNC_CALL@323..331
+                IDENT@323..327 "sqrt"
+                L_PAREN@327..328 "("
+                VAR_SUBST@328..330
+                  DOLLAR@328..329 "$"
+                  VAR_NAME@329..330 "a"
+                R_PAREN@330..331 ")"
+              WHITESPACE@331..332 " "
+              OP@332..333 "+"
+              WHITESPACE@333..334 " "
+              FUNC_CALL@334..344
+                IDENT@334..337 "pow"
+                L_PAREN@337..338 "("
+                VAR_SUBST@338..340
+                  DOLLAR@338..339 "$"
+                  VAR_NAME@339..340 "b"
+                COMMA@340..341 ","
+                WHITESPACE@341..342 " "
+                NUMBER@342..343 "2"
+                R_PAREN@343..344 ")"
+            WHITESPACE@344..345 " "
+            OP@345..346 "+"
+            WHITESPACE@346..347 " "
+            FUNC_CALL@347..354
+              IDENT@347..350 "abs"
+              L_PAREN@350..351 "("
+              UNARY_EXPR@351..353
+                OP@351..352 "-"
+                NUMBER@352..353 "1"
+              R_PAREN@353..354 ")"
+          WHITESPACE@354..355 " "
+          OP@355..356 "+"
+          WHITESPACE@356..357 " "
+          FUNC_CALL@357..371
+            IDENT@357..360 "max"
+            L_PAREN@360..361 "("
+            VAR_SUBST@361..363
+              DOLLAR@361..362 "$"
+              VAR_NAME@362..363 "a"
+            COMMA@363..364 ","
+            WHITESPACE@364..365 " "
+            VAR_SUBST@365..367
+              DOLLAR@365..366 "$"
+              VAR_NAME@366..367 "b"
+            COMMA@367..368 ","
+            WHITESPACE@368..369 " "
+            NUMBER@369..370 "5"
+            R_PAREN@370..371 ")"
+      R_BRACE@371..372 "}"
+  NEWLINE@372..373 "\n"
+  COMMAND@373..412
+    BARE_WORD@373..377
+      TEXT@373..377 "expr"
+    WHITESPACE@377..378 " "
+    BRACED_WORD@378..412
+      L_BRACE@378..379 "{"
+      EXPR@379..411
+        BINARY_EXPR@379..411
+          BINARY_EXPR@379..406
+            BINARY_EXPR@379..400
+              FUNC_CALL@379..389
+                IDENT@379..385 "double"
+                L_PAREN@385..386 "("
+                VAR_SUBST@386..388
+                  DOLLAR@386..387 "$"
+                  VAR_NAME@387..388 "a"
+                R_PAREN@388..389 ")"
+              WHITESPACE@389..390 " "
+              OP@390..391 "/"
+              WHITESPACE@391..392 " "
+              FUNC_CALL@392..400
+                IDENT@392..395 "int"
+                L_PAREN@395..396 "("
+                NUMBER@396..399 "2.5"
+                R_PAREN@399..400 ")"
+            WHITESPACE@400..401 " "
+            OP@401..402 "+"
+            WHITESPACE@402..403 " "
+            NUMBER@403..406 "1e3"
+          WHITESPACE@406..407 " "
+          OP@407..408 "+"
+          WHITESPACE@408..409 " "
+          NUMBER@409..411 ".5"
+      R_BRACE@411..412 "}"
+  NEWLINE@412..413 "\n"
+  COMMAND@413..460
+    BARE_WORD@413..417
+      TEXT@413..417 "expr"
+    WHITESPACE@417..418 " "
+    BRACED_WORD@418..460
+      L_BRACE@418..419 "{"
+      EXPR@419..459
+        BINARY_EXPR@419..459
+          BINARY_EXPR@419..437
+            CMD_SUBST@419..433
+              L_BRACKET@419..420 "["
+              SCRIPT@420..432
+                COMMAND@420..432
+                  BARE_WORD@420..427
+                    TEXT@420..427 "llength"
+                  WHITESPACE@427..428 " "
+                  BARE_WORD@428..432
+                    VAR_SUBST@428..432
+                      DOLLAR@428..429 "$"
+                      VAR_NAME@429..432 "lst"
+              R_BRACKET@432..433 "]"
+            WHITESPACE@433..434 " "
+            OP@434..435 ">"
+            WHITESPACE@435..436 " "
+            NUMBER@436..437 "2"
+          WHITESPACE@437..438 " "
+          OP@438..440 "&&"
+          WHITESPACE@440..441 " "
+          BINARY_EXPR@441..459
+            VAR_SUBST@441..453
+              DOLLAR@441..442 "$"
+              VAR_NAME@442..447 "::env"
+              ARRAY_INDEX@447..453
+                L_PAREN@447..448 "("
+                TEXT@448..452 "HOME"
+                R_PAREN@452..453 ")"
+            WHITESPACE@453..454 " "
+            OP@454..456 "ne"
+            WHITESPACE@456..457 " "
+            QUOTED_WORD@457..459
+              QUOTE@457..458 "\""
+              QUOTE@458..459 "\""
+      R_BRACE@459..460 "}"
+  NEWLINE@460..461 "\n"
+  COMMAND@461..480
+    BARE_WORD@461..465
+      TEXT@461..465 "expr"
+    WHITESPACE@465..466 " "
+    BRACED_WORD@466..480
+      L_BRACE@466..467 "{"
+      EXPR@467..479
+        BINARY_EXPR@467..479
+          VAR_SUBST@467..472
+            DOLLAR@467..468 "$"
+            VAR_NAME@468..469 "a"
+            ARRAY_INDEX@469..472
+              L_PAREN@469..470 "("
+              TEXT@470..471 "x"
+              R_PAREN@471..472 ")"
+          WHITESPACE@472..473 " "
+          OP@473..474 "+"
+          WHITESPACE@474..475 " "
+          VAR_SUBST@475..479
+            DOLLAR@475..476 "$"
+            L_BRACE@476..477 "{"
+            VAR_NAME@477..478 "a"
+            R_BRACE@478..479 "}"
+      R_BRACE@479..480 "}"
+  NEWLINE@480..481 "\n"
+  COMMAND@481..557
+    BARE_WORD@481..483
+      TEXT@481..483 "if"
+    WHITESPACE@483..484 " "
+    BRACED_WORD@484..540
+      L_BRACE@484..485 "{"
+      EXPR@485..539
+        BINARY_EXPR@485..539
+          BINARY_EXPR@485..506
+            BINARY_EXPR@485..491
+              VAR_SUBST@485..487
+                DOLLAR@485..486 "$"
+                VAR_NAME@486..487 "a"
+              WHITESPACE@487..488 " "
+              OP@488..489 ">"
+              WHITESPACE@489..490 " "
+              NUMBER@490..491 "1"
+            NEWLINE@491..492 "\n"
+            WHITESPACE@492..496 "    "
+            OP@496..498 "&&"
+            WHITESPACE@498..499 " "
+            BINARY_EXPR@499..506
+              VAR_SUBST@499..501
+                DOLLAR@499..500 "$"
+                VAR_NAME@500..501 "b"
+              WHITESPACE@501..502 " "
+              OP@502..503 "<"
+              WHITESPACE@503..504 " "
+              NUMBER@504..506 "10"
+          NEWLINE@506..507 "\n"
+          WHITESPACE@507..511 "    "
+          OP@511..513 "||"
+          WHITESPACE@513..514 " "
+          BINARY_EXPR@514..539
+            CMD_SUBST@514..534
+              L_BRACKET@514..515 "["
+              SCRIPT@515..533
+                COMMAND@515..533
+                  BARE_WORD@515..521
+                    TEXT@515..521 "string"
+                  WHITESPACE@521..522 " "
+                  BARE_WORD@522..528
+                    TEXT@522..528 "length"
+                  WHITESPACE@528..529 " "
+                  BARE_WORD@529..533
+                    VAR_SUBST@529..533
+                      DOLLAR@529..530 "$"
+                      VAR_NAME@530..533 "lst"
+              R_BRACKET@533..534 "]"
+            WHITESPACE@534..535 " "
+            OP@535..537 "=="
+            WHITESPACE@537..538 " "
+            NUMBER@538..539 "0"
+      R_BRACE@539..540 "}"
+    WHITESPACE@540..541 " "
+    BRACED_WORD@541..557
+      L_BRACE@541..542 "{"
+      SCRIPT@542..556
+        NEWLINE@542..543 "\n"
+        WHITESPACE@543..547 "    "
+        COMMAND@547..555
+          BARE_WORD@547..551
+            TEXT@547..551 "puts"
+          WHITESPACE@551..552 " "
+          BARE_WORD@552..555
+            TEXT@552..555 "yes"
+        NEWLINE@555..556 "\n"
+      R_BRACE@556..557 "}"
+  NEWLINE@557..558 "\n"
+  COMMAND@558..612
+    BARE_WORD@558..563
+      TEXT@558..563 "while"
+    WHITESPACE@563..564 " "
+    BRACED_WORD@564..597
+      L_BRACE@564..565 "{"
+      EXPR@565..596
+        BINARY_EXPR@565..596
+          BINARY_EXPR@565..573
+            VAR_SUBST@565..567
+              DOLLAR@565..566 "$"
+              VAR_NAME@566..567 "a"
+            WHITESPACE@567..568 " "
+            OP@568..569 "<"
+            WHITESPACE@569..570 " "
+            NUMBER@570..573 "100"
+          WHITESPACE@573..574 " "
+          OP@574..576 "&&"
+          WHITESPACE@576..577 " "
+          PAREN_EXPR@577..596
+            L_PAREN@577..578 "("
+            BINARY_EXPR@578..595
+              BINARY_EXPR@578..584
+                VAR_SUBST@578..580
+                  DOLLAR@578..579 "$"
+                  VAR_NAME@579..580 "b"
+                WHITESPACE@580..581 " "
+                OP@581..582 ">"
+                WHITESPACE@582..583 " "
+                NUMBER@583..584 "0"
+              WHITESPACE@584..585 " "
+              OP@585..587 "||"
+              WHITESPACE@587..588 " "
+              BINARY_EXPR@588..595
+                VAR_SUBST@588..590
+                  DOLLAR@588..589 "$"
+                  VAR_NAME@589..590 "a"
+                WHITESPACE@590..591 " "
+                OP@591..593 "=="
+                WHITESPACE@593..594 " "
+                NUMBER@594..595 "3"
+            R_PAREN@595..596 ")"
+      R_BRACE@596..597 "}"
+    WHITESPACE@597..598 " "
+    BRACED_WORD@598..612
+      L_BRACE@598..599 "{"
+      SCRIPT@599..611
+        NEWLINE@599..600 "\n"
+        WHITESPACE@600..604 "    "
+        COMMAND@604..610
+          BARE_WORD@604..608
+            TEXT@604..608 "incr"
+          WHITESPACE@608..609 " "
+          BARE_WORD@609..610
+            TEXT@609..610 "a"
+        NEWLINE@610..611 "\n"
+      R_BRACE@611..612 "}"
+  NEWLINE@612..613 "\n"
+errors:
