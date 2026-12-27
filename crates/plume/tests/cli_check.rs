@@ -78,6 +78,58 @@ fn concise_output_names_the_severity() {
     assert_eq!(stdout(&o), "All checks passed.\n");
 }
 
+/// By default each finding comes with its line and a marker.
+#[test]
+fn text_output() {
+    let long = format!("set y {}$nosuch{}\n", "a".repeat(200), "b".repeat(200));
+    let src = format!(
+        "set x [expr $y]\n\n\n\n\n\n\nproc p {{}} {{\n\tputs\t$z\x1b[31m\n    {long}}}\nset z {{\n  a\n"
+    );
+    let d = setup(&[("a.tcl", src.as_bytes())]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    expect_test::expect![[r#"
+        a.tcl:1:13: warning: unbraced-expr expression should be braced
+          |
+        1 | set x [expr $y]
+          |             ^^
+        a.tcl:9:7: error: unknown-variable can't read "z": no such variable
+          |
+        9 | <TAB>puts<TAB>$z�[31m
+          | <TAB>    <TAB>^^
+        a.tcl:9:10: error: syntax-error missing close-bracket
+          |
+        9 | <TAB>puts<TAB>$z�[31m
+          | <TAB>    <TAB>   ^
+        a.tcl:10:211: error: unknown-variable can't read "nosuchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": no such variable
+           |
+        10 | ...$nosuchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...
+           |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        a.tcl:12:7: error: syntax-error missing close-brace
+           |
+        12 | set z {
+           |       ^
+        Found 5 problems in 1 file.
+    "#]].assert_eq(&stdout(&o).replace('\t', "<TAB>"));
+    // Nothing to find.
+    let o = run_stdin(d.path(), &["check", "-"], b"");
+    assert_eq!(stdout(&o), "All checks passed.\n");
+}
+
+/// Nothing a file holds reaches the terminal as an escape code.
+#[test]
+fn text_output_has_no_control_characters() {
+    let d = setup(&[("a.tcl", b"proc p {} {\n\tputs ${a\x1b]0;x\x07b}\n}\n")]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    let out = stdout(&o);
+    assert!(out.contains("\tputs ${a\u{fffd}]0;x\u{fffd}b}"), "{out}");
+    assert!(
+        !out.contains(|c: char| c.is_control() && c != '\n' && c != '\t'),
+        "{out:?}"
+    );
+}
+
 #[test]
 fn plural_summary() {
     let d = setup(&[("a.tcl", b"puts [x\n"), ("b.tcl", b"set y {\n")]);

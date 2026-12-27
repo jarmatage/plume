@@ -6,7 +6,7 @@ use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum OutputFormat {
-    /// For people.
+    /// Each finding with its source line, for people.
     Text,
     /// One line for each finding.
     Concise,
@@ -22,6 +22,65 @@ pub struct Finding {
     pub severity: Severity,
     pub message: String,
     pub fix: Option<JsonFix>,
+    /// The line it starts on, for [`render_text`].
+    pub excerpt: Option<Excerpt>,
+}
+
+/// The most characters of a line that an [`Excerpt`] shows.
+const MAX_LINE: usize = 160;
+
+/// Stands for what is cut from a line.
+const CUT: &str = "...";
+
+/// A line of a file, and the marker that goes under it.
+pub struct Excerpt {
+    line: String,
+    marker: String,
+}
+
+impl Excerpt {
+    /// `line` with a `^` under each character from column `start` up to `end`,
+    /// 0-based, and at least one; `end` is `None` for a range that goes on
+    /// below the line. A long line is cut around the range.
+    pub fn new(line: &str, start: usize, end: Option<usize>) -> Excerpt {
+        let chars: Vec<char> = line.chars().collect();
+        let end = end.unwrap_or(chars.len()).max(start + 1);
+        let (from, to) = if chars.len() <= MAX_LINE {
+            (0, chars.len())
+        } else {
+            let shown = MAX_LINE - 2 * CUT.len();
+            // As much before the range as after it, where both are there.
+            let before = shown.saturating_sub(end - start) / 2;
+            let from = start.saturating_sub(before).min(chars.len() - shown);
+            (from, from + shown)
+        };
+        let mut text = String::new();
+        let mut marker = String::new();
+        if from > 0 {
+            text.push_str(CUT);
+            marker.push_str("   ");
+        }
+        text.extend(chars[from..to].iter().copied().map(printable));
+        if to < chars.len() {
+            text.push_str(CUT);
+        }
+        // A tab is as wide in the marker as in the line.
+        let before = chars.iter().take(start).skip(from);
+        marker.extend(before.map(|&c| if c == '\t' { '\t' } else { ' ' }));
+        let width = end.min(to.max(start + 1)) - start;
+        marker.extend(std::iter::repeat_n('^', width));
+        Excerpt { line: text, marker }
+    }
+}
+
+/// `c`, or U+FFFD for a control character other than a tab: a file can't send
+/// escape codes to the terminal.
+fn printable(c: char) -> char {
+    if c.is_control() && c != '\t' {
+        char::REPLACEMENT_CHARACTER
+    } else {
+        c
+    }
 }
 
 /// A finding's fix.
@@ -101,9 +160,45 @@ fn applicability_name(a: Applicability) -> &'static str {
     }
 }
 
+/// What `plume check --format format` prints for `findings`.
+pub fn render(format: OutputFormat, findings: &[Finding]) -> String {
+    match format {
+        OutputFormat::Text => render_text(findings),
+        OutputFormat::Concise => render_concise(findings),
+        OutputFormat::Json => render_json(findings),
+    }
+}
+
+/// The line of [`render_concise`] for each finding, over the source line with
+/// the range marked.
+fn render_text(findings: &[Finding]) -> String {
+    let mut out = String::new();
+    for f in findings {
+        let mut line = String::new();
+        finding_line(&mut line, f);
+        // A usage message may have several lines.
+        out.extend(
+            line.chars()
+                .map(|c| if c == '\n' { c } else { printable(c) }),
+        );
+        let Some(Excerpt { line, marker }) = &f.excerpt else {
+            continue;
+        };
+        let number = f.start.0.to_string();
+        let gutter = " ".repeat(number.len());
+        let space = if line.is_empty() { "" } else { " " };
+        let _ = writeln!(
+            out,
+            "{gutter} |\n{number} |{space}{line}\n{gutter} | {marker}"
+        );
+    }
+    summary_line(&mut out, findings);
+    out
+}
+
 /// One line for each finding, `PATH:LINE:COL: SEVERITY: RULE MESSAGE`, and
 /// one that counts them.
-pub fn render_concise(findings: &[Finding]) -> String {
+fn render_concise(findings: &[Finding]) -> String {
     let mut out = String::new();
     for f in findings {
         finding_line(&mut out, f);
@@ -144,7 +239,7 @@ fn summary_line(out: &mut String, findings: &[Finding]) {
     );
 }
 
-pub fn render_json(findings: &[Finding]) -> String {
+fn render_json(findings: &[Finding]) -> String {
     let items: Vec<JsonFinding> = findings
         .iter()
         .map(|f| JsonFinding {
@@ -185,6 +280,7 @@ mod tests {
             rule: "trailing-whitespace",
             severity: Severity::Warning,
             message: "trailing whitespace".into(),
+            excerpt: None,
             fix: Some(JsonFix {
                 message: "Remove trailing whitespace".into(),
                 applicability: Applicability::Safe,
@@ -212,5 +308,58 @@ mod tests {
             }
         }]);
         assert_eq!(got, want);
+    }
+
+    #[track_caller]
+    fn excerpt(line: &str, start: usize, end: Option<usize>, want: &str, marker: &str) {
+        let got = Excerpt::new(line, start, end);
+        assert_eq!((got.line.as_str(), got.marker.as_str()), (want, marker));
+    }
+
+    #[test]
+    fn excerpts() {
+        excerpt("puts $x", 5, Some(7), "puts $x", "     ^^");
+        // Below the line, an empty range, the end of the line.
+        excerpt("if {a {", 3, None, "if {a {", "   ^^^^");
+        excerpt("puts", 2, Some(2), "puts", "  ^");
+        excerpt("puts", 4, None, "puts", "    ^");
+        excerpt("", 0, None, "", "^");
+        // Tabs, other control characters, wide ones.
+        excerpt("\tputs\t$x", 6, Some(8), "\tputs\t$x", "\t    \t^^");
+        excerpt(
+            "a\u{1b}[31m\u{7f}b",
+            1,
+            Some(2),
+            "a\u{fffd}[31m\u{fffd}b",
+            " ^",
+        );
+        excerpt("é😀 $x", 3, Some(5), "é😀 $x", "   ^^");
+    }
+
+    #[test]
+    fn long_lines_are_cut_around_the_range() {
+        let line = |n: usize| "0123456789".repeat(n);
+        let shown = |line: &str, start, end| {
+            let Excerpt { line, marker } = Excerpt::new(line, start, end);
+            assert!(line.chars().count() <= MAX_LINE, "{line}");
+            let marked: String = line
+                .chars()
+                .zip(marker.chars())
+                .filter(|(_, m)| *m == '^')
+                .map(|(c, _)| c)
+                .collect();
+            (line.starts_with(CUT), line.ends_with(CUT), marked)
+        };
+        let of = |a: bool, b: bool, marked: &str| (a, b, marked.to_owned());
+        assert_eq!(shown(&line(16), 3, Some(5)), of(false, false, "34"));
+        assert_eq!(shown(&line(17), 3, Some(5)), of(false, true, "34"));
+        assert_eq!(shown(&line(50), 253, Some(255)), of(true, true, "34"));
+        assert_eq!(shown(&line(17), 168, Some(170)), of(true, false, "89"));
+        assert_eq!(shown(&line(17), 168, None), of(true, false, "89"));
+        // The end of the line, and a range longer than what is shown.
+        assert_eq!(Excerpt::new(&line(17), 170, None).marker.len(), 158);
+        let (before, after, marked) = shown(&line(50), 100, Some(400));
+        assert!(before && after);
+        assert_eq!(marked, line(16)[..154]);
     }
 }

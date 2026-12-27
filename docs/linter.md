@@ -1,7 +1,7 @@
 # The linter
 
 ```sh
-plume check [PATHS...] [--format text|json] [--select RULES] [--ignore RULES]
+plume check [PATHS...] [--format text|concise|json] [--select RULES] [--ignore RULES]
             [--config FILE] [--signatures FILE]... [--jobs N] [--force-exclude]
             [--no-cache]
 plume check - [--stdin-filename PATH]
@@ -12,11 +12,16 @@ variables, unbraced expressions, risky `eval`, and more: see
 [the rule catalog](rules.md) for every rule, what it reports, and when
 it stays quiet. plume would rather miss a mistake than report correct code.
 
-```bash
-flow/place.tcl:42:13: syntax-error missing close-bracket
-flow/place.tcl:57:19: missing-dollar "cells" is a variable; did you mean "$cells"?
-Found 2 problems in 1 file.
+```text
+flow/place.tcl:42:20: warning: unknown-variable can't read "cels": no such variable; did you mean "cells"?
+   |
+42 | set count [llength $cels]
+   |                    ^^^^^
+Found 1 problem in 1 file.
 ```
+
+A control character in the line, other than a tab, is shown as `�`, and a line
+over 160 characters is cut around the finding.
 
 plume checks each file with the rest of its project. It reads every Tcl
 file under the project root (the directory of the nearest `plume.toml`, or
@@ -57,6 +62,9 @@ error (a missing file, a bad config or signature file, invalid usage).
   line (`;# noqa` for every rule), or `# plume: noqa-file rule-name` for a
   whole file. `syntax-error` can't be suppressed. See
   [the rule catalog](rules.md#suppressing-findings).
+- **One line for each finding:** `--format concise` prints
+  `PATH:LINE:COL: SEVERITY: RULE MESSAGE`, for scripts and for editors that
+  read a compiler's output, and the line that counts them.
 - **JSON:** `--format json` prints each finding with its `path`, `range`,
   `rule`, `severity`, and `message`, and a `fix` when plume has a certain
   one: a `message`, its `applicability` (`safe` or `unsafe`) and the `edits`
