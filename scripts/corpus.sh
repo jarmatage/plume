@@ -105,7 +105,7 @@ check() {
         cd "$top"
         unset TCLLIBPATH
         XDG_CONFIG_HOME=$dir/$name.home HOME=$dir/$name.home \
-            "$plume" check --config "$root/corpus/$name.toml" .
+            "$plume" check --format concise --config "$root/corpus/$name.toml" .
     ) >"$dir/$name.out" || status=$?
     [ "$status" -le 1 ] || fail "$name: plume check failed"
 

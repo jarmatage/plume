@@ -30,8 +30,8 @@ binary that is already built.
 ## Recording a finding
 
 A finding is false when what it says isn't so for that code: fix plume. A
-true finding goes into `NAME.expected`, the line as `plume check` prints
-it, under a `#` comment that says why it is true:
+true finding goes into `NAME.expected`, the line as `plume check --format
+concise` prints it, under a `#` comment that says why it is true:
 
 - a bug in the tree, shown with `tclsh` 8.6 where a script can show it;
 - a package the corpus run can't find;

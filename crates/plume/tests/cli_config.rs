@@ -97,7 +97,7 @@ fn nested_config_nearest_wins() {
     let o = run(d.path(), &["check", "."]);
     assert_eq!(o.status.code(), Some(1));
     let out = stdout(&o);
-    assert!(out.contains("./a.tcl:1:9: expr-syntax"), "{out}");
+    assert!(out.contains("./a.tcl:1:9: error: expr-syntax"), "{out}");
     assert!(!out.contains("sub/a.tcl"), "{out}");
 }
 
@@ -497,7 +497,7 @@ fn rules_reported(d: &tempfile::TempDir, args: &[&str]) -> Vec<String> {
     stdout(&o)
         .lines()
         .filter_map(|line| line.strip_prefix("a.tcl:"))
-        .filter_map(|rest| rest.split_whitespace().nth(1))
+        .filter_map(|rest| rest.split_whitespace().nth(2))
         .map(str::to_owned)
         .collect()
 }

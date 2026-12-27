@@ -6,7 +6,10 @@ use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum OutputFormat {
+    /// For people.
     Text,
+    /// One line for each finding.
+    Concise,
     Json,
 }
 
@@ -98,18 +101,36 @@ fn applicability_name(a: Applicability) -> &'static str {
     }
 }
 
-pub fn render_text(findings: &[Finding]) -> String {
-    if findings.is_empty() {
-        return "All checks passed.\n".to_string();
-    }
+/// One line for each finding, `PATH:LINE:COL: SEVERITY: RULE MESSAGE`, and
+/// one that counts them.
+pub fn render_concise(findings: &[Finding]) -> String {
     let mut out = String::new();
     for f in findings {
-        // Writing to a `String` can't fail.
-        let _ = writeln!(
-            out,
-            "{}:{}:{}: {} {}",
-            f.path, f.start.0, f.start.1, f.rule, f.message
-        );
+        finding_line(&mut out, f);
+    }
+    summary_line(&mut out, findings);
+    out
+}
+
+fn finding_line(out: &mut String, f: &Finding) {
+    // Writing to a `String` can't fail.
+    let _ = writeln!(
+        out,
+        "{}:{}:{}: {}: {} {}",
+        f.path,
+        f.start.0,
+        f.start.1,
+        severity_name(f.severity),
+        f.rule,
+        f.message
+    );
+}
+
+/// How many findings there are, in how many files.
+fn summary_line(out: &mut String, findings: &[Finding]) {
+    if findings.is_empty() {
+        out.push_str("All checks passed.\n");
+        return;
     }
     let mut paths: Vec<&str> = findings.iter().map(|f| f.path.as_str()).collect();
     paths.sort_unstable();
@@ -121,7 +142,6 @@ pub fn render_text(findings: &[Finding]) -> String {
         if n == 1 { "" } else { "s" },
         if m == 1 { "" } else { "s" }
     );
-    out
 }
 
 pub fn render_json(findings: &[Finding]) -> String {

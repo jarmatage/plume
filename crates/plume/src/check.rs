@@ -15,7 +15,7 @@ use crate::files::collect_named;
 use crate::fix::{FixArgs, fix_sources};
 use crate::format::unified_diff;
 use crate::input::{InputArgs, Inputs, read_stdin, resolve_inputs, stdin_left_out};
-use crate::output::{Finding, FixEdit, JsonFix, OutputFormat, render_json, render_text};
+use crate::output::{Finding, FixEdit, JsonFix, OutputFormat, render_concise, render_json};
 use crate::settings::Session;
 use crate::workers;
 use crate::workspace::{Building, Layout, build_workspace};
@@ -221,8 +221,8 @@ pub fn run_check(
     let out = match format {
         OutputFormat::Json => render_json(&findings),
         // Don't claim success when a file could not be read.
-        OutputFormat::Text if findings.is_empty() && !errors.is_empty() => String::new(),
-        OutputFormat::Text => render_text(&findings),
+        _ if findings.is_empty() && !errors.is_empty() => String::new(),
+        OutputFormat::Text | OutputFormat::Concise => render_concise(&findings),
     };
     // With `--fix -`, stdout is the fixed text, whatever it is.
     let text = sources.first().map(|(_, _, bytes)| bytes);
