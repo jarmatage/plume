@@ -25,8 +25,7 @@ use plume_analysis::{
 use plume_signatures::math_arity;
 use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
 
-use super::expr_nodes::{Functions, expr_nodes, function_name};
-use super::flow::Flow;
+use super::expr_nodes::{expr_nodes, function_name};
 use super::misspelled_proc;
 use super::near_miss::{Slip, ends_alike, slip};
 use crate::Severity;
@@ -129,8 +128,6 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
     let all = !facts.commands.unknown_handler && !cx.context.commands_unknowable;
     // Without that rule, a misspelled proc is any unknown command.
     let procs = cx.options.rules.contains(misspelled_proc::RULE);
-    let flow = Flow { model };
-    let mut functions = Functions::default();
     let mut asked = None;
     let mut strays = HashSet::new();
     let mut found = Vec::new();
@@ -139,7 +136,7 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
         let checked = all
             && unknowable_from.is_none_or(|from| id <= from && !model.is_proc_like(command.scope));
         if checked && command.target == Target::Signature {
-            unknown_functions(cx, command, &mut functions, &mut found);
+            unknown_functions(cx, command, &mut found);
         }
         if command.dialect != Dialect::Tcl || command.target != Target::Unknown {
             continue;
@@ -150,8 +147,7 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
         // No code plume can't see is likely to define an `else`.
         let stray = !handled && is_stray(model, command, name, &strays);
         // Nor one that is all but a Tcl command, or a proc of the project.
-        if !(checked || stray)
-            && (handled || !cx.names().once(tail(name)) || flow.caught_command(id))
+        if !(checked || stray) && (handled || !cx.names().once(tail(name)) || cx.caught_command(id))
         {
             continue;
         }
@@ -185,7 +181,7 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
                 misspelled_proc::meant(cx, name, |meant| facts.is_proc(cx, command, meant))
             && !asked_for()
             // A command that a catch probes for, or that the proc wraps.
-            && !flow.caught_command(id)
+            && !cx.caught_command(id)
             && !in_proc(model, command, &meant)
         {
             What::Proc(meant)
@@ -232,12 +228,7 @@ fn is_stray(model: &FileModel, command: &Command, name: &str, strays: &HashSet<C
 
 /// Adds the math functions the expressions of `command` call that Tcl
 /// doesn't have and nothing visible defines.
-fn unknown_functions(
-    cx: &Ctx,
-    command: &Command,
-    functions: &mut Functions,
-    found: &mut Vec<Unknown>,
-) {
+fn unknown_functions(cx: &Ctx, command: &Command, found: &mut Vec<Unknown>) {
     for call in expr_nodes(command) {
         if call.kind() != SyntaxKind::FUNC_CALL {
             continue;
@@ -250,7 +241,7 @@ fn unknown_functions(
                 .registry
                 .get(&format!("tcl::mathfunc::{}", name.text()))
                 .is_none()
-            && !functions.may_define(cx, command, name.text())
+            && !cx.may_define_function(command, name.text())
             && !cx.replaced_signature(command)
             && !cx.is_data(command)
         {

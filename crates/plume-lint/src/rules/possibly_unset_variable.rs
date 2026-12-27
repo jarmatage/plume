@@ -40,7 +40,7 @@ pub(crate) fn run(cx: &mut Ctx) {
                 {
                     continue;
                 }
-                if flow.caught(read) || definers.iter().any(|d| flow.dominates(d, read)) {
+                if cx.caught(read) || definers.iter().any(|d| flow.dominates(d, read)) {
                     continue;
                 }
                 cx.report(

@@ -40,12 +40,12 @@ pub(crate) fn run(cx: &mut Ctx) {
         // Unknown params and methods of classes plume can't read are
         // dynamic.
         if !model.is_proc_like(s) {
-            global_scope(cx, &flow, &names);
+            global_scope(cx, &names);
             continue;
         }
         let declared = declared(cx, &classes, s);
         if cx.dynamic_writes(s) {
-            unseen_writes(cx, &flow, &names, &declared);
+            unseen_writes(cx, &names, &declared);
             continue;
         }
         let unknown_call = unknown_calls.get(&s);
@@ -73,7 +73,7 @@ pub(crate) fn run(cx: &mut Ctx) {
                         && g.tested.iter().flatten().any(unseen)
                 });
                 if set_together {
-                    misspelled(cx, &flow, &names, &mut near, event);
+                    misspelled(cx, &names, &mut near, event);
                 } else {
                     report(cx, event, name);
                 }
@@ -118,14 +118,14 @@ fn after_unset(cx: &mut Ctx, flow: &Flow, name: &str, events: &[&VarEvent]) {
             e.range.start() > after
         }
     });
-    if may_be_set || flow.caught(unset) {
+    if may_be_set || cx.caught(unset) {
         return;
     }
     for event in events {
         if event.kind == VarEventKind::Read
             && !event.guessed
             && event.range.start() > after
-            && !flow.caught(event)
+            && !cx.caught(event)
             && !guarded(cx, event)
             && flow.runs_before(unset, event)
         {
@@ -164,14 +164,14 @@ fn first_unknown_calls(cx: &Ctx) -> HashMap<ScopeId, TextSize> {
 /// A proc-like scope where variables may be created that plume can't see: a
 /// read of a variable that nothing in it defines is a warning when the name is
 /// one the scope has, [misspelled](meant).
-fn unseen_writes(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, declared: &Declared) {
+fn unseen_writes(cx: &mut Ctx, names: &ScopeNames, declared: &Declared) {
     let mut near = None;
     for (name, events) in &names.names {
         if has_definer(names, declared, name) || provided(cx, name) {
             continue;
         }
         for event in events {
-            misspelled(cx, flow, names, &mut near, event);
+            misspelled(cx, names, &mut near, event);
         }
     }
 }
@@ -185,7 +185,7 @@ fn unseen_writes(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, declared: &Decla
 /// tool may set several variables together.
 ///
 /// [`FileContext::global_defined`]: plume_analysis::FileContext::global_defined
-fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames) {
+fn global_scope(cx: &mut Ctx, names: &ScopeNames) {
     let model = cx.model;
     let s = names.scope;
     let namespace = match &model.scopes[s].kind {
@@ -201,10 +201,10 @@ fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames) {
         }
         let unknown = !dynamic && !defined(cx, namespace, name);
         for event in events {
-            if unknown && may_fail(cx, flow, event) && !guarded(cx, event) {
+            if unknown && may_fail(cx, event) && !guarded(cx, event) {
                 report(cx, event, name);
             } else {
-                misspelled(cx, flow, names, &mut near, event);
+                misspelled(cx, names, &mut near, event);
             }
         }
     }
@@ -213,23 +213,22 @@ fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames) {
 /// Whether `event` is a read in this interpreter whose error nothing catches:
 /// a child interpreter's variables are its own, and a read whose error is
 /// caught is a probe.
-fn may_fail(cx: &Ctx, flow: &Flow, event: &VarEvent) -> bool {
+fn may_fail(cx: &Ctx, event: &VarEvent) -> bool {
     let command = cx.model.commands.get(event.command);
     event.kind == VarEventKind::Read
         && !command.is_some_and(|c| c.placement.foreign)
-        && !flow.caught(event)
+        && !cx.caught(event)
 }
 
 /// Warns of `event` when it reads a variable of the scope of `names` under a
 /// [misspelled](meant) name that nothing asks for.
 fn misspelled<'n>(
     cx: &mut Ctx,
-    flow: &Flow,
     names: &ScopeNames<'n>,
     near: &mut Option<Near<'n>>,
     event: &VarEvent,
 ) {
-    if !may_fail(cx, flow, event) || tested(cx, event) {
+    if !may_fail(cx, event) || tested(cx, event) {
         return;
     }
     let Some(meant) = meant(cx, names, near, event) else {

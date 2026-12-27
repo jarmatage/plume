@@ -3,24 +3,22 @@
 //! workspace, whose arguments can't be right. What the literal words
 //! themselves get wrong is `literal_args`'s.
 
-use plume_analysis::{Command, Ctor, Param, Resolved, Target, same_params, usage_text};
+use plume_analysis::{Command, CommandId, Ctor, Param, Resolved, Target, same_params, usage_text};
 use plume_signatures::{BindErrorKind, BindStatus};
 
 use super::literal_args;
 use super::methods::{self, Call};
 use super::misplaced_comment::comment_word;
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx};
 
 const RULE: &str = "command-args";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
-    for command in &model.commands {
+    for (id, command) in model.commands.iter().enumerate() {
         match command.target {
-            // A visible proc of another file may replace it.
-            Target::Signature if cx.replaced_signature(command) => {}
-            Target::Signature => signature_call(cx, command),
-            Target::Proc(id) => {
+            Target::Signature => signature_call(cx, id),
+            Target::Proc(proc) => {
                 // Every visible definition must agree, the file's own
                 // included, and the one Tcl runs must be the
                 // file's.
@@ -30,7 +28,7 @@ pub(crate) fn run(cx: &mut Ctx) {
                 ) {
                     continue;
                 }
-                let Some(params) = model.procs.get(id).and_then(|p| p.params.as_deref()) else {
+                let Some(params) = model.procs.get(proc).and_then(|p| p.params.as_deref()) else {
                     continue;
                 };
                 proc_call(cx, command, params);
@@ -105,7 +103,8 @@ fn method_call(cx: &mut Ctx, command: &Command, call: &Call) {
 
 /// A bundled command whose binding found an error, unless the error is
 /// `misplaced-comment`'s.
-fn signature_call(cx: &mut Ctx, command: &Command) {
+fn signature_call(cx: &mut Ctx, id: CommandId) {
+    let command = &cx.model.commands[id];
     let Some(binding) = &command.binding else {
         return;
     };
@@ -114,18 +113,6 @@ fn signature_call(cx: &mut Ctx, command: &Command) {
     };
     if comment_word(command).is_some() {
         return;
-    }
-    // A script may have given the ensemble the subcommand.
-    if matches!(
-        error.kind,
-        BindErrorKind::UnknownSubcommand | BindErrorKind::AmbiguousSubcommand
-    ) && error.word == Some(1)
-        && let Some(name) = &command.name
-    {
-        let name = name.trim_start_matches("::");
-        if cx.model.reconfigured.contains(name) || cx.context.reconfigured(name) {
-            return;
-        }
     }
     let Some(message) = cx
         .registry
@@ -136,7 +123,16 @@ fn signature_call(cx: &mut Ctx, command: &Command) {
     let Some(word) = command.words.get(error.word.unwrap_or(0)) else {
         return;
     };
-    cx.report(RULE, word.text_range(), message, None);
+    let subcommand = matches!(
+        error.kind,
+        BindErrorKind::UnknownSubcommand | BindErrorKind::AmbiguousSubcommand
+    ) && error.word == Some(1);
+    let claim = if subcommand {
+        Claim::Subcommand(id)
+    } else {
+        Claim::Bundled(id)
+    };
+    cx.report_if_sure(&claim, RULE, word.text_range(), || message, None);
 }
 
 /// A call of a proc defined in the file with too few or too many arguments.

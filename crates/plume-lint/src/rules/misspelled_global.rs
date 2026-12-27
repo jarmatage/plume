@@ -53,7 +53,7 @@ pub(super) fn misspelled(cx: &Ctx) -> Vec<(TextRange, String, String)> {
             continue;
         };
         let command = &cx.model.commands[id];
-        if command.placement.foreign || cx.is_data(command) || flow.caught_command(id) {
+        if command.placement.foreign || cx.is_data(command) || cx.caught_command(id) {
             continue;
         }
         let start = read.text_range().start();

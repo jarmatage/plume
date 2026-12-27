@@ -11,7 +11,7 @@ mod dynamic_code;
 mod eval_concat;
 mod expr_nodes;
 mod expr_syntax;
-mod flow;
+pub(crate) mod flow;
 mod line_length;
 mod literal_args;
 pub(crate) mod methods;

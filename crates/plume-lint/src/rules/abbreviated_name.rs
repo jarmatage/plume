@@ -3,21 +3,17 @@
 
 use plume_analysis::Target;
 
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx};
 use crate::{Applicability, Edit, Fix};
 
 const RULE: &str = "abbreviated-name";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
-    for command in &model.commands {
+    for (id, command) in model.commands.iter().enumerate() {
         let (Target::Signature, Some(binding)) = (&command.target, &command.binding) else {
             continue;
         };
-        // A visible proc of another file may replace it.
-        if cx.replaced_signature(command) {
-            continue;
-        }
         for (i, full) in cx
             .registry
             .abbreviations(command.dialect, &command.shapes, binding)
@@ -40,10 +36,11 @@ pub(crate) fn run(cx: &mut Ctx) {
                     replacement: full.clone(),
                 }],
             };
-            cx.report(
+            cx.report_if_sure(
+                &Claim::Bundled(id),
                 RULE,
                 range,
-                format!("\"{written}\" is an abbreviation of \"{full}\""),
+                || format!("\"{written}\" is an abbreviation of \"{full}\""),
                 Some(fix),
             );
         }
