@@ -11,6 +11,7 @@ use plume_analysis::{Guard, ScopeId, ScopeKind, Target, VarEvent, VarEventKind};
 use plume_syntax::TextSize;
 
 use super::flow::Flow;
+use super::misspelled_global;
 use super::misspelled_variable::{Near, meant};
 use super::var_names::{Declared, ScopeNames, classes_by_name, declared, has_definer, scope_names};
 use crate::context::Ctx;
@@ -51,6 +52,9 @@ pub(crate) fn run(cx: &mut Ctx) {
         let mut near = None;
         for (name, events) in &names.names {
             if has_definer(&names, &declared, name) {
+                if !declared.may_declare(name) {
+                    after_unset(cx, &flow, name, events);
+                }
                 continue;
             }
             for event in events {
@@ -74,6 +78,63 @@ pub(crate) fn run(cx: &mut Ctx) {
                     report(cx, event, name);
                 }
             }
+        }
+    }
+    for (range, name, meant) in misspelled_global::misspelled(cx) {
+        if !provided(cx, &name) {
+            cx.report_with_severity(
+                RULE,
+                Severity::Warning,
+                range,
+                format!("can't read \"::{name}\": no such variable; did you mean \"::{meant}\"?"),
+                None,
+            );
+        }
+    }
+}
+
+/// Reports the reads of the local variable `name`, whose events are `events`,
+/// that come after an `unset` of it on every path: nothing after the `unset`
+/// may set it, wherever a loop goes.
+fn after_unset(cx: &mut Ctx, flow: &Flow, name: &str, events: &[&VarEvent]) {
+    let Some(unset) = events
+        .iter()
+        // `array unset a x*` and `unset a(x)` leave the rest.
+        .find(|e| {
+            e.kind == VarEventKind::Unset
+                && !cx.text[e.range].contains('(')
+                && cx.model.commands[e.command].path == ["unset"]
+        })
+    else {
+        return;
+    };
+    let after = unset.range.start();
+    // The variable of another scope may be set there, and a trace or a command
+    // that is given the name may set this one.
+    let may_be_set = events.iter().any(|e| match e.kind {
+        VarEventKind::Link | VarEventKind::Mention => true,
+        VarEventKind::Read | VarEventKind::Exists | VarEventKind::Unset => false,
+        VarEventKind::Write { .. } | VarEventKind::Param | VarEventKind::PossibleWrite => {
+            e.range.start() > after
+        }
+    });
+    if may_be_set || flow.caught(unset) {
+        return;
+    }
+    for event in events {
+        if event.kind == VarEventKind::Read
+            && !event.guessed
+            && event.range.start() > after
+            && !flow.caught(event)
+            && !guarded(cx, event)
+            && flow.runs_before(unset, event)
+        {
+            cx.report(
+                RULE,
+                event.range,
+                format!("can't read \"{name}\": no such variable; it is unset above"),
+                None,
+            );
         }
     }
 }

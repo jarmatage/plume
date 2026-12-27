@@ -1,7 +1,9 @@
 # The linter
 
 ```sh
-plume check [PATHS...] [--format text|concise|github|json] [--select RULES] [--ignore RULES]
+plume check [PATHS...] [--format text|concise|github|json]
+            [--mode minimal|standard|strict] [--select RULES] [--ignore RULES]
+            [--fix] [--unsafe-fixes] [--diff]
             [--config FILE] [--signatures FILE]... [--jobs N] [--force-exclude]
             [--no-cache]
 plume check - [--stdin-filename PATH]
@@ -54,6 +56,8 @@ error (a missing file, a bad config or signature file, invalid usage).
   chooses how much is checked; the default is `standard`. `--select r1,r2`
   turns more rules on and `--ignore r1,r2` turns them off, replacing the
   config's lists. See [modes](rules.md#modes).
+- **Threads:** files are checked on every core; `--jobs N` uses N threads. See
+  [what a large project costs](workspace.md#what-a-large-project-costs).
 - **Cache:** `cache = true` in the config keeps a summary of each file on
   disk, which makes checks of single files faster in projects with many Tcl
   packages; `--no-cache` leaves it out of one run. See

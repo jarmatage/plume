@@ -155,14 +155,19 @@ fn letters(mut i: usize) -> String {
     letters
 }
 
-/// Each read misspells one of the variables, and each call a command.
+/// Each read misspells one of the variables, the second as a global, each call
+/// a command, and each condition lacks a `$`.
 #[test]
 fn many_misspelled_names() {
     assert_linear("misspelled names", 1_500, |n| {
         let mut src = String::new();
         for i in 0..n {
             let part = letters(i);
-            writeln!(src, "set a{part}xyz 1\nputs $a{part}xzyz\nbraek").unwrap();
+            writeln!(
+                src,
+                "set a{part}xyz 1\nputs $a{part}xzyz\nputs $::a{part}xyzz\nbraek\nif {{a{part}xyz}} {{}}"
+            )
+            .unwrap();
         }
         src
     });

@@ -47,7 +47,7 @@ mistakes it finds is measured by
 
     just typos
 
-which takes about a minute after the build. It puts one slip of the keyboard
+which takes three to four minutes after the build (`--count 100` one). It puts one slip of the keyboard
 at a time (a letter dropped, doubled, replaced, or swapped with the next) into
 the flow scripts of `orfs` and `openlane`, 400 of each kind, and counts those
 that give a finding the file didn't have. The slips depend only on the scripts
@@ -59,10 +59,10 @@ With the default seed, at 0.1.0 and since:
 
 | Seeded typo | Slips | `standard`, 0.1.0 | now | `strict`, 0.1.0 | now |
 | --- | --- | --- | --- | --- | --- |
-| variable in a proc | 400 | 63.2% | 79.5% | 64.8% | 80.5% |
-| variable at top level | 400 | 34.0% | 36.0% | 39.2% | 40.8% |
-| built-in command | 400 | 26.8% | 26.8% | 63.5% | 63.5% |
-| call of a project proc | 400 | 1.2% | 14.8% | 65.2% | 65.2% |
+| variable in a proc | 400 | 63.2% | 91.0% | 64.8% | 91.8% |
+| variable at top level | 400 | 34.0% | 88.5% | 39.2% | 89.2% |
+| built-in command | 400 | 26.8% | 79.2% | 63.5% | 92.8% |
+| call of a project proc | 400 | 1.2% | 25.8% | 65.2% | 76.2% |
 | dropped ] } or " | 400 | 97.2% | 97.2% | 97.8% | 97.8% |
 
 Most of the missed calls of a proc are in files that plume can't connect to it
@@ -71,4 +71,5 @@ define any command.
 
 Another seed moves a figure by about three points. Some slips can't be told
 from a real name, so none of these can reach 100%: many of the missed built-in
-commands are misspellings of `set`, which is too short to compare.
+commands are short (`pts`), or end in another letter (`putsx`), as a helper's
+name may.

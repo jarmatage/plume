@@ -654,13 +654,13 @@ summary = "Manipulate encodings"
 name = "convertfrom"
 synopsis = "encoding convertfrom ?encoding? data"
 summary = "Convert bytes in an encoding to a string"
-args = [{ name = "encoding", optional = true }, { name = "data" }]
+args = [{ name = "encoding", kind = "encoding", optional = true }, { name = "data" }]
 
 [[command.subcommand]]
 name = "convertto"
 synopsis = "encoding convertto ?encoding? string"
 summary = "Convert a string to bytes in an encoding"
-args = [{ name = "encoding", optional = true }, { name = "string" }]
+args = [{ name = "encoding", kind = "encoding", optional = true }, { name = "string" }]
 
 [[command.subcommand]]
 name = "dirs"
@@ -677,7 +677,7 @@ summary = "List the available encodings"
 name = "system"
 synopsis = "encoding system ?encoding?"
 summary = "Query or set the system encoding"
-args = [{ name = "encoding", optional = true }]
+args = [{ name = "encoding", kind = "encoding", optional = true }]
 
 # ---------------------------------------------------------------------------
 # file

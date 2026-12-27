@@ -94,6 +94,9 @@ fn literal(kind: &LiteralKind) -> &'static str {
         LiteralKind::ChannelOptions => "chanopts",
         LiteralKind::FormatString => "format",
         LiteralKind::ScanFormat => "scanformat",
+        LiteralKind::Regexp => "regexp",
+        LiteralKind::Encoding => "encoding",
+        LiteralKind::SortList => "sortlist",
     }
 }
 

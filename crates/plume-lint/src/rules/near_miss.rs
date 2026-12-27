@@ -46,6 +46,39 @@ const WORDS: &[&str] = &[
     "well", "width", "wire", "word", "work", "worst", "write", "zone",
 ];
 
+/// The words of up to three letters that names are made of: abbreviations of
+/// chip design and programming, and plain English. A name with one of them
+/// where another has a neighbour of it (`tech_def` and `tech_lef`, `setup_tns`
+/// and `setup_wns`) is a name of its own.
+const SHORT_WORDS: &[&str] = &[
+    "abs", "add", "adj", "age", "all", "and", "any", "app", "arc", "arg", "arr", "ask", "avg",
+    "bar", "bat", "bbox", "bin", "bit", "bot", "box", "buf", "bus", "cap", "car", "cat", "cdl",
+    "cfg", "ck", "clk", "clr", "cmd", "cnt", "col", "cpu", "ctl", "cts", "cur", "cut", "cx", "cy",
+    "dat", "day", "db", "dbu", "def", "del", "den", "dff", "die", "dir", "div", "doc", "drc",
+    "drv", "dst", "dx", "dy", "eco", "em", "en", "end", "env", "eof", "err", "ext", "fab", "ff",
+    "fix", "fmt", "fn", "fp", "fs", "gap", "gds", "get", "gnd", "gp", "gr", "hi", "hor", "hot",
+    "hvt", "id", "idx", "if", "in", "inc", "inf", "inp", "ins", "int", "inv", "io", "ip", "ir",
+    "it", "job", "key", "lab", "lat", "leaf", "lef", "len", "let", "lib", "lin", "ll", "llx",
+    "lly", "ln", "lo", "loc", "log", "lot", "low", "lr", "lrx", "lry", "lt", "lvs", "lvt", "lx",
+    "ly", "mac", "map", "max", "med", "mem", "mid", "min", "mm", "mod", "msg", "mux", "ndr", "net",
+    "new", "nm", "no", "nom", "not", "now", "ns", "num", "nw", "obj", "obs", "off", "old", "on",
+    "op", "opt", "or", "ord", "org", "out", "pad", "par", "pdk", "per", "pf", "pg", "pin", "pll",
+    "pos", "pre", "ps", "pt", "ptr", "pwr", "qor", "ram", "rc", "rdl", "rec", "red", "ref", "reg",
+    "rel", "rem", "rep", "req", "res", "ret", "rom", "rot", "row", "rpt", "rst", "rtl", "run",
+    "rx", "saw", "sdc", "sdf", "se", "seg", "sel", "sep", "seq", "set", "sf", "sig", "sky", "sp",
+    "spi", "src", "ss", "std", "str", "sub", "sum", "sup", "sv", "svt", "sw", "sys", "tab", "tag",
+    "tap", "tcl", "tf", "tgt", "tie", "tl", "tmp", "tns", "to", "tok", "top", "tot", "tr", "try",
+    "tt", "tx", "txt", "typ", "ul", "ulx", "uly", "um", "up", "upf", "ur", "url", "urx", "ury",
+    "use", "ux", "uy", "val", "var", "vcc", "vdd", "vec", "ver", "vgs", "via", "vss", "vt", "vx",
+    "vy", "way", "wire", "wns", "xor", "yes",
+];
+
+/// Letters that number things, each group in its own way: `vdda` and `vddd`,
+/// `llx` and `lly`, `clkp` and `clkn`.
+const INDEX_LETTERS: &[&str] = &[
+    "abcd", "ijk", "uvw", "xyz", "hv", "hw", "io", "lr", "np", "tb",
+];
+
 /// The one slip that makes the written name of the meant one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Slip {
@@ -161,6 +194,78 @@ pub(super) fn misspelled_part<'w>(written: &'w str, meant: &str) -> Option<&'w s
     (plausible && word != other && !is_word(&word) && !spelled_two_ways(&word, &other)).then_some(a)
 }
 
+/// Where `written` misspells `meant`, when it is one slip away and the two
+/// can't well be two names: the part of `written` that differs, or all of it
+/// when the slip is at the border of two parts. Unlike [`misspelled_part`] it
+/// takes short parts: it is for a variable that nothing sets, read below one
+/// that is set.
+pub(super) fn misspelled_name<'w>(written: &'w str, meant: &str) -> Option<&'w str> {
+    let slip = slip(written, meant)?;
+    match slip {
+        // `max_layer` and `maxlayer`: two ways to join words. An underscore
+        // twice is a slip.
+        Slip::Added('_') if written.contains("__") => return Some(written),
+        Slip::Added('_') | Slip::Dropped('_') => return None,
+        Slip::Swapped('_', c)
+        | Slip::Swapped(c, '_')
+        | Slip::Replaced('_', c)
+        | Slip::Replaced(c, '_')
+            if c.is_alphabetic() =>
+        {
+            return Some(written);
+        }
+        Slip::Replaced(a, b) if a.to_lowercase().eq(b.to_lowercase()) => return None,
+        _ if !slip.of_letters() => return None,
+        _ => {}
+    }
+    let (w, m) = (parts(written), parts(meant));
+    let mut differ = w.iter().zip(&m).filter(|(a, b)| a != b);
+    let (Some((&a, b)), None, true) = (differ.next(), differ.next(), w.len() == m.len()) else {
+        // A capital came or went.
+        return Some(written);
+    };
+    let (word, other) = (a.to_lowercase(), b.to_lowercase());
+    let own = word.chars().count() == 1
+        || is_word(&word)
+        || is_short_word(&word)
+        || spelled_two_ways(&word, &other)
+        || another_end(&word, &other);
+    (!own).then_some(a)
+}
+
+/// Whether two words that are one slip apart differ by an ending that makes
+/// another name: `corner` and `corners`, `place` and `placed`, `clk` and
+/// `clkp`, `vdda` and `vddd`.
+fn another_end(a: &str, b: &str) -> bool {
+    let (long, short) = if a.len() < b.len() { (b, a) } else { (a, b) };
+    let Some(end) = long.chars().next_back() else {
+        return false;
+    };
+    let but_last = |word: &str| {
+        let mut chars = word.chars();
+        chars.next_back();
+        chars.as_str().to_owned()
+    };
+    if but_last(long) == short {
+        // The last letter twice is a slip.
+        return !short.ends_with(end)
+            && (end == 's'
+                || (short.ends_with('e') && matches!(end, 'd' | 'n' | 'r'))
+                || (short.chars().count() <= 4
+                    && INDEX_LETTERS.iter().any(|group| group.contains(end))));
+    }
+    but_last(long) == but_last(short)
+        && INDEX_LETTERS
+            .iter()
+            .any(|group| group.contains(end) && short.ends_with(|c| group.contains(c)))
+}
+
+/// Whether `word` is one of [`SHORT_WORDS`], or the plural of one.
+fn is_short_word(word: &str) -> bool {
+    let known = |word: &str| SHORT_WORDS.contains(&word);
+    known(word) || word.strip_suffix('s').is_some_and(known)
+}
+
 /// Whether `word` is one of [`WORDS`], or the plural of one.
 fn is_word(word: &str) -> bool {
     WORDS.contains(&word)
@@ -247,9 +352,6 @@ pub(crate) struct Names {
     starts: HashSet<String>,
     /// The ends of names that follow one (`${x}_period`).
     ends: HashSet<String>,
-    /// The file may set a variable of any name (`set $name $value`, `dict
-    /// with`).
-    pub(super) sets_any: bool,
 }
 
 impl Names {
@@ -259,7 +361,6 @@ impl Names {
             parts: HashMap::new(),
             starts: HashSet::new(),
             ends: HashSet::new(),
-            sets_any: false,
         };
         let mut rest = text;
         let mut before = None;
@@ -292,15 +393,6 @@ impl Names {
         if telling && matches!(before, Some('}' | ']' | ')')) {
             self.ends.insert(name.to_owned());
         }
-        self.sets_any |= match name {
-            "set" | "append" | "lappend" | "variable" => sets_computed(after),
-            "global" => after.trim_start_matches([' ', '\t']).starts_with('$'),
-            "dict" => after
-                .trim_start_matches([' ', '\t'])
-                .strip_prefix("with")
-                .is_some_and(|rest| rest.starts_with([' ', '\t', '\\'])),
-            _ => false,
-        };
     }
 
     /// Whether `name` is in the text once.
@@ -309,53 +401,15 @@ impl Names {
     }
 
     /// Whether `name` is in the text once, nothing in it can spell the name
-    /// from pieces, and no other name there has its `part`.
+    /// from pieces, and no other name there has its `part` (which may be all
+    /// of a name of several parts).
     pub(super) fn only_mention(&self, name: &str, part: &str) -> bool {
         let cuts = || name.char_indices().map(|(at, _)| at).skip(1);
         self.once(name)
-            && self.parts.get(&part.to_lowercase()) == Some(&1)
+            && self.parts.get(&part.to_lowercase()).is_none_or(|&n| n == 1)
             && !cuts().any(|at| self.starts.contains(&name[..at]))
             && !cuts().any(|at| self.ends.contains(&name[at..]))
     }
-}
-
-/// Whether the words after a `set` are a name that starts with a
-/// substitution and a value: `$name $value`, `::$name 1`, `${x}_$y {}`. A
-/// name that starts or ends with text is [`Names::starts`]' and
-/// [`Names::ends`]'.
-fn sets_computed(after: &str) -> bool {
-    let word = after.trim_start_matches([' ', '\t']);
-    if word.len() == after.len() {
-        return false;
-    }
-    let word = word.trim_start_matches(['"', ':']);
-    if !word.starts_with(['$', '[']) {
-        return false;
-    }
-    // The end of the word: a blank outside brackets and braces.
-    let mut depth = 0_usize;
-    let end = word.find(|c: char| {
-        match c {
-            '[' | '{' | '(' => depth += 1,
-            ']' | '}' | ')' if depth == 0 => return true,
-            ']' | '}' | ')' => depth -= 1,
-            _ => return c == '\n' || (depth == 0 && matches!(c, ' ' | '\t' | ';')),
-        }
-        false
-    });
-    let Some(end) = end else {
-        return false;
-    };
-    let (name, value) = word.split_at(end);
-    // `${x}_period` can't spell any name.
-    let ends_with_text = name
-        .rfind(['}', ']'])
-        .is_some_and(|at| at + 1 < name.len() && name[at + 1..].chars().all(is_name_char));
-    !ends_with_text
-        && !value
-            .trim_start_matches([' ', '\t'])
-            .starts_with([';', '\n', ']', '}', ')'])
-        && !value.trim_start_matches([' ', '\t']).is_empty()
 }
 
 #[cfg(test)]
@@ -396,25 +450,6 @@ mod tests {
         assert_eq!(parts("coreLlx"), ["core", "Llx"]);
         assert_eq!(parts("CLOCK_PERIOD"), ["CLOCK", "PERIOD"]);
         assert_eq!(parts("_a__b"), ["", "a", "", "b"]);
-    }
-
-    #[test]
-    fn computed_sets() {
-        for (after, expected) in [
-            (" $k $v", true),
-            (" ::$k $v\n", true),
-            (" [string tolower $k] 1", true),
-            (" ${a}_${b} 1", true),
-            (" $k", false),
-            (" $k]", false),
-            (" $k\nputs", false),
-            (" $k ;# x", false),
-            (" ${k}_dir 1", false),
-            (" k $v", false),
-            ("$k $v", false),
-        ] {
-            assert_eq!(sets_computed(after), expected, "{after:?}");
-        }
     }
 
     #[test]
@@ -468,6 +503,67 @@ mod tests {
             ("eclock", "clock", None),
         ] {
             assert_eq!(misspelled_part(written, meant), expected, "{written}");
+        }
+    }
+
+    #[test]
+    fn misspelled_names() {
+        for (written, meant, expected) in [
+            // All that `misspelled_part` takes.
+            ("clock_perod", "clock_period", Some("perod")),
+            ("CLCOK_PERIOD", "CLOCK_PERIOD", Some("CLCOK")),
+            // Short parts, the last letter, and the first one of a part.
+            ("abc_rww", "abc_rw", Some("rww")),
+            ("dbbu", "dbu", Some("dbbu")),
+            ("argg_list", "arg_list", Some("argg")),
+            ("sdc_fil", "sdc_file", Some("fil")),
+            ("use_footprin", "use_footprint", Some("footprin")),
+            ("outfilee", "outfile", Some("outfilee")),
+            ("final_ilepath", "final_filepath", Some("ilepath")),
+            ("run_apth", "run_path", Some("apth")),
+            // The border of two parts.
+            (
+                "synthf_ull_args",
+                "synth_full_args",
+                Some("synthf_ull_args"),
+            ),
+            ("maxglayer", "max_layer", Some("maxglayer")),
+            ("clock__period", "clock_period", Some("clock__period")),
+            // The last letter twice, or the last two swapped.
+            ("read_argss", "read_args", Some("argss")),
+            ("clkk", "clk", Some("clkk")),
+            ("deda", "dead", Some("deda")),
+            // Two ways to join words, letter case, a digit.
+            ("maxlayer", "max_layer", None),
+            ("clock_period", "clock__period", None),
+            ("clock_Period", "clock_period", None),
+            ("layer2", "layer1", None),
+            ("layer1", "layer", None),
+            // Another end.
+            ("corners", "corner", None),
+            ("corner", "corners", None),
+            ("placed", "place", None),
+            ("router_dir", "route_dir", None),
+            ("vddd", "vdda", None),
+            ("clkp", "clk", None),
+            ("clkb_net", "clka_net", None),
+            ("bankn", "bankp", None),
+            // One letter, or a word of its own.
+            ("clk_n", "clk_p", None),
+            ("row_w", "row_h", None),
+            ("tech_def", "tech_lef", None),
+            ("setup_tns", "setup_wns", None),
+            ("core_ulx", "core_llx", None),
+            ("coreUlx", "coreLlx", None),
+            ("max_stack", "max_slack", None),
+            ("libs_dir", "lib_dir", None),
+            ("line_color", "line_colour", None),
+            // Two slips, or another first letter.
+            ("max_ns", "min_ns", None),
+            ("clokc_perod", "clock_period", None),
+            ("lock", "clock", None),
+        ] {
+            assert_eq!(misspelled_name(written, meant), expected, "{written}");
         }
     }
 

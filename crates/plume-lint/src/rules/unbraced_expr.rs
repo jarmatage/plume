@@ -29,7 +29,7 @@ pub(crate) fn run(cx: &mut Ctx) {
 /// The expressions `command` evaluates, each as the words that make it up:
 /// all arguments of `expr` (it joins them), each condition of `if`, `while`
 /// and `for`.
-fn expression_words(command: &Command) -> Vec<Vec<&SyntaxNode>> {
+pub(super) fn expression_words(command: &Command) -> Vec<Vec<&SyntaxNode>> {
     if command.shapes.iter().any(|shape| shape.expanded) {
         return Vec::new();
     }
@@ -123,7 +123,7 @@ fn fix(cx: &Ctx, words: &[&SyntaxNode]) -> Option<Fix> {
 
 /// The words' source, with only spaces and tabs between them and a quoted
 /// word's quotes removed.
-fn joined_text(text: &str, words: &[&SyntaxNode]) -> Option<String> {
+pub(super) fn joined_text(text: &str, words: &[&SyntaxNode]) -> Option<String> {
     let mut out = String::new();
     let mut previous_end = None;
     for word in words {

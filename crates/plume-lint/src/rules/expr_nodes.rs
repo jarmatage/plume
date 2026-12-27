@@ -27,12 +27,18 @@ pub(super) fn is_expr_node(kind: SyntaxKind) -> bool {
 /// commands its substitutions run. An expression with a syntax error has
 /// none.
 pub(super) fn expr_nodes(command: &Command) -> Vec<SyntaxNode> {
-    let mut out: Vec<SyntaxNode> = command
-        .words
-        .iter()
-        .flat_map(SyntaxNode::children)
-        .filter(|n| n.kind() == SyntaxKind::EXPR)
-        .collect();
+    nodes_of(
+        command
+            .words
+            .iter()
+            .flat_map(SyntaxNode::children)
+            .filter(|n| n.kind() == SyntaxKind::EXPR)
+            .collect(),
+    )
+}
+
+/// The expressions `out` and the nodes in them, as [`expr_nodes`] gives them.
+pub(super) fn nodes_of(mut out: Vec<SyntaxNode>) -> Vec<SyntaxNode> {
     let mut at = 0;
     while let Some(node) = out.get(at).cloned() {
         if node

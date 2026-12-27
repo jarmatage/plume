@@ -3,11 +3,12 @@
 //! math function of an expression with too few or too many arguments.
 
 use plume_analysis::{Command, CommandId, Target};
-use plume_signatures::{ArgType, LiteralError, Role, literal_errors, math_arity};
+use plume_signatures::{ArgType, LiteralError, LiteralKind, Role, literal_errors, math_arity};
 use plume_syntax::{SyntaxKind, SyntaxNode, TextRange};
 
 use super::expr_nodes::{Functions, expr_nodes, function_name};
 use super::flow::Flow;
+use super::near_miss::{Slip, slip};
 use super::{missing_dollar, suspicious_switch};
 use crate::context::Ctx;
 
@@ -21,7 +22,8 @@ pub(super) fn run(cx: &mut Ctx) {
         if command.target != Target::Signature {
             continue;
         }
-        let words = bad_literals(cx, command);
+        let mut words = bad_literals(cx, command);
+        words.extend(misspelled_options(command));
         let calls = bad_function_calls(cx, command, &mut functions);
         if (words.is_empty() && calls.is_empty()) || !judged(cx, id) {
             continue;
@@ -72,6 +74,47 @@ fn bad_literals(cx: &Ctx, command: &Command) -> Vec<(TextRange, String)> {
             Some((range, message))
         })
         .collect()
+}
+
+/// The options of `fconfigure` that are one slip away from one that every
+/// channel has. Any other name may be an option of the channel's own type.
+fn misspelled_options(command: &Command) -> Vec<(TextRange, String)> {
+    const OPTIONS: [&str; 6] = [
+        "blocking",
+        "buffering",
+        "buffersize",
+        "encoding",
+        "eofchar",
+        "translation",
+    ];
+    let Some(binding) = &command.binding else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let words = command.words.iter().zip(&command.shapes);
+    for ((word, shape), _) in words
+        .zip(&binding.roles)
+        .filter(|(_, role)| **role == Role::Arg(ArgType::Literal(LiteralKind::ChannelOptions)))
+        .step_by(2)
+    {
+        let Some(option) = shape.value().and_then(|text| text.strip_prefix('-')) else {
+            continue;
+        };
+        // An option cut short is a whole one.
+        if OPTIONS.iter().any(|name| name.starts_with(option)) {
+            continue;
+        }
+        if let Some(meant) = OPTIONS
+            .iter()
+            .find(|name| slip(option, name).is_some_and(Slip::of_letters))
+        {
+            out.push((
+                word.text_range(),
+                format!("bad option \"-{option}\"; did you mean \"-{meant}\"?"),
+            ));
+        }
+    }
+    out
 }
 
 /// The calls of bundled math functions in the expressions of `command` whose

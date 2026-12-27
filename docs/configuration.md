@@ -3,13 +3,15 @@
 plume reads its settings from `plume.toml` files. Every setting is optional,
 and with no config at all plume uses the defaults given for each key under
 [Keys](#keys): `line-length` 100, the four `extensions`, `mode` `standard`,
-`tclsh` on `PATH`, no `cache`, and nothing for the other keys.
+`respect-gitignore`, `tclsh` on `PATH`, no `cache`, and nothing for the other
+keys.
 
 A config that sets every key:
 
 ```toml
 line-length = 100
 exclude = ["build/", "gen/**"]
+respect-gitignore = true
 extensions = ["tcl", "tm", "sdc", "upf"]
 mode = "standard"
 cache = true

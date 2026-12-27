@@ -128,14 +128,98 @@ fn commands_with_names_of_their_own() {
     assert_eq!(common::findings(src), [] as [&str; 0]);
 }
 
+/// After a command that may define others, a misspelled built-in is a warning,
+/// which `standard` has too.
+#[test]
+fn misspelled_commands_after_a_stop() {
+    let severities = |src: &str, mode| {
+        let set = RuleSet::for_mode(mode, &[] as &[&str], &[] as &[&str]).unwrap();
+        let mut found = common::diagnostics(src, &options_with(set));
+        found.retain(|d| d.rule == "unknown-command");
+        found
+            .into_iter()
+            .map(|d| (d.severity, d.message))
+            .collect::<Vec<_>>()
+    };
+    let message = "unknown command \"braek\"; did you mean \"break\"?".to_owned();
+    for (src, severity) in [
+        ("braek\n", Severity::Error),
+        ("source x.tcl\nbraek\n", Severity::Warning),
+        ("load libx.so\nbraek\n", Severity::Warning),
+        ("proc p {} {braek}\nsource $f\np\n", Severity::Warning),
+    ] {
+        for mode in [plume_lint::Mode::Standard, plume_lint::Mode::Strict] {
+            let expected = [(severity, message.clone())];
+            assert_eq!(severities(src, mode), expected, "{src}");
+        }
+        assert_eq!(severities(src, plume_lint::Mode::Minimal), [], "{src}");
+    }
+    clean(
+        "unknown-command",
+        &[
+            // Any other name, one called twice, asked for or caught, and a
+            // file that handles unknown commands.
+            "source $f\nfoo\n",
+            "source $f\nlength $v\n",
+            "source $f\nputsx a\n",
+            "source $f\nbraek\nbraek\n",
+            "source $f\nif {[info commands braek] ne {}} {braek}\n",
+            "source $f\ncatch {braek}\n",
+            "source $f\nproc unknown args {}\nbraek\n",
+            "source $f\nproc $name {} {}\nbraek\n",
+            "source $f\nmy_tool {braek}\n",
+        ],
+    );
+}
+
+/// `set` is too short to be told by a name alone: its variable has to be one
+/// that the scope uses.
+#[test]
+fn misspelled_set() {
+    const R: &str = "unknown-command";
+    for (src, at, name) in [
+        ("ste period 2\nputs $period\n", "1:1", "ste"),
+        ("set period 1\nsett period 2\n", "2:1", "sett"),
+        ("source $f\nst period 2\nputs $period\n", "2:1", "st"),
+        (
+            "proc p {n} {\n    swt n 2\n    return $n\n}\n",
+            "2:5",
+            "swt",
+        ),
+        ("ste d(a) 2\nputs $d(a)\n", "1:1", "ste"),
+    ] {
+        let finding = format!("{at} {R} unknown command \"{name}\"; did you mean \"set\"?");
+        let mut found = common::findings(src);
+        found.retain(|f| f.contains(R));
+        assert_eq!(found, [finding], "{src}");
+    }
+    for src in [
+        // No variable of the scope, or not the words of a `set`.
+        "ste period 2\n",
+        "ste period 2\nproc p {period} {puts $period}\n",
+        "ste period\nputs $period\n",
+        "ste period 2 3\nputs $period\n",
+        "ste $period 2\n",
+        // Names of their own, more than once, or no slip.
+        "sel period 2\nputs $period\n",
+        "sta period 2\nputs $period\n",
+        "SET period 2\nputs $period\n",
+        "get period 2\nputs $period\n",
+        "ste period 2\nste period 3\nputs $period\n",
+        "proc ste {n v} {}\nste period 2\nputs $period\n",
+        "source $f\ncatch {ste period 2}\nputs $period\n",
+    ] {
+        let mut found = common::findings(src);
+        found.retain(|f| f.contains(R));
+        assert_eq!(found, [] as [&str; 0], "{src}");
+    }
+}
+
 #[test]
 fn misspelled_commands_abstain() {
     clean(
         "unknown-command",
         &[
-            "source x.tcl\nbraek\n",
-            "load libx.so\nbraek\n",
-            "proc p {} {braek}\nsource $f\np\n",
             "proc braek {} {}\nbraek\n",
             "interp alias {} braek {} break\nbraek\n",
             "proc unknown args {}\nbraek\n",
@@ -240,15 +324,44 @@ fn misspelled_procs_abstain() {
             // A comment written for 0.1.0, which had one rule for both.
             "proc report_summary {} {}\nreport_sumary ;# noqa: unknown-command\n",
             // What `unknown-command` leaves alone.
-            "proc report_summary {} {}\nsource $f\nreport_sumary\n",
-            "proc report_summary {} {}\nload libx.so\nreport_sumary\n",
-            "proc report_summary {} {}\nproc p {} {report_sumary}\nsource $f\np\n",
             "proc report_summary {} {}\nproc unknown args {}\nreport_sumary\n",
             "proc report_summary {} {}\nproc report_$x {} {}\nreport_sumary\n",
             "proc report_summary {} {}\ninterp alias {} report_sumary {} x\nreport_sumary\n",
             "proc report_summary {} {}\nproc my_tool body {}\nmy_tool {report_sumary}\n",
             "proc report_summary {} {}\nif 0 {report_sumary}\n",
             "proc report_summary {} {}\n$report_sumary\n",
+        ],
+    );
+}
+
+/// Code that plume can't read is as unlikely to define such a name as a tool.
+#[test]
+fn misspelled_procs_after_a_stop() {
+    for (src, at) in [
+        (
+            "proc report_summary {} {}\nsource $f\nreport_sumary\n",
+            "3:1",
+        ),
+        (
+            "proc report_summary {} {}\nload libx.so\nreport_sumary\n",
+            "3:1",
+        ),
+        (
+            "proc report_summary {} {}\nproc p {} {report_sumary}\nsource $f\np\n",
+            "2:12",
+        ),
+    ] {
+        let finding =
+            format!("{at} unknown command \"report_sumary\"; did you mean \"report_summary\"?");
+        check("misspelled-proc", src, &[&finding]);
+    }
+    clean(
+        "misspelled-proc",
+        &[
+            "proc report_summary {} {}\nsource $f\nreport_sumary\nreport_sumary\n",
+            "proc report_summary {} {}\nsource $f\ncatch {report_sumary}\n",
+            "proc report_summary {} {}\nsource $f\nproc unknown args {}\nreport_sumary\n",
+            "proc report_timing_all {} {}\nsource $f\nreport_timing\n",
         ],
     );
 }

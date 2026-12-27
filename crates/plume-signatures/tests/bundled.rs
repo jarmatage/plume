@@ -90,7 +90,7 @@ fn core_table() {
         (r"global a b", "cmd var:n+ var:n+"),
         (
             r"regexp -nocase -- {a} $s m",
-            "cmd opt -- value value var:w+",
+            "cmd opt -- regexp value var:w+",
         ),
         (r"puts -nonewline", "cmd value"),
         (r"puts -nonewline stdout x", "cmd opt value value"),
@@ -105,7 +105,7 @@ fn core_table() {
         (r"unset -nocomplain -- a b", "cmd opt -- var:n var:n"),
         (
             r"lsort -index 1 -decreasing $l",
-            "cmd opt optval:indexes opt value",
+            "cmd opt optval:indexes opt sortlist",
         ),
         (r"lsearch -exact $l -1", "cmd opt value value"),
         (
@@ -1699,7 +1699,7 @@ fn exactness_table() {
             r"binary encode he abc",
             "cmd sub ? ? | unknown-subcommand@2",
         ),
-        (r"lsort -incr $l", "cmd opt value"),
+        (r"lsort -incr $l", "cmd opt sortlist"),
         (r"string len $s", "cmd sub value"),
         (r"history", "cmd"),
         (r"array get a", "cmd sub var:n"),

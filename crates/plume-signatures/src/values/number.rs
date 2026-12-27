@@ -27,6 +27,16 @@ pub(super) fn integer_error(text: &str) -> Option<String> {
     (!is_integer(text)).then(|| format!("expected integer but got \"{text}\""))
 }
 
+/// Whether the literal `text` can't be a number of any kind: it starts with a letter, and
+/// not as an infinity or a NaN does.
+#[must_use]
+pub fn is_word(text: &str) -> bool {
+    let text = text.trim_matches(SPACE).to_ascii_lowercase();
+    text.starts_with(|c: char| c.is_ascii_alphabetic())
+        && !text.starts_with("inf")
+        && !text.starts_with("nan")
+}
+
 pub(super) fn boolean_error(text: &str) -> Option<String> {
     let number = text.trim_matches(SPACE).trim_start_matches(['+', '-']);
     let special = ["inf", "nan"]

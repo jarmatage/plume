@@ -80,6 +80,18 @@ impl Flow<'_> {
         })
     }
 
+    /// Whether `offset` is in a script that command `id` runs.
+    pub(super) fn runs_script_at(&self, id: CommandId, offset: TextSize) -> bool {
+        let role = self.word_at(id, offset).and_then(|i| self.role(id, i));
+        matches!(
+            role,
+            Some(
+                Role::Arg(ArgType::Script(_) | ArgType::SwitchArms)
+                    | Role::OptionValue(ArgType::Script(_))
+            )
+        )
+    }
+
     /// The command path of command `id`.
     fn path(&self, id: CommandId) -> &[String] {
         &self.model.commands[id].path
@@ -173,7 +185,7 @@ impl Flow<'_> {
     /// in a command substitution that runs before `r` (`if {[catch {...}
     /// msg]} {return $msg}`), or in the start script of a `for` that `r` is
     /// in.
-    fn runs_before(&self, d: &VarEvent, r: &VarEvent) -> bool {
+    pub(super) fn runs_before(&self, d: &VarEvent, r: &VarEvent) -> bool {
         let model = self.model;
         let (Some(dc), Some(rc)) = (model.commands.get(d.command), model.commands.get(r.command))
         else {

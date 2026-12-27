@@ -119,16 +119,34 @@ impl<'a> Ctx<'a> {
                 .all(|w| w[0].range.end() <= w[1].range.start())),
             "fix edits of {rule} must be sorted and must not overlap"
         );
-        if !self.options.rules.reports(rule, severity) {
-            return;
+        if self.options.rules.reports(rule, severity) {
+            self.diagnostics.push(Diagnostic {
+                rule,
+                severity,
+                range,
+                message,
+                fix,
+            });
         }
-        self.diagnostics.push(Diagnostic {
-            rule,
-            severity,
-            range,
-            message,
-            fix,
-        });
+    }
+
+    /// Warn of what is almost surely an error of `rule`, wherever the rule's
+    /// errors are reported: a mode may leave out its other warnings.
+    pub(crate) fn report_likely_error(
+        &mut self,
+        rule: &'static str,
+        range: TextRange,
+        message: String,
+    ) {
+        if self.options.rules.reports(rule, Severity::Error) {
+            self.diagnostics.push(Diagnostic {
+                rule,
+                severity: Severity::Warning,
+                range,
+                message,
+                fix: None,
+            });
+        }
     }
 
     pub(crate) fn into_diagnostics(self) -> Vec<Diagnostic> {

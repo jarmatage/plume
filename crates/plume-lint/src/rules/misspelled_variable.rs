@@ -9,10 +9,11 @@
 
 use std::collections::HashMap;
 
-use plume_analysis::{VarEvent, VarEventKind, VarShape};
+use plume_analysis::{CommandId, VarEvent, VarEventKind, VarShape};
 use plume_syntax::TextSize;
 
-use super::near_miss::{MAX_NAME, is_name_char, misspelled_part};
+use super::flow::Flow;
+use super::near_miss::{MAX_NAME, is_name_char, misspelled_name};
 use super::var_names::ScopeNames;
 use crate::context::Ctx;
 
@@ -37,22 +38,33 @@ pub(super) fn meant<'n>(
             cx.context.sourced_in_proc
         }
         || cx.context.global_named_elsewhere(name)
+        || in_dict_with(cx, read)
     {
         return None;
     }
     let near = near.get_or_insert_with(|| Near::new(cx, names));
     let (meant, part) = near
         .candidates(name)
-        .filter(|set| set.above(read))
-        .find_map(|set| Some((set.name, misspelled_part(name, set.name)?)))?;
-    let text = cx.names();
-    (!text.sets_any && text.only_mention(name, part)).then_some(meant)
+        .filter(|set| set.above(cx, read))
+        .find_map(|set| Some((set.name, misspelled_name(name, set.name)?)))?;
+    cx.names().only_mention(name, part).then_some(meant)
+}
+
+/// Whether `read` is in the body of a `dict with`, where every key of the
+/// dictionary is a variable, and most are read once.
+fn in_dict_with(cx: &Ctx, read: &VarEvent) -> bool {
+    let commands = &cx.model.commands;
+    commands.get(read.command).is_some_and(|c| {
+        c.chain
+            .iter()
+            .any(|&c| commands[c].path == ["dict", "with"])
+    })
 }
 
 /// Whether `event` gives its variable a value under a name written out, in
 /// this interpreter. In a body a parameter and any link do too: the body
 /// means the variable, whether or not it is set by then.
-fn sets(cx: &Ctx, event: &VarEvent) -> bool {
+pub(super) fn sets(cx: &Ctx, event: &VarEvent) -> bool {
     let Some(command) = cx.model.commands.get(event.command) else {
         return false;
     };
@@ -74,7 +86,7 @@ fn sets(cx: &Ctx, event: &VarEvent) -> bool {
 }
 
 /// Whether an event of this shape has to do with an array.
-fn array(shape: VarShape) -> bool {
+pub(super) fn array(shape: VarShape) -> bool {
     matches!(shape, VarShape::Element | VarShape::Array)
 }
 
@@ -83,9 +95,9 @@ fn array(shape: VarShape) -> bool {
 struct Set<'n> {
     name: &'n str,
     /// Where it is first set as a scalar, or in a way that fits both.
-    scalar: Option<TextSize>,
+    scalar: Option<(TextSize, CommandId)>,
     /// Where it is first set as an array, or in a way that fits both.
-    array: Option<TextSize>,
+    array: Option<(TextSize, CommandId)>,
 }
 
 impl<'n> Set<'n> {
@@ -98,7 +110,7 @@ impl<'n> Set<'n> {
                 .find(|e| {
                     sets(cx, e) && (e.shape == VarShape::Neutral || array(e.shape) == array(other))
                 })
-                .map(|e| e.range.start())
+                .map(|e| (e.range.start(), e.command))
         };
         let set = Set {
             name,
@@ -108,14 +120,22 @@ impl<'n> Set<'n> {
         (set.scalar.is_some() || set.array.is_some()).then_some(set)
     }
 
-    /// Whether it is set above `read`, with the shape that `read` reads.
-    fn above(&self, read: &VarEvent) -> bool {
+    /// Whether it is set above `read`, with the shape that `read` reads. The
+    /// command that sets it to what is read doesn't count: `set lib_file
+    /// $libfile` gives a tool's variable another name.
+    fn above(&self, cx: &Ctx, read: &VarEvent) -> bool {
         let set = if array(read.shape) {
             self.array
         } else {
             self.scalar
         };
-        set.is_some_and(|at| at < read.range.start())
+        let start = read.range.start();
+        set.is_some_and(|(at, by)| {
+            let chain = cx.model.commands.get(read.command).map(|c| &c.chain);
+            at < start
+                && (chain.is_none_or(|chain| !chain.contains(&by))
+                    || Flow { model: cx.model }.runs_script_at(by, start))
+        })
     }
 }
 

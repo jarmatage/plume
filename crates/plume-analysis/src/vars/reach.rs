@@ -8,8 +8,8 @@ use plume_signatures::{ArgType, Level, SigBody, level};
 use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, WordShape, command_words, parse, word_shape};
 
 use crate::model::{
-    BodyCommand, Command, CommandId, Param, ProcId, ProcIndex, Reach, ScopeId, ScopeKind, TailCall,
-    Target, VarEventKind, value_at,
+    BodyCommand, Command, CommandId, Param, ProcDef, ProcId, ProcIndex, Reach, ScopeId, ScopeKind,
+    TailCall, Target, VarEventKind, value_at,
 };
 use crate::names::{namespace_of, var_name_parts};
 use crate::shadow::{Shadowed, is_shadowed};
@@ -59,7 +59,7 @@ impl Events<'_> {
         word_bodies: &[BodyCommand],
     ) -> Reaches {
         let model = self.model;
-        let mut reach = vec![Reach::default(); model.procs.len()];
+        let mut reach = self.computed_bodies();
         let own = model.commands.iter().enumerate().map(|(id, c)| {
             let words = (c.words.as_slice(), c.shapes.as_slice());
             (c.scope, words, self.model.commands[id].path.as_slice(), id)
@@ -151,6 +151,21 @@ impl Events<'_> {
             tail_calls: tails,
             method_tail_calls: method_tails,
         }
+    }
+
+    /// The reach of each proc by its body word alone: a computed one may hold
+    /// an `uplevel`, as the script of an `eval` may.
+    fn computed_bodies(&self) -> Vec<Reach> {
+        let reach_of = |def: &ProcDef| {
+            let c = &self.model.commands[def.command];
+            let computed = def.scope.is_none()
+                && c.target == Target::Signature
+                && c.path == ["proc"]
+                && c.shapes.len() == 4
+                && value_at(&c.shapes, 3).is_none();
+            Reach::up(u8::from(computed))
+        };
+        self.model.procs.iter().map(reach_of).collect()
     }
 
     /// The commands of the proc bodies that are a literal word without

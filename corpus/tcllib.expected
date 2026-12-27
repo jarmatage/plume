@@ -293,7 +293,7 @@
 ./virtchannel_base/std.tcl:68:25: error: command-args bad event name "stdin": must be readable or writable
 ./virtchannel_base/std.tcl:70:25: error: command-args bad event name "stdout": must be readable or writable
 
-# A bug in tcllib: reads of variables that are never set (33).
+# A bug in tcllib: reads of variables that are never set (34).
 # Misspelt or renamed variables, and error paths that read a message variable
 # without declaring it. tclsh: `math::trig::acotan 1.0` gives `can't read
 # "angle"`, `pki::_oid_dotted_to_number 1.2.3` `can't read "oid"`,
@@ -333,6 +333,7 @@
 ./dns/spf.tcl:471:51: error: unknown-variable can't read "r": no such variable
 ./dns/spf.tcl:471:9: error: unknown-variable can't read "log": no such variable
 ./page/pluginmgr.tcl:531:39: error: unknown-variable can't read "fail": no such variable
+./mime/smtp.tcl:303:32: warning: unknown-variable can't read "senderM": no such variable; did you mean "sender"?
 
 # A bug in tcllib: an array read as a scalar (2).
 # tclsh: `yencode::ydecode -bogus x` gives `can't read "opts": variable is

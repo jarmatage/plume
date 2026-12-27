@@ -3136,12 +3136,12 @@ fn misspelled_procs_of_other_files() {
     let found = ["2:12 unknown command \"report_sumary\"; did you mean \"report_summary\"?"];
     assert_eq!(main(LIB), found);
     assert_eq!(main(&format!("{LIB}report_timing\n")), found);
+    assert_eq!(main(&format!("{LIB}source $f\n")), found);
     for b in [
         "proc report_other {} {}\n",
         "proc report_summary {} {}\nreport_sumary\n",
         "proc report_summary {} {report_sumary}\n",
         "proc report_summary {} {}\nproc report_sumary {} {}\n",
-        "proc report_summary {} {}\nsource $f\n",
         "namespace eval lib {proc report_summary {} {}}\n",
     ] {
         assert_eq!(main(b), [] as [&str; 0], "{b}");

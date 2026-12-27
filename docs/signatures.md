@@ -311,8 +311,11 @@ never judged.
 | `access-mode` | an access mode of `open`: `r+`, `wb`, `{RDWR CREAT}` |
 | `completion-code` | a code of `return -code`: `ok`, `error`, `return`, `break`, `continue` or an integer |
 | `return-options` | the words of `return` (variadic args only); the values of `-code` and `-level` are checked |
-| `channel-options` | the option names and values of `fconfigure` (variadic args only); `-blocking`, `-buffering`, `-buffersize` and `-translation` are checked |
+| `channel-options` | the option names and values of `fconfigure` (variadic args only); the values of those that every channel has are checked, and slips of their names |
 | `format-string` | a format string of `format` that the words after it fit (args only) |
+| `regexp` | a regular expression whose parentheses, brackets and quantifiers fit |
+| `encoding` | not a common misnomer of an encoding, such as `utf8` or `latin1` |
+| `sort-list` | the list of `lsort`: numbers, when the call has `-integer` or `-real` (args only) |
 | `scan-format` | a format string of `scan` that the variables after it fit (args only) |
 
 `choice` and `keyword` need `choices`, a list of words that no other kind
@@ -423,11 +426,12 @@ their arguments:
   (`lsort $opts $list`), plume abstains unless the word count alone settles
   the call. Any `{*}` expansion makes it abstain.
 
-If a call doesn't match (an unknown option, too few or too many words, a
-missing `required` option, or a dynamic word), plume treats its arguments as
-plain values, exactly as for an unknown command. A signature that is too
-strict therefore only costs you checking and formatting of those calls.
+If a call doesn't match (an unknown option, too few or too many words, or a
+missing `required` option), [`command-args`](rules.md#command-args) reports it, so
+a signature that is stricter than the command reports working calls. plume treats
+the arguments of such a call as plain values, exactly as for an unknown command,
+and so it does, without a finding, when it abstains.
 
-A signature that is wrong the other way is not safe. If it marks a data
+A signature that is wrong the other way changes your code. If it marks a data
 argument as `script` or `expr`, `plume format` re-indents and respaces that
 data as code. Only give those kinds to arguments the command really evaluates.

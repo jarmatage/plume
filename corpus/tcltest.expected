@@ -19,7 +19,7 @@
 ./trace.test:1862:6: warning: proc-redefined proc "traceDelete" is redefined with different parameters (first defined on line 1484)
 ./trace.test:1979:6: warning: proc-redefined proc "traceDelete" is redefined with different parameters (first defined on line 1484)
 
-# Variables that are set and that nothing reads (10).
+# Variables that are set and that nothing reads (9).
 ./error.test:42:9: warning: unused-variable variable "a" is set but never read
 ./error.test:48:9: warning: unused-variable variable "a" is set but never read
 ./expr.test:7288:9: warning: unused-variable variable "trouble" is set but never read
@@ -29,7 +29,6 @@
 ./httpPipeline.test:72:10: warning: unused-variable variable "resLong" is set but never read
 ./httpTest.tcl:221:13: warning: unused-variable variable "nxt" is set but never read
 ./info.test:112:9: warning: unused-variable variable "y" is set but never read
-./regexpComp.test:24:9: warning: unused-variable variable "status" is set but never read
 
 # Bodies built from strings on purpose (6).
 ./mathop.test:64:29: warning: unbraced-body body is not braced, so its substitutions happen before it runs

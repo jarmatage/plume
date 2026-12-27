@@ -460,7 +460,7 @@ options = [
   { name = "-stride", value = "integer" },
   { name = "-unique" },
 ]
-args = [{ name = "list" }]
+args = [{ name = "list", kind = "sort-list" }]
 
 [[command]]
 name = "open"
@@ -566,7 +566,7 @@ options = [
   { name = "-start", value = "index", exact = true },
 ]
 args = [
-  { name = "exp" },
+  { name = "exp", kind = "regexp" },
   { name = "string" },
   { name = "matchVar", kind = "var", access = "write", optional = true },
   { name = "subMatchVar", kind = "var", access = "write", variadic = true },
@@ -585,7 +585,7 @@ options = [
   { name = "-nocase" },
   { name = "-start", value = "index", exact = true },
 ]
-args = [{ name = "exp" }, { name = "ignored", variadic = true }]
+args = [{ name = "exp", kind = "regexp" }, { name = "ignored", variadic = true }]
 
 [[command]]
 name = "regsub"
@@ -602,7 +602,7 @@ options = [
   { name = "-start", value = "index", exact = true },
 ]
 args = [
-  { name = "exp" },
+  { name = "exp", kind = "regexp" },
   { name = "string" },
   { name = "subSpec" },
   { name = "varName", kind = "var", access = "write", optional = true },

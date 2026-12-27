@@ -16,6 +16,22 @@ version may change the rules, the formatting or the configuration.
 - `unknown-variable` finds more misspelled variables: `info exists` silences
   only the variables it tests, and a likely misspelling is a warning in procs
   whose variables plume can't all see.
+- More misspelled variables are found at the top level of a script: names with
+  short words (`$sdc_fil`, `$dbbu`), and files that have a `set $name $value`.
+- `unknown-command` warns of a misspelled Tcl command after a `source` that plume
+  can't follow, and reports `ste x 1` when the script uses `x`.
+- `expr-syntax` reports a bare name in an expression (`if {x == 1}`), which Tcl
+  always rejects.
+- `expr-syntax` also reports `expr 1 +` without braces, and a string where an
+  operator needs a number (`"a" + 1`).
+- `command-args` checks regular expressions, the list of `lsort -integer`,
+  misnomers of encodings (`utf8`) and misspelled options of `fconfigure`.
+- `unknown-variable` compares `$::name` with the globals that the file sets, and
+  reports a local that is read after its `unset`.
+- `misspelled-proc` also warns after a `source` that plume can't follow.
+- `plume format` works on every core; `--jobs N` limits it.
+- A proc with a computed body (`proc w {} $body`) may set variables of its
+  caller, so its callers' variables are no longer reported.
 - An `else` or `elseif` that starts a command is an error in `standard`.
 
 ## 0.1.0 - 2026-12-27
