@@ -8,14 +8,14 @@ use plume_analysis::{FileContext, Workspace, normalize_path};
 use plume_config::suggest;
 use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, RULES, RuleSet, rule};
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, first_line_ending, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, TextRange, first_line_ending, normalize_line_endings, split_bom};
 
 use crate::cache::Store;
 use crate::files::collect_named;
 use crate::fix::{FixArgs, fix_sources};
 use crate::format::unified_diff;
 use crate::input::{InputArgs, Inputs, read_stdin, resolve_inputs, stdin_left_out};
-use crate::output::{Finding, FixEdit, JsonFix, OutputFormat, render_json, render_text};
+use crate::output::{Excerpt, Finding, FixEdit, JsonFix, OutputFormat, render};
 use crate::settings::Session;
 use crate::workers;
 use crate::workspace::{Building, Layout, build_workspace};
@@ -210,6 +210,7 @@ pub fn run_check(
         workspace.as_ref(),
         &mut errors,
         jobs,
+        format == OutputFormat::Text,
     );
     findings.sort_by(|a, b| (&a.path, a.start, a.end).cmp(&(&b.path, b.start, b.end)));
     // 2 for an error, which wins; else 1 for findings; else 0.
@@ -219,10 +220,11 @@ pub fn run_check(
         2
     };
     let out = match format {
-        OutputFormat::Json => render_json(&findings),
         // Don't claim success when a file could not be read.
-        OutputFormat::Text if findings.is_empty() && !errors.is_empty() => String::new(),
-        OutputFormat::Text => render_text(&findings),
+        OutputFormat::Text | OutputFormat::Concise if findings.is_empty() && code == 2 => {
+            String::new()
+        }
+        _ => render(format, &findings, session.cwd()),
     };
     // With `--fix -`, stdout is the fixed text, whatever it is.
     let text = sources.first().map(|(_, _, bytes)| bytes);
@@ -233,15 +235,7 @@ pub fn run_check(
         }
         _ => finish(out.as_bytes(), &errors, code),
     };
-    if fixed.problems > 0 {
-        report(&format!(
-            "Fixed {} problem{} in {} file{}.",
-            fixed.problems,
-            if fixed.problems == 1 { "" } else { "s" },
-            fixed.files,
-            if fixed.files == 1 { "" } else { "s" }
-        ));
-    }
+    fixed.report();
     code
 }
 
@@ -340,6 +334,21 @@ fn diff_of(sources: &[(String, PathBuf, Vec<u8>)], changes: &[(usize, Fixed)]) -
 struct Applied {
     problems: usize,
     files: usize,
+}
+
+impl Applied {
+    /// Says on stderr what was fixed, if anything was.
+    fn report(&self) {
+        if self.problems > 0 {
+            report(&format!(
+                "Fixed {} problem{} in {} file{}.",
+                self.problems,
+                if self.problems == 1 { "" } else { "s" },
+                self.files,
+                if self.files == 1 { "" } else { "s" }
+            ));
+        }
+    }
 }
 
 /// Puts the new texts in place: into `sources`, and into their files unless
@@ -455,8 +464,8 @@ pub fn lint_source(
 }
 
 /// The findings of every source, linted on `jobs` threads, in the order of
-/// the sources; the errors their settings give are added to `errors`, once
-/// each, in that order too.
+/// the sources, with their source lines if `excerpts`; the errors their
+/// settings give are added to `errors`, once each, in that order too.
 fn check_sources(
     session: &mut Session,
     rule_args: &RuleArgs,
@@ -464,6 +473,7 @@ fn check_sources(
     workspace: Option<&Workspace>,
     errors: &mut Vec<String>,
     jobs: Option<NonZeroUsize>,
+    excerpts: bool,
 ) -> Vec<Finding> {
     // Settings and registries are resolved here: the session stays on this
     // thread.
@@ -485,13 +495,19 @@ fn check_sources(
     let findings = workers::run(jobs, &weights, |at| {
         let (setup, display, path, bytes) = &files[at];
         let context = workspace.map_or_else(FileContext::standalone, |w| w.context(path));
-        check_source(setup, display, bytes, &context)
+        check_source(setup, display, bytes, &context, excerpts)
     });
     findings.into_iter().flatten().collect()
 }
 
 /// The findings of one source.
-fn check_source(setup: &Setup, display: &str, bytes: &[u8], context: &FileContext) -> Vec<Finding> {
+fn check_source(
+    setup: &Setup,
+    display: &str,
+    bytes: &[u8],
+    context: &FileContext,
+    excerpts: bool,
+) -> Vec<Finding> {
     let text = String::from_utf8_lossy(bytes);
     let linted = lint_text(setup, &text, context);
     let index = &linted.index;
@@ -499,6 +515,8 @@ fn check_source(setup: &Setup, display: &str, bytes: &[u8], context: &FileContex
         let p = index.line_col(offset);
         (p.line + 1, p.col + 1)
     };
+    let text = linted.text.as_str();
+    let excerpt = |range: TextRange| Excerpt::new(text, range.start().into(), range.end().into());
     linted
         .diagnostics
         .into_iter()
@@ -508,6 +526,7 @@ fn check_source(setup: &Setup, display: &str, bytes: &[u8], context: &FileContex
             end: pos(d.range.end()),
             rule: d.rule,
             severity: d.severity,
+            excerpt: excerpts.then(|| excerpt(d.range)),
             message: d.message,
             fix: d.fix.map(|f| JsonFix {
                 message: f.message,

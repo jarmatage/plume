@@ -50,13 +50,117 @@ fn clean_file_exits_0() {
 }
 
 #[test]
-fn syntax_error_text() {
+fn concise_output() {
     let d = setup(&[("bad.tcl", b"set x {a\n")]);
-    let o = run(d.path(), &["check", "bad.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "bad.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(
         stdout(&o),
-        "bad.tcl:1:7: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
+        "bad.tcl:1:7: error: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
+    );
+}
+
+/// Each finding says how bad it is.
+#[test]
+fn concise_output_names_the_severity() {
+    let src = b"set x [expr $y]\nset z {\n";
+    let d = setup(&[("a.tcl", src)]);
+    let o = run(d.path(), &["check", "--format", "concise", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(
+        stdout(&o),
+        "a.tcl:1:13: warning: unbraced-expr expression should be braced\n\
+         a.tcl:2:7: error: syntax-error missing close-brace\n\
+         Found 2 problems in 1 file.\n"
+    );
+    // One line for each, also when the message has two or a name has any.
+    let src = b"switch -foo\nset x 1\n{a\nb\x1b} 1\n";
+    let o = run_stdin(
+        d.path(),
+        &["check", "--mode", "strict", "--format", "concise", "-"],
+        src,
+    );
+    let out = stdout(&o);
+    let (findings, _) = out.trim_end().rsplit_once('\n').unwrap();
+    assert!(findings.lines().count() >= 2, "{out}");
+    assert!(findings.lines().all(|l| l.starts_with("-:")), "{out}");
+    assert!(!out.contains('\x1b'), "{out:?}");
+    // Nothing to find.
+    let o = run_stdin(d.path(), &["check", "--format", "concise", "-"], b"");
+    assert_eq!(stdout(&o), "All checks passed.\n");
+}
+
+/// By default each finding comes with its line and a marker.
+#[test]
+fn text_output() {
+    let long = format!("set y {}$nosuch{}\n", "a".repeat(200), "b".repeat(200));
+    let src = format!(
+        "set x [expr $y]\n\n\n\n\n\n\nproc p {{}} {{\n\tputs\t$z\x1b[31m\n    {long}}}\nset z {{\n  a\n"
+    );
+    let d = setup(&[("a.tcl", src.as_bytes())]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    expect_test::expect![[r#"
+        a.tcl:1:13: warning: unbraced-expr expression should be braced
+          |
+        1 | set x [expr $y]
+          |             ^^
+        a.tcl:9:7: error: unknown-variable can't read "z": no such variable
+          |
+        9 | <TAB>puts<TAB>$z�[31m
+          | <TAB>    <TAB>^^
+        a.tcl:9:10: error: syntax-error missing close-bracket
+          |
+        9 | <TAB>puts<TAB>$z�[31m
+          | <TAB>    <TAB>   ^
+        a.tcl:10:211: error: unknown-variable can't read "nosuchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": no such variable
+           |
+        10 | ...$nosuchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...
+           |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        a.tcl:12:7: error: syntax-error missing close-brace
+           |
+        12 | set z {
+           |       ^
+        Found 5 problems in 1 file.
+    "#]].assert_eq(&stdout(&o).replace('\t', "<TAB>"));
+    // Nothing to find.
+    let o = run_stdin(d.path(), &["check", "-"], b"");
+    assert_eq!(stdout(&o), "All checks passed.\n");
+}
+
+/// The paths are absolute, and nothing is printed when nothing is found.
+#[test]
+fn github_output() {
+    let d = setup(&[
+        ("flow/a,b.tcl", b"set x [expr $y]\nset z {\n"),
+        ("ok.tcl", b"set x 1\n"),
+    ]);
+    let flow = fs::canonicalize(d.path()).unwrap().join("flow");
+    let o = run(&flow, &["check", "--format", "github", "."]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(
+        stdout(&o).replace(&flow.display().to_string(), "<flow>"),
+        "::warning file=<flow>/a%2Cb.tcl,line=1,endLine=1,col=13,endColumn=15,\
+         title=plume (unbraced-expr)::expression should be braced\n\
+         ::error file=<flow>/a%2Cb.tcl,line=2,endLine=2,col=7,endColumn=8,\
+         title=plume (syntax-error)::missing close-brace\n"
+    );
+    let o = run(d.path(), &["check", "--format", "github", "ok.tcl"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(stdout(&o), "");
+}
+
+/// Nothing a file holds reaches the terminal as an escape code.
+#[test]
+fn text_output_has_no_control_characters() {
+    let d = setup(&[("a.tcl", b"proc p {} {\n\tputs ${a\x1b]0;x\x07b}\n}\n")]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    let out = stdout(&o);
+    assert!(out.contains("\tputs ${a\u{fffd}]0;x\u{fffd}b}"), "{out}");
+    assert!(
+        !out.contains(|c: char| c.is_control() && c != '\n' && c != '\t'),
+        "{out:?}"
     );
 }
 
@@ -101,7 +205,7 @@ fn default_path_is_cwd() {
     let d = setup(&[("a.tcl", b"{\n")]);
     let o = run(d.path(), &["check"]);
     assert_eq!(o.status.code(), Some(1));
-    assert!(stdout(&o).contains("a.tcl:1:1: syntax-error missing close-brace"));
+    assert!(stdout(&o).contains("a.tcl:1:1: error: syntax-error missing close-brace"));
 }
 
 #[test]
@@ -150,7 +254,7 @@ fn non_utf8_does_not_crash() {
 fn multibyte_column() {
     let d = setup(&[("u.tcl", "set é {a\n".as_bytes())]);
     let o = run(d.path(), &["check", "u.tcl"]);
-    assert!(stdout(&o).starts_with("u.tcl:1:7: syntax-error"));
+    assert!(stdout(&o).starts_with("u.tcl:1:7: error: syntax-error"));
 }
 
 #[test]
@@ -186,7 +290,7 @@ fn bom_does_not_shift_columns() {
     let o = run(d.path(), &["check", "bom.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("bom.tcl:1:7: syntax-error"),
+        stdout(&o).starts_with("bom.tcl:1:7: error: syntax-error"),
         "{}",
         stdout(&o)
     );
@@ -198,11 +302,11 @@ fn bom_does_not_shift_columns() {
 #[test]
 fn lone_cr_ends_a_line() {
     let d = setup(&[("cr.tcl", b"set a 1\rset b {x\r")]);
-    let o = run(d.path(), &["check", "cr.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "cr.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(
         stdout(&o),
-        "cr.tcl:2:7: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
+        "cr.tcl:2:7: error: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
     );
     let o = run(d.path(), &["format", "--check", "cr.tcl"]);
     assert_eq!(o.status.code(), Some(2));
@@ -213,10 +317,10 @@ fn lone_cr_ends_a_line() {
     );
     // `\r\n` is one line ending, and a lone `\r` after it another.
     let d = setup(&[("crlf.tcl", b"set a 1\r\n\rputs [x\r\n")]);
-    let o = run(d.path(), &["check", "crlf.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "crlf.tcl"]);
     assert_eq!(
         stdout(&o),
-        "crlf.tcl:3:6: syntax-error missing close-bracket\nFound 1 problem in 1 file.\n"
+        "crlf.tcl:3:6: error: syntax-error missing close-bracket\nFound 1 problem in 1 file.\n"
     );
 }
 
@@ -227,7 +331,7 @@ fn non_utf8_error_has_char_column() {
     let o = run(d.path(), &["check", "l1.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("l1.tcl:1:16: syntax-error"),
+        stdout(&o).starts_with("l1.tcl:1:16: error: syntax-error"),
         "{}",
         stdout(&o)
     );
@@ -278,7 +382,7 @@ fn error_inside_if_body() {
     let o = run(d.path(), &["check", "t.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("t.tcl:2:10: syntax-error missing close-bracket"),
+        stdout(&o).starts_with("t.tcl:2:10: error: syntax-error missing close-bracket"),
         "{}",
         stdout(&o)
     );
@@ -290,7 +394,7 @@ fn expr_error_in_while() {
     let o = run(d.path(), &["check", "t.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("t.tcl:1:11: expr-syntax missing operand"),
+        stdout(&o).starts_with("t.tcl:1:11: error: expr-syntax missing operand"),
         "{}",
         stdout(&o)
     );
@@ -341,7 +445,7 @@ fn check_stdin() {
     let o = run_stdin(d.path(), &["check", "-"], b"set x {a");
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("-:1:7: syntax-error missing close-brace"),
+        stdout(&o).starts_with("-:1:7: error: syntax-error missing close-brace"),
         "{}",
         stdout(&o)
     );
@@ -357,7 +461,7 @@ fn check_stdin_filename() {
     );
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("foo/bar.tcl:1:7: syntax-error missing close-brace"),
+        stdout(&o).starts_with("foo/bar.tcl:1:7: error: syntax-error missing close-brace"),
         "{}",
         stdout(&o)
     );
@@ -369,7 +473,7 @@ fn check_stdin_bom() {
     let o = run_stdin(d.path(), &["check", "-"], "\u{feff}set x {a".as_bytes());
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("-:1:7: syntax-error"),
+        stdout(&o).starts_with("-:1:7: error: syntax-error"),
         "{}",
         stdout(&o)
     );
@@ -460,14 +564,24 @@ redirect -bogus f {\n    puts [w\n}\n";
     let o = run_stdin(d.path(), &["format", "-"], flat.as_bytes());
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     assert_eq!(stdout(&o), flat);
-    let o = run(d.path(), &["check", "--signatures", "sig.toml", "bad.tcl"]);
+    let o = run(
+        d.path(),
+        &[
+            "check",
+            "--format",
+            "concise",
+            "--signatures",
+            "sig.toml",
+            "bad.tcl",
+        ],
+    );
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(
         stdout(&o),
-        "bad.tcl:2:10: syntax-error missing close-bracket\n\
-bad.tcl:5:10: syntax-error missing close-bracket\n\
-bad.tcl:8:10: syntax-error missing close-bracket\n\
-bad.tcl:10:10: command-args bad option \"-bogus\": must be -append, -file, -tee, or -variable\n\
+        "bad.tcl:2:10: error: syntax-error missing close-bracket\n\
+bad.tcl:5:10: error: syntax-error missing close-bracket\n\
+bad.tcl:8:10: error: syntax-error missing close-bracket\n\
+bad.tcl:10:10: error: command-args bad option \"-bogus\": must be -append, -file, -tee, or -variable\n\
 Found 4 problems in 1 file.\n"
     );
 }

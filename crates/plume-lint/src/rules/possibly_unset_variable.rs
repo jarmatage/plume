@@ -36,7 +36,7 @@ pub(crate) fn run(cx: &mut Ctx) {
                 if scope
                     .guarded
                     .iter()
-                    .any(|g| g.start() <= start && start < g.end())
+                    .any(|g| g.range.start() <= start && start < g.range.end())
                 {
                     continue;
                 }

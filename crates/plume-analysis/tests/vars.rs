@@ -160,9 +160,42 @@ fn guarded_range_is_the_whole_command() {
     let m = model(src);
     let guarded = &m.scopes[1].guarded;
     assert_eq!(guarded.len(), 1);
-    let start = usize::from(guarded[0].start());
-    let end = usize::from(guarded[0].end());
+    let start = usize::from(guarded[0].range.start());
+    let end = usize::from(guarded[0].range.end());
     assert_eq!(&src[start..end], "if {![info exists x]} {set x 0}");
+}
+
+#[test]
+fn guards_name_what_they_test() {
+    for (condition, expected) in [
+        ("[info exists x]", Some(vec!["x"])),
+        ("![info exists ::x]", Some(vec!["x"])),
+        ("[info exists ::env(A)]", Some(vec!["env"])),
+        ("[info exists opt(x)] && $opt(x)", Some(vec!["opt"])),
+        ("[info exists opt($i)]", Some(vec!["opt"])),
+        ("[info exists \"opt($i)\"]", Some(vec!["opt"])),
+        (
+            "[info exists {x}] || [array exists y]",
+            Some(vec!["x", "y"]),
+        ),
+        ("[f [info exists x]]", Some(vec!["x"])),
+        // A computed name may be any.
+        ("[info exists $n]", None),
+        ("[info exists ${n}_x]", None),
+        ("[info exists x] && [info exists $n]", None),
+        ("[info exists ::${n}(a)]", None),
+        ("[info exists {*}$n]", None),
+    ] {
+        let m = model(&format!("proc p {{n i}} {{if {{{condition}}} {{}}}}"));
+        let [guard] = m.scopes[1].guarded.as_slice() else {
+            panic!("{condition}: {:?}", m.scopes[1].guarded);
+        };
+        let tested = guard.tested.as_ref();
+        let tested = tested.map(|names| names.iter().map(String::as_str).collect::<Vec<_>>());
+        assert_eq!(tested, expected, "{condition}");
+        assert_eq!(guard.covers("other"), expected.is_none(), "{condition}");
+        assert!(guard.covers("::x") || !tested.is_some_and(|t| t.contains(&"x")));
+    }
 }
 
 #[test]

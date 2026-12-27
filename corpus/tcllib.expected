@@ -6,265 +6,265 @@
 # ict_match_tokclass and ict_match_tokrange also take a message; these calls
 # leave it out. tclsh: `::grammar::me::tcl::ict_match_token :` gives
 # `wrong # args: should be "::grammar::me::tcl::ict_match_token tok msg"`.
-./page/parse_lemon.tcl:580:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:587:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:594:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:748:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:755:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:791:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:798:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1078:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1085:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1201:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1208:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1215:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1222:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1315:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1322:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1329:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1336:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1343:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1350:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1357:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1364:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1371:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1378:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1385:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1392:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1399:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1406:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1413:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1420:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1427:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1434:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1509:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1516:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1523:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1530:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1537:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1544:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1551:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1558:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1565:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1572:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1579:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1586:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1655:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1662:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1669:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1676:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1683:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1690:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1697:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1704:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1711:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1718:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:1996:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2003:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2010:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2017:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2024:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2031:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2179:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2186:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2193:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2200:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2207:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2214:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2221:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2228:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2235:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2242:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2249:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2256:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2263:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2270:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2333:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2340:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2347:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2354:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2361:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2368:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2375:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2382:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2439:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2446:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2453:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2460:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2467:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2474:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2534:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2541:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2548:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2555:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2562:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2569:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2576:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2636:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2643:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2650:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2657:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2664:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2671:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2678:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:2701:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3100:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3107:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3114:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3121:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3172:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3179:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3186:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3193:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3256:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3263:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3270:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3277:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3284:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3291:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3298:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3305:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3347:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3422:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3429:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3436:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3443:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3450:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3457:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3464:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3471:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3478:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3485:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3492:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3499:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3577:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3584:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3591:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3598:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3605:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3612:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3619:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3626:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3633:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3640:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3647:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3654:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3661:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3715:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3722:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3729:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3736:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3743:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3818:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3825:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3832:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3839:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3846:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3853:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3860:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3867:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3874:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3881:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3888:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3895:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3976:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3983:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3990:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:3997:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4004:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4011:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4018:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4025:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4032:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4039:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4046:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4053:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4060:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4067:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4136:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4143:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4150:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4157:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4164:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4171:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4178:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4185:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4192:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4199:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4274:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4281:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4288:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4295:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4302:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4309:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4316:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4323:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4330:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4337:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4344:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4351:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4438:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4445:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4452:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4459:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4466:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4473:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4480:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4487:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4494:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4501:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4508:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4515:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4522:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4529:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4536:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4543:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4618:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4625:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4632:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4639:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4646:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4653:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4660:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4667:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4674:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4681:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4688:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4695:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4764:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4771:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4778:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4785:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4792:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4799:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4806:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4813:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4820:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4827:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4878:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4885:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4892:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4899:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:4995:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5003:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5023:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5030:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5257:15: command-args wrong # args: should be "ict_match_tokclass code msg"
-./page/parse_lemon.tcl:5265:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5309:15: command-args wrong # args: should be "ict_match_tokclass code msg"
-./page/parse_lemon.tcl:5317:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5600:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5636:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5878:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:5976:15: command-args wrong # args: should be "ict_match_tokrange toks toke msg"
-./page/parse_lemon.tcl:5989:19: command-args wrong # args: should be "ict_match_tokrange toks toke msg"
-./page/parse_lemon.tcl:6343:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:6379:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:6521:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:6799:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:6807:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:6815:15: command-args wrong # args: should be "ict_match_token tok msg"
-./page/parse_lemon.tcl:6823:15: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:580:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:587:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:594:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:748:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:755:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:791:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:798:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1078:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1085:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1201:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1208:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1215:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1222:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1315:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1322:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1329:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1336:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1343:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1350:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1357:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1364:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1371:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1378:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1385:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1392:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1399:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1406:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1413:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1420:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1427:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1434:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1509:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1516:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1523:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1530:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1537:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1544:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1551:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1558:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1565:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1572:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1579:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1586:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1655:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1662:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1669:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1676:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1683:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1690:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1697:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1704:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1711:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1718:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:1996:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2003:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2010:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2017:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2024:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2031:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2179:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2186:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2193:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2200:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2207:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2214:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2221:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2228:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2235:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2242:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2249:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2256:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2263:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2270:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2333:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2340:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2347:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2354:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2361:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2368:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2375:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2382:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2439:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2446:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2453:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2460:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2467:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2474:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2534:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2541:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2548:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2555:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2562:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2569:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2576:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2636:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2643:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2650:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2657:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2664:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2671:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2678:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:2701:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3100:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3107:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3114:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3121:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3172:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3179:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3186:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3193:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3256:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3263:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3270:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3277:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3284:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3291:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3298:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3305:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3347:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3422:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3429:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3436:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3443:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3450:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3457:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3464:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3471:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3478:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3485:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3492:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3499:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3577:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3584:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3591:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3598:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3605:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3612:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3619:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3626:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3633:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3640:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3647:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3654:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3661:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3715:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3722:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3729:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3736:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3743:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3818:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3825:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3832:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3839:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3846:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3853:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3860:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3867:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3874:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3881:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3888:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3895:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3976:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3983:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3990:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:3997:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4004:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4011:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4018:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4025:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4032:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4039:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4046:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4053:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4060:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4067:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4136:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4143:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4150:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4157:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4164:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4171:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4178:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4185:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4192:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4199:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4274:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4281:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4288:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4295:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4302:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4309:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4316:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4323:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4330:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4337:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4344:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4351:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4438:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4445:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4452:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4459:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4466:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4473:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4480:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4487:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4494:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4501:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4508:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4515:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4522:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4529:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4536:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4543:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4618:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4625:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4632:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4639:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4646:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4653:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4660:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4667:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4674:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4681:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4688:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4695:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4764:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4771:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4778:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4785:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4792:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4799:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4806:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4813:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4820:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4827:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4878:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4885:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4892:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4899:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:4995:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5003:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5023:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5030:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5257:15: error: command-args wrong # args: should be "ict_match_tokclass code msg"
+./page/parse_lemon.tcl:5265:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5309:15: error: command-args wrong # args: should be "ict_match_tokclass code msg"
+./page/parse_lemon.tcl:5317:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5600:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5636:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5878:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:5976:15: error: command-args wrong # args: should be "ict_match_tokrange toks toke msg"
+./page/parse_lemon.tcl:5989:19: error: command-args wrong # args: should be "ict_match_tokrange toks toke msg"
+./page/parse_lemon.tcl:6343:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:6379:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:6521:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:6799:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:6807:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:6815:15: error: command-args wrong # args: should be "ict_match_token tok msg"
+./page/parse_lemon.tcl:6823:15: error: command-args wrong # args: should be "ict_match_token tok msg"
 
 # A bug in tcllib: other malformed calls (9).
 # tclsh rejects each: an `elseif` with no body (clay, practcl: `no script
@@ -272,26 +272,26 @@
 # (`bad class "-strict"`), `array exists` with two arguments, a `foreach`
 # with no list (in a `catch`), and calls of the module's own procs one
 # argument short.
-./clay/clay.tcl:1551:11: command-args wrong # args: should be "if expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?"
-./math/quasirandom.tcl:104:51: command-args wrong # args: should be "string is class ?-strict? ?-failindex varname? string"
-./nettool/nettool.tcl:1647:5: command-args wrong # args: should be "foreach varname list body\nforeach varlist1 list1 ?varlist2 list2 ...? body"
-./page/analysis_peg_minimize.tcl:40:37: command-args wrong # args: should be "::page::analysis::peg::reachable::remove! t"
-./page/analysis_peg_minimize.tcl:41:37: command-args wrong # args: should be "::page::analysis::peg::realizable::remove! t"
-./practcl/practcl.tcl:1473:11: command-args wrong # args: should be "if expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?"
-./udpcluster/udpcluster.tcl:287:7: command-args wrong # args: should be "Service_Log service data delta"
-./udpcluster/udpcluster.tcl:559:32: command-args wrong # args: should be "array exists arrayName"
-./udpcluster/udpcluster.tcl:562:32: command-args wrong # args: should be "array exists arrayName"
+./clay/clay.tcl:1551:11: error: command-args wrong # args: should be "if expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?"
+./math/quasirandom.tcl:104:51: error: command-args wrong # args: should be "string is class ?-strict? ?-failindex varname? string"
+./nettool/nettool.tcl:1647:5: error: command-args wrong # args: should be "foreach varname list body\nforeach varlist1 list1 ?varlist2 list2 ...? body"
+./page/analysis_peg_minimize.tcl:40:37: error: command-args wrong # args: should be "::page::analysis::peg::reachable::remove! t"
+./page/analysis_peg_minimize.tcl:41:37: error: command-args wrong # args: should be "::page::analysis::peg::realizable::remove! t"
+./practcl/practcl.tcl:1473:11: error: command-args wrong # args: should be "if expr1 ?then? body1 elseif expr2 ?then? body2 elseif ... ?else? ?bodyN?"
+./udpcluster/udpcluster.tcl:287:7: error: command-args wrong # args: should be "Service_Log service data delta"
+./udpcluster/udpcluster.tcl:559:32: error: command-args wrong # args: should be "array exists arrayName"
+./udpcluster/udpcluster.tcl:562:32: error: command-args wrong # args: should be "array exists arrayName"
 
 # A bug in tcllib: literal arguments that Tcl always rejects (5).
 # pki.tcl formats `0x%02x` without the number, inside the `error` that reports
 # it (tclsh: `not enough arguments for all format specifiers`). std.tcl calls
 # `fileevent readable stdin` with the two words swapped (tclsh: `bad event
 # name "stdin": must be readable or writable`).
-./pki/pki.tcl:3193:45: command-args not enough arguments for all format specifiers
-./virtchannel_base/std.tcl:62:25: command-args bad event name "stdin": must be readable or writable
-./virtchannel_base/std.tcl:64:25: command-args bad event name "stdin": must be readable or writable
-./virtchannel_base/std.tcl:68:25: command-args bad event name "stdin": must be readable or writable
-./virtchannel_base/std.tcl:70:25: command-args bad event name "stdout": must be readable or writable
+./pki/pki.tcl:3193:45: error: command-args not enough arguments for all format specifiers
+./virtchannel_base/std.tcl:62:25: error: command-args bad event name "stdin": must be readable or writable
+./virtchannel_base/std.tcl:64:25: error: command-args bad event name "stdin": must be readable or writable
+./virtchannel_base/std.tcl:68:25: error: command-args bad event name "stdin": must be readable or writable
+./virtchannel_base/std.tcl:70:25: error: command-args bad event name "stdout": must be readable or writable
 
 # A bug in tcllib: reads of variables that are never set (33).
 # Misspelt or renamed variables, and error paths that read a message variable
@@ -300,556 +300,556 @@
 # `sha1::LoadAccelerator x` `can't read "key"`, `tar::SetupWriting f {}`
 # `can't read "tar"`, `math::statistics::test-xbar {0 0 0 5} {}` `can't read
 # "TOOFEWDATA"`.
-./bench/bench_read.tcl:49:36: unknown-variable can't read "val": no such variable
-./docstrip/docstrip_util.tcl:332:17: unknown-variable can't read "wacode": no such variable
-./doctools/checker.tcl:727:15: unknown-variable can't read "text": no such variable
-./doctools/checker.tcl:731:15: unknown-variable can't read "text": no such variable
-./doctools/mpformats/_text.tcl:181:65: unknown-variable can't read "msg": no such variable
-./doctools2base/html.tcl:82:27: unknown-variable can't read "tag": no such variable
-./doctools2base/html.tcl:83:14: unknown-variable can't read "tag": no such variable
-./fumagic/filetypes.tcl:74:6: unknown-variable can't read "mimtetype": no such variable
-./fumagic/rtcore.tcl:765:19: unknown-variable can't read "mode": no such variable
-./math/exponential.tcl:147:56: unknown-variable can't read "eps": no such variable
-./math/pdf_stat.tcl:307:47: unknown-variable can't read "INVALIDE": no such variable
-./math/pdf_stat.tcl:629:47: unknown-variable can't read "INVALIDE": no such variable
-./math/pdf_stat.tcl:1214:18: unknown-variable can't read "cdf": no such variable
-./math/pdf_stat.tcl:2402:47: unknown-variable can't read "INVALIDE": no such variable
-./math/probopt_diffev.tcl:166:36: unknown-variable can't read "bestIndex": no such variable
-./math/statistics.tcl:1229:55: unknown-variable can't read "OUTOFRANGE": no such variable
-./math/statistics.tcl:1281:55: unknown-variable can't read "TOOFEWDATA": no such variable
-./math/statistics.tcl:1281:67: unknown-variable can't read "TOOFEWDATA": no such variable
-./math/statistics.tcl:1326:55: unknown-variable can't read "OUTOFRANGE": no such variable
-./math/statistics.tcl:1376:55: unknown-variable can't read "TOOFEWDATA": no such variable
-./math/statistics.tcl:1376:67: unknown-variable can't read "TOOFEWDATA": no such variable
-./math/trig.tcl:154:34: unknown-variable can't read "angle": no such variable
-./nns/server.tcl:187:27: unknown-variable can't read "comm": no such variable
-./page/gen_peg_ser.tcl:52:12: unknown-variable can't read "res": no such variable
-./pki/pki.tcl:332:16: unknown-variable can't read "oid": no such variable
-./sha1/sha1.tcl:79:53: unknown-variable can't read "key": no such variable
-./sha1/sha256.tcl:92:53: unknown-variable can't read "key": no such variable
-./tar/tar.tcl:579:20: unknown-variable can't read "tar": no such variable
-./textutil/patch.tcl:132:50: unknown-variable can't read "lindeidx": no such variable
-./yaml/yaml.tcl:895:15: unknown-variable can't read "prefix": no such variable
-./dns/spf.tcl:471:51: unknown-variable can't read "r": no such variable
-./dns/spf.tcl:471:9: unknown-variable can't read "log": no such variable
-./page/pluginmgr.tcl:531:39: unknown-variable can't read "fail": no such variable
+./bench/bench_read.tcl:49:36: error: unknown-variable can't read "val": no such variable
+./docstrip/docstrip_util.tcl:332:17: error: unknown-variable can't read "wacode": no such variable
+./doctools/checker.tcl:727:15: error: unknown-variable can't read "text": no such variable
+./doctools/checker.tcl:731:15: error: unknown-variable can't read "text": no such variable
+./doctools/mpformats/_text.tcl:181:65: error: unknown-variable can't read "msg": no such variable
+./doctools2base/html.tcl:82:27: error: unknown-variable can't read "tag": no such variable
+./doctools2base/html.tcl:83:14: error: unknown-variable can't read "tag": no such variable
+./fumagic/filetypes.tcl:74:6: error: unknown-variable can't read "mimtetype": no such variable
+./fumagic/rtcore.tcl:765:19: error: unknown-variable can't read "mode": no such variable
+./math/exponential.tcl:147:56: error: unknown-variable can't read "eps": no such variable
+./math/pdf_stat.tcl:307:47: error: unknown-variable can't read "INVALIDE": no such variable
+./math/pdf_stat.tcl:629:47: error: unknown-variable can't read "INVALIDE": no such variable
+./math/pdf_stat.tcl:1214:18: error: unknown-variable can't read "cdf": no such variable
+./math/pdf_stat.tcl:2402:47: error: unknown-variable can't read "INVALIDE": no such variable
+./math/probopt_diffev.tcl:166:36: error: unknown-variable can't read "bestIndex": no such variable
+./math/statistics.tcl:1229:55: error: unknown-variable can't read "OUTOFRANGE": no such variable
+./math/statistics.tcl:1281:55: error: unknown-variable can't read "TOOFEWDATA": no such variable
+./math/statistics.tcl:1281:67: error: unknown-variable can't read "TOOFEWDATA": no such variable
+./math/statistics.tcl:1326:55: error: unknown-variable can't read "OUTOFRANGE": no such variable
+./math/statistics.tcl:1376:55: error: unknown-variable can't read "TOOFEWDATA": no such variable
+./math/statistics.tcl:1376:67: error: unknown-variable can't read "TOOFEWDATA": no such variable
+./math/trig.tcl:154:34: error: unknown-variable can't read "angle": no such variable
+./nns/server.tcl:187:27: error: unknown-variable can't read "comm": no such variable
+./page/gen_peg_ser.tcl:52:12: error: unknown-variable can't read "res": no such variable
+./pki/pki.tcl:332:16: error: unknown-variable can't read "oid": no such variable
+./sha1/sha1.tcl:79:53: error: unknown-variable can't read "key": no such variable
+./sha1/sha256.tcl:92:53: error: unknown-variable can't read "key": no such variable
+./tar/tar.tcl:579:20: error: unknown-variable can't read "tar": no such variable
+./textutil/patch.tcl:132:50: error: unknown-variable can't read "lindeidx": no such variable
+./yaml/yaml.tcl:895:15: error: unknown-variable can't read "prefix": no such variable
+./dns/spf.tcl:471:51: error: unknown-variable can't read "r": no such variable
+./dns/spf.tcl:471:9: error: unknown-variable can't read "log": no such variable
+./page/pluginmgr.tcl:531:39: error: unknown-variable can't read "fail": no such variable
 
 # A bug in tcllib: an array read as a scalar (2).
 # tclsh: `yencode::ydecode -bogus x` gives `can't read "opts": variable is
 # array`; gen_unicode_data.tcl reads `$index(...)` of a scalar.
-./base64/yencode.tcl:246:32: array-scalar-mismatch variable "opts" is used as both an array and a scalar
-./stringprep/tools/gen_unicode_data.tcl:75:39: array-scalar-mismatch variable "index" is used as both an array and a scalar
+./base64/yencode.tcl:246:32: error: array-scalar-mismatch variable "opts" is used as both an array and a scalar
+./stringprep/tools/gen_unicode_data.tcl:75:39: error: array-scalar-mismatch variable "index" is used as both an array and a scalar
 
 # A bug in tcllib: a broken expression (1).
 # tclsh: `math::geometry::areaParallellogram {1 0} {0 1}` gives `unbalanced
 # open paren`.
-./math/geometry.tcl:1406:24: expr-syntax unbalanced open paren
+./math/geometry.tcl:1406:24: error: expr-syntax unbalanced open paren
 
 # A bug in tcllib: a missing $ (2).
 # tclsh: `llength args` is 1 whatever the caller passed, and `dict get
 # orignames k` reads the word itself (`missing value to go with key`).
-./fumagic/cfront.tcl:110:18: missing-dollar "args" is a variable; did you mean "$args"?
-./mime/smtp.tcl:505:37: missing-dollar "orignames" is a variable; did you mean "$orignames"?
+./fumagic/cfront.tcl:110:18: warning: missing-dollar "args" is a variable; did you mean "$args"?
+./mime/smtp.tcl:505:37: warning: missing-dollar "orignames" is a variable; did you mean "$orignames"?
 
 # A bug in tcllib: a value that goes to the wrong name (5).
 # A misspelt or unlinked variable, so what is set is lost (`rest` for `res`,
 # `user@...` for `$user@...`, `LinePos` for `LastPos`, `msvalue` for
 # `mysvalue`, `options` for `opts`).
-./amazon-s3/S3.tcl:636:15: unused-variable variable "rest" is set but never read
-./base64/yencode.tcl:244:21: unused-variable variable "options" is set but never read
-./tepam/tepam.tcl:1208:39: unused-variable variable "LinePos" is set but never read
-./tepam/tepam_doc_gen.tcl:527:39: unused-variable variable "LinePos" is set but never read
-./tool/tool.tcl:111:11: unused-variable variable "user" is set but never read
+./amazon-s3/S3.tcl:636:15: warning: unused-variable variable "rest" is set but never read
+./base64/yencode.tcl:244:21: warning: unused-variable variable "options" is set but never read
+./tepam/tepam.tcl:1208:39: warning: unused-variable variable "LinePos" is set but never read
+./tepam/tepam_doc_gen.tcl:527:39: warning: unused-variable variable "LinePos" is set but never read
+./tool/tool.tcl:111:11: warning: unused-variable variable "user" is set but never read
 
 # A bug in tcllib, if a small one: leftover assignments (85).
 # Values computed or initialized and then never used.
-./amazon-s3/S3.tcl:1147:9: unused-variable variable "result" is set but never read
-./asn/asn.tcl:352:9: unused-variable variable "num" is set but never read
-./bibtex/bibtex.tcl:431:9: unused-variable variable "string" is set but never read
-./cmdline/cmdline.tcl:848:9: unused-variable variable "lines" is set but never read
-./comm/comm.tcl:1235:6: unused-variable variable "max" is set but never read
-./cron/cron.tcl:244:7: unused-variable variable "now" is set but never read
-./cron/cron.tcl:530:7: unused-variable variable "now" is set but never read
-./dns/ipMore.tcl:263:9: unused-variable variable "ipv4" is set but never read
-./dns/ipMore.tcl:511:9: unused-variable variable "ipv4" is set but never read
-./dns/ipMore.tcl:1104:9: unused-variable variable "ipv4" is set but never read
-./dns/ipMore.tcl:1275:9: unused-variable variable "prot" is set but never read
-./dns/spf.tcl:92:9: unused-variable variable "explanation" is set but never read
-./doctools/mpformats/_text_dlist.tcl:79:15: unused-variable variable "state" is set but never read
-./grammar_aycock/aycock-build.tcl:447:9: unused-variable variable "complete" is set but never read
-./grammar_aycock/aycock-build.tcl:544:14: unused-variable variable "NKComplete" is set but never read
-./grammar_aycock/aycock-debug.tcl:131:6: unused-variable variable "nc" is set but never read
-./htmlparse/htmlparse.tcl:1159:6: unused-variable variable "text" is set but never read
-./javascript/javascript.tcl:212:9: unused-variable variable "len" is set but never read
-./ldap/ldap.tcl:1480:9: unused-variable variable "lastPacket" is set but never read
-./mapproj/mapproj.tcl:1212:9: unused-variable variable "alpha" is set but never read
-./mapproj/mapproj.tcl:1727:9: unused-variable variable "sin_phi_1" is set but never read
-./mapproj/mapproj.tcl:1761:9: unused-variable variable "sin_phi_1" is set but never read
-./math/bignum.tcl:381:6: unused-variable variable "t" is set but never read
-./math/elliptic.tcl:130:9: unused-variable variable "nmax" is set but never read
-./math/exact.tcl:134:9: unused-variable variable "start" is set but never read
-./math/geometry_ext.tcl:102:11: unused-variable variable "vct_cath" is set but never read
-./math/geometry_ext.tcl:607:9: unused-variable variable "posCenter" is set but never read
-./math/geometry_ext.tcl:635:9: unused-variable variable "m" is set but never read
-./math/geometry_ext.tcl:642:13: unused-variable variable "n" is set but never read
-./math/kruskal.tcl:82:9: unused-variable variable "setCount" is set but never read
-./math/linalg.tcl:1534:9: unused-variable variable "nocols" is set but never read
-./math/linalg.tcl:1628:9: unused-variable variable "nocols" is set but never read
-./math/linalg.tcl:1630:9: unused-variable variable "uppdiags" is set but never read
-./math/plotstat.tcl:176:9: unused-variable variable "cy" is set but never read
-./math/plotstat.tcl:177:9: unused-variable variable "cx2" is set but never read
-./math/plotstat.tcl:258:9: unused-variable variable "cy" is set but never read
-./math/plotstat.tcl:259:9: unused-variable variable "cx2" is set but never read
-./math/probopt_pso.tcl:202:9: unused-variable variable "global_best" is set but never read
-./math/probopt_sce.tcl:101:9: unused-variable variable "dims" is set but never read
-./math/probopt_sce.tcl:104:9: unused-variable variable "pmin" is set but never read
-./math/probopt_sce.tcl:112:9: unused-variable variable "npoints" is set but never read
-./math/probopt_sce.tcl:201:9: unused-variable variable "subcomplex" is set but never read
-./math/qcomplex.tcl:55:9: unused-variable variable "result" is set but never read
-./math/qcomplex.tcl:62:9: unused-variable variable "result" is set but never read
-./math/rational_funcs.tcl:173:13: unused-variable variable "polyn1" is set but never read
-./math/rational_funcs.tcl:209:13: unused-variable variable "polyn1" is set but never read
-./math/rational_funcs.tcl:245:13: unused-variable variable "polyn1" is set but never read
-./math/rational_funcs.tcl:279:13: unused-variable variable "polyn1" is set but never read
-./math/rootfind.tcl:163:9: unused-variable variable "steps" is set but never read
-./math/statistics.tcl:1044:8: unused-variable variable "stdevY" is set but never read
-./math/statistics.tcl:1286:13: unused-variable variable "nogroup" is set but never read
-./math/statistics.tcl:1593:9: unused-variable variable "meanPerGroup" is set but never read
-./math/symdiff.tcl:172:9: unused-variable variable "start" is set but never read
-./md5crypt/md5crypt.tcl:54:9: unused-variable variable "sp" is set but never read
-./multiplexer/multiplexer.tcl:181:7: unused-variable variable "chans" is set but never read
-./nettool/nettool.tcl:1047:9: unused-variable variable "host" is set but never read
-./nettool/nettool.tcl:1304:9: unused-variable variable "host" is set but never read
-./nettool/nettool.tcl:1426:9: unused-variable variable "sn" is set but never read
-./nntp/nntp.tcl:192:13: unused-variable variable "val" is set but never read
-./nntp/nntp.tcl:793:9: unused-variable variable "eol" is set but never read
-./nntp/nntp.tcl:858:9: unused-variable variable "eol" is set but never read
-./nntp/nntp.tcl:897:9: unused-variable variable "eol" is set but never read
-./oauth/oauth.tcl:260:9: unused-variable variable "ncode" is set but never read
-./page/compiler_peg_mecpu.tcl:218:9: unused-variable variable "first" is set but never read
-./page/compiler_peg_mecpu.tcl:341:9: unused-variable variable "egen" is set but never read
-./page/gen_peg_canon.tcl:265:9: unused-variable variable "h" is set but never read
-./page/gen_peg_me.tcl:316:9: unused-variable variable "egen" is set but never read
-./page/gen_peg_me.tcl:378:9: unused-variable variable "egen" is set but never read
-./page/gen_peg_me.tcl:430:9: unused-variable variable "egen" is set but never read
-./pki/pki.tcl:1810:8: unused-variable variable "qualifers" is set but never read
-./pt/pt_peg_from_peg.tcl:238:15: unused-variable variable "symbols" is set but never read
-./sasl/sasl.tcl:554:9: unused-variable variable "sqot" is set but never read
-./stringprep/tools/gen_stringprep_data.tcl:64:9: unused-variable variable "b2" is set but never read
-./stringprep/tools/gen_stringprep_data.tcl:262:9: unused-variable variable "next" is set but never read
-./stringprep/tools/gen_stringprep_data.tcl:269:6: unused-variable variable "page" is set but never read
-./stringprep/tools/gen_unicode_data.tcl:286:9: unused-variable variable "next" is set but never read
-./struct/graphops.tcl:1062:9: unused-variable variable "j" is set but never read
-./struct/graphops.tcl:1205:10: unused-variable variable "neighbours" is set but never read
-./struct/tree_tcl.tcl:2285:15: unused-variable variable "r" is set but never read
-./textutil/adjust.tcl:205:10: unused-variable variable "over" is set but never read
-./textutil/wcswidth.tcl:2237:9: unused-variable variable "len" is set but never read
-./tool/tool.tcl:1557:7: unused-variable variable "match" is set but never read
-./yaml/yaml.tcl:110:9: unused-variable variable "a" is set but never read
-./yaml/yaml.tcl:549:9: unused-variable variable "idch" is set but never read
-./math/linalg.tcl:1857:9: unused-variable variable "tol" is set but never read
+./amazon-s3/S3.tcl:1147:9: warning: unused-variable variable "result" is set but never read
+./asn/asn.tcl:352:9: warning: unused-variable variable "num" is set but never read
+./bibtex/bibtex.tcl:431:9: warning: unused-variable variable "string" is set but never read
+./cmdline/cmdline.tcl:848:9: warning: unused-variable variable "lines" is set but never read
+./comm/comm.tcl:1235:6: warning: unused-variable variable "max" is set but never read
+./cron/cron.tcl:244:7: warning: unused-variable variable "now" is set but never read
+./cron/cron.tcl:530:7: warning: unused-variable variable "now" is set but never read
+./dns/ipMore.tcl:263:9: warning: unused-variable variable "ipv4" is set but never read
+./dns/ipMore.tcl:511:9: warning: unused-variable variable "ipv4" is set but never read
+./dns/ipMore.tcl:1104:9: warning: unused-variable variable "ipv4" is set but never read
+./dns/ipMore.tcl:1275:9: warning: unused-variable variable "prot" is set but never read
+./dns/spf.tcl:92:9: warning: unused-variable variable "explanation" is set but never read
+./doctools/mpformats/_text_dlist.tcl:79:15: warning: unused-variable variable "state" is set but never read
+./grammar_aycock/aycock-build.tcl:447:9: warning: unused-variable variable "complete" is set but never read
+./grammar_aycock/aycock-build.tcl:544:14: warning: unused-variable variable "NKComplete" is set but never read
+./grammar_aycock/aycock-debug.tcl:131:6: warning: unused-variable variable "nc" is set but never read
+./htmlparse/htmlparse.tcl:1159:6: warning: unused-variable variable "text" is set but never read
+./javascript/javascript.tcl:212:9: warning: unused-variable variable "len" is set but never read
+./ldap/ldap.tcl:1480:9: warning: unused-variable variable "lastPacket" is set but never read
+./mapproj/mapproj.tcl:1212:9: warning: unused-variable variable "alpha" is set but never read
+./mapproj/mapproj.tcl:1727:9: warning: unused-variable variable "sin_phi_1" is set but never read
+./mapproj/mapproj.tcl:1761:9: warning: unused-variable variable "sin_phi_1" is set but never read
+./math/bignum.tcl:381:6: warning: unused-variable variable "t" is set but never read
+./math/elliptic.tcl:130:9: warning: unused-variable variable "nmax" is set but never read
+./math/exact.tcl:134:9: warning: unused-variable variable "start" is set but never read
+./math/geometry_ext.tcl:102:11: warning: unused-variable variable "vct_cath" is set but never read
+./math/geometry_ext.tcl:607:9: warning: unused-variable variable "posCenter" is set but never read
+./math/geometry_ext.tcl:635:9: warning: unused-variable variable "m" is set but never read
+./math/geometry_ext.tcl:642:13: warning: unused-variable variable "n" is set but never read
+./math/kruskal.tcl:82:9: warning: unused-variable variable "setCount" is set but never read
+./math/linalg.tcl:1534:9: warning: unused-variable variable "nocols" is set but never read
+./math/linalg.tcl:1628:9: warning: unused-variable variable "nocols" is set but never read
+./math/linalg.tcl:1630:9: warning: unused-variable variable "uppdiags" is set but never read
+./math/plotstat.tcl:176:9: warning: unused-variable variable "cy" is set but never read
+./math/plotstat.tcl:177:9: warning: unused-variable variable "cx2" is set but never read
+./math/plotstat.tcl:258:9: warning: unused-variable variable "cy" is set but never read
+./math/plotstat.tcl:259:9: warning: unused-variable variable "cx2" is set but never read
+./math/probopt_pso.tcl:202:9: warning: unused-variable variable "global_best" is set but never read
+./math/probopt_sce.tcl:101:9: warning: unused-variable variable "dims" is set but never read
+./math/probopt_sce.tcl:104:9: warning: unused-variable variable "pmin" is set but never read
+./math/probopt_sce.tcl:112:9: warning: unused-variable variable "npoints" is set but never read
+./math/probopt_sce.tcl:201:9: warning: unused-variable variable "subcomplex" is set but never read
+./math/qcomplex.tcl:55:9: warning: unused-variable variable "result" is set but never read
+./math/qcomplex.tcl:62:9: warning: unused-variable variable "result" is set but never read
+./math/rational_funcs.tcl:173:13: warning: unused-variable variable "polyn1" is set but never read
+./math/rational_funcs.tcl:209:13: warning: unused-variable variable "polyn1" is set but never read
+./math/rational_funcs.tcl:245:13: warning: unused-variable variable "polyn1" is set but never read
+./math/rational_funcs.tcl:279:13: warning: unused-variable variable "polyn1" is set but never read
+./math/rootfind.tcl:163:9: warning: unused-variable variable "steps" is set but never read
+./math/statistics.tcl:1044:8: warning: unused-variable variable "stdevY" is set but never read
+./math/statistics.tcl:1286:13: warning: unused-variable variable "nogroup" is set but never read
+./math/statistics.tcl:1593:9: warning: unused-variable variable "meanPerGroup" is set but never read
+./math/symdiff.tcl:172:9: warning: unused-variable variable "start" is set but never read
+./md5crypt/md5crypt.tcl:54:9: warning: unused-variable variable "sp" is set but never read
+./multiplexer/multiplexer.tcl:181:7: warning: unused-variable variable "chans" is set but never read
+./nettool/nettool.tcl:1047:9: warning: unused-variable variable "host" is set but never read
+./nettool/nettool.tcl:1304:9: warning: unused-variable variable "host" is set but never read
+./nettool/nettool.tcl:1426:9: warning: unused-variable variable "sn" is set but never read
+./nntp/nntp.tcl:192:13: warning: unused-variable variable "val" is set but never read
+./nntp/nntp.tcl:793:9: warning: unused-variable variable "eol" is set but never read
+./nntp/nntp.tcl:858:9: warning: unused-variable variable "eol" is set but never read
+./nntp/nntp.tcl:897:9: warning: unused-variable variable "eol" is set but never read
+./oauth/oauth.tcl:260:9: warning: unused-variable variable "ncode" is set but never read
+./page/compiler_peg_mecpu.tcl:218:9: warning: unused-variable variable "first" is set but never read
+./page/compiler_peg_mecpu.tcl:341:9: warning: unused-variable variable "egen" is set but never read
+./page/gen_peg_canon.tcl:265:9: warning: unused-variable variable "h" is set but never read
+./page/gen_peg_me.tcl:316:9: warning: unused-variable variable "egen" is set but never read
+./page/gen_peg_me.tcl:378:9: warning: unused-variable variable "egen" is set but never read
+./page/gen_peg_me.tcl:430:9: warning: unused-variable variable "egen" is set but never read
+./pki/pki.tcl:1810:8: warning: unused-variable variable "qualifers" is set but never read
+./pt/pt_peg_from_peg.tcl:238:15: warning: unused-variable variable "symbols" is set but never read
+./sasl/sasl.tcl:554:9: warning: unused-variable variable "sqot" is set but never read
+./stringprep/tools/gen_stringprep_data.tcl:64:9: warning: unused-variable variable "b2" is set but never read
+./stringprep/tools/gen_stringprep_data.tcl:262:9: warning: unused-variable variable "next" is set but never read
+./stringprep/tools/gen_stringprep_data.tcl:269:6: warning: unused-variable variable "page" is set but never read
+./stringprep/tools/gen_unicode_data.tcl:286:9: warning: unused-variable variable "next" is set but never read
+./struct/graphops.tcl:1062:9: warning: unused-variable variable "j" is set but never read
+./struct/graphops.tcl:1205:10: warning: unused-variable variable "neighbours" is set but never read
+./struct/tree_tcl.tcl:2285:15: warning: unused-variable variable "r" is set but never read
+./textutil/adjust.tcl:205:10: warning: unused-variable variable "over" is set but never read
+./textutil/wcswidth.tcl:2237:9: warning: unused-variable variable "len" is set but never read
+./tool/tool.tcl:1557:7: warning: unused-variable variable "match" is set but never read
+./yaml/yaml.tcl:110:9: warning: unused-variable variable "a" is set but never read
+./yaml/yaml.tcl:549:9: warning: unused-variable variable "idch" is set but never read
+./math/linalg.tcl:1857:9: warning: unused-variable variable "tol" is set but never read
 
 # A bug in tcllib: $ where a variable name belongs (6).
 # `incr $size -$n` and `set $min_diameter ...` change a variable named by the
 # number in `size` or `min_diameter`, not that variable. ldap.tcl's `set refs
 # [concat [set $refs $urls]]` drops the old references: with `refs {u1 u2}`
 # and `urls u3`, tclsh leaves `u3` and makes a variable named `u1 u2`.
-./ldap/ldap.tcl:1553:25: dollar-in-name "$refs" uses the value of refs as a variable name; did you mean "refs"?
-./struct/graphops.tcl:2014:8: dollar-in-name "$min_diameter" uses the value of min_diameter as a variable name; did you mean "min_diameter"?
-./virtchannel_base/fifo.tcl:58:11: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
-./virtchannel_base/fifo.tcl:81:8: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
-./virtchannel_base/halfpipe.tcl:66:11: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
-./virtchannel_base/halfpipe.tcl:90:8: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
+./ldap/ldap.tcl:1553:25: warning: dollar-in-name "$refs" uses the value of refs as a variable name; did you mean "refs"?
+./struct/graphops.tcl:2014:8: warning: dollar-in-name "$min_diameter" uses the value of min_diameter as a variable name; did you mean "min_diameter"?
+./virtchannel_base/fifo.tcl:58:11: warning: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
+./virtchannel_base/fifo.tcl:81:8: warning: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
+./virtchannel_base/halfpipe.tcl:66:11: warning: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
+./virtchannel_base/halfpipe.tcl:90:8: warning: dollar-in-name "$size" uses the value of size as a variable name; did you mean "size"?
 
 # Deliberate: computed variable names (24).
 # `set $key $value` and the like, naming a variable by a value on purpose.
-./amazon-s3/S3.tcl:1700:6: dollar-in-name "$i" uses the value of i as a variable name; did you mean "i"?
-./amazon-s3/S3.tcl:1811:6: dollar-in-name "$i" uses the value of i as a variable name; did you mean "i"?
-./amazon-s3/S3.tcl:1926:6: dollar-in-name "$i" uses the value of i as a variable name; did you mean "i"?
-./bee/bee.tcl:522:15: dollar-in-name "$st" uses the value of st as a variable name; did you mean "st"?
-./fumagic/cgen.tcl:677:6: dollar-in-name "$v" uses the value of v as a variable name; did you mean "v"?
-./htmlparse/htmlparse.tcl:812:7: dollar-in-name "$opt" uses the value of opt as a variable name; did you mean "opt"?
-./math/probopt_sce.tcl:65:17: dollar-in-name "$v" uses the value of v as a variable name; did you mean "v"?
-./math/probopt_sce.tcl:71:13: dollar-in-name "$v" uses the value of v as a variable name; did you mean "v"?
-./math/wilcoxon.tcl:31:22: dollar-in-name "$count" uses the value of count as a variable name; did you mean "count"?
-./pt/pt_peg_to_container.tcl:96:10: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
-./pt/pt_peg_to_cparam.tcl:145:10: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
-./pt/pt_peg_to_json.tcl:87:10: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
-./pt/pt_peg_to_param.tcl:100:10: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
-./pt/pt_peg_to_peg.tcl:97:10: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
-./pt/pt_peg_to_tclparam.tcl:122:10: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
-./struct/pool.tcl:666:17: dollar-in-name "$key" uses the value of key as a variable name; did you mean "key"?
-./tar/tar.tcl:138:13: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tar/tar.tcl:141:13: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tar/tar.tcl:149:17: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tar/tar.tcl:152:17: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tar/tar.tcl:157:17: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tar/tar.tcl:160:17: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tar/tar.tcl:164:64: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
-./tie/tie.tcl:37:51: dollar-in-name "$k" uses the value of k as a variable name; did you mean "k"?
+./amazon-s3/S3.tcl:1700:6: warning: dollar-in-name "$i" uses the value of i as a variable name; did you mean "i"?
+./amazon-s3/S3.tcl:1811:6: warning: dollar-in-name "$i" uses the value of i as a variable name; did you mean "i"?
+./amazon-s3/S3.tcl:1926:6: warning: dollar-in-name "$i" uses the value of i as a variable name; did you mean "i"?
+./bee/bee.tcl:522:15: warning: dollar-in-name "$st" uses the value of st as a variable name; did you mean "st"?
+./fumagic/cgen.tcl:677:6: warning: dollar-in-name "$v" uses the value of v as a variable name; did you mean "v"?
+./htmlparse/htmlparse.tcl:812:7: warning: dollar-in-name "$opt" uses the value of opt as a variable name; did you mean "opt"?
+./math/probopt_sce.tcl:65:17: warning: dollar-in-name "$v" uses the value of v as a variable name; did you mean "v"?
+./math/probopt_sce.tcl:71:13: warning: dollar-in-name "$v" uses the value of v as a variable name; did you mean "v"?
+./math/wilcoxon.tcl:31:22: warning: dollar-in-name "$count" uses the value of count as a variable name; did you mean "count"?
+./pt/pt_peg_to_container.tcl:96:10: warning: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
+./pt/pt_peg_to_cparam.tcl:145:10: warning: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
+./pt/pt_peg_to_json.tcl:87:10: warning: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
+./pt/pt_peg_to_param.tcl:100:10: warning: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
+./pt/pt_peg_to_peg.tcl:97:10: warning: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
+./pt/pt_peg_to_tclparam.tcl:122:10: warning: dollar-in-name "$variable" uses the value of variable as a variable name; did you mean "variable"?
+./struct/pool.tcl:666:17: warning: dollar-in-name "$key" uses the value of key as a variable name; did you mean "key"?
+./tar/tar.tcl:138:13: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tar/tar.tcl:141:13: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tar/tar.tcl:149:17: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tar/tar.tcl:152:17: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tar/tar.tcl:157:17: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tar/tar.tcl:160:17: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tar/tar.tcl:164:64: warning: dollar-in-name "$x" uses the value of x as a variable name; did you mean "x"?
+./tie/tie.tcl:37:51: warning: dollar-in-name "$k" uses the value of k as a variable name; did you mean "k"?
 
 # Deliberate: unbraced expressions (103).
 # Each is substituted twice, as the rule says. Some evaluate text the caller
 # gives (`expr $expression`); most are habit.
-./amazon-s3/S3.tcl:908:23: unbraced-expr expression should be braced
-./amazon-s3/S3.tcl:1028:15: unbraced-expr expression should be braced
-./amazon-s3/xsxp.tcl:173:36: unbraced-expr expression should be braced
-./asn/asn.tcl:1103:17: unbraced-expr expression should be braced
-./cron/cron.tcl:460:14: unbraced-expr expression should be braced
-./des/tcldesjr.tcl:991:18: unbraced-expr expression should be braced
-./dicttool/dicttool.tcl:8:8: unbraced-expr expression should be braced
-./dicttool/dicttool.tcl:22:8: unbraced-expr expression should be braced
-./dicttool/dicttool.tcl:54:12: unbraced-expr expression should be braced
-./dns/ipMore.tcl:81:41: unbraced-expr expression should be braced
-./dns/ipMore.tcl:82:29: unbraced-expr expression should be braced
-./docstrip/docstrip.tcl:76:30: unbraced-expr expression should be braced
-./docstrip/docstrip_util.tcl:410:27: unbraced-expr expression should be braced
-./fumagic/cgen.tcl:334:19: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:319:24: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:323:8: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:422:19: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:480:22: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:486:22: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:496:18: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:538:22: unbraced-expr expression should be braced
-./fumagic/rtcore.tcl:542:22: unbraced-expr expression should be braced
-./irc/picoirc.tcl:250:68: unbraced-expr expression should be braced
-./irc/picoirc.tcl:396:12: unbraced-expr expression should be braced
-./jpeg/jpeg.tcl:327:44: unbraced-expr expression should be braced
-./json/tests/support.tcl:9:11: unbraced-expr expression should be braced
-./mapproj/mapproj.tcl:1098:23: unbraced-expr expression should be braced
-./math/calculus.tcl:97:23: unbraced-expr expression should be braced
-./math/calculus.tcl:102:29: unbraced-expr expression should be braced
-./math/calculus.tcl:105:29: unbraced-expr expression should be braced
-./math/combinatoricsExt.tcl:774:32: unbraced-expr expression should be braced
-./math/constants.tcl:171:47: unbraced-expr expression should be braced
-./math/fuzzy.tcl:32:22: unbraced-expr expression should be braced
-./math/fuzzy.tcl:33:22: unbraced-expr expression should be braced
-./math/geometry_ext.tcl:411:8: unbraced-expr expression should be braced
-./math/kruskal.tcl:58:25: unbraced-expr expression should be braced
-./math/liststat.tcl:31:10: unbraced-expr expression should be braced
-./math/liststat.tcl:59:28: unbraced-expr expression should be braced
-./math/liststat.tcl:86:13: unbraced-expr expression should be braced
-./math/mvlinreg.tcl:56:8: unbraced-expr expression should be braced
-./math/mvlinreg.tcl:132:12: unbraced-expr expression should be braced
-./math/primes.tcl:491:68: unbraced-expr expression should be braced
-./math/primes.tcl:492:68: unbraced-expr expression should be braced
-./math/statistics.tcl:242:43: unbraced-expr expression should be braced
-./math/statistics.tcl:249:38: unbraced-expr expression should be braced
-./math/statistics.tcl:307:43: unbraced-expr expression should be braced
-./math/statistics.tcl:314:38: unbraced-expr expression should be braced
-./math/symdiff.tcl:829:36: unbraced-expr expression should be braced
-./mkdoc/mkdoc.tcl:248:8: unbraced-expr expression should be braced
-./mkdoc/mkdoc.tcl:256:20: unbraced-expr expression should be braced
-./mkdoc/mkdoc.tcl:384:8: unbraced-expr expression should be braced
-./nettool/nettool.tcl:30:8: unbraced-expr expression should be braced
-./nettool/nettool.tcl:1784:8: unbraced-expr expression should be braced
-./pki/pki.tcl:968:26: unbraced-expr expression should be braced
-./pki/pki.tcl:1121:66: unbraced-expr expression should be braced
-./pki/pki.tcl:2927:18: unbraced-expr expression should be braced
-./rest/rest.tcl:781:37: unbraced-expr expression should be braced
-./rest/rest.tcl:784:37: unbraced-expr expression should be braced
-./struct/skiplist.tcl:94:33: unbraced-expr expression should be braced
-./struct/skiplist.tcl:101:33: unbraced-expr expression should be braced
-./tepam/tepam.tcl:949:60: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1153:38: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1154:38: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1155:38: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1156:47: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1215:57: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1218:48: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1661:37: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1663:37: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1665:47: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1666:74: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1761:65: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1938:31: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1954:75: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1957:49: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1960:49: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1963:29: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1966:64: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1969:64: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1972:64: unbraced-expr expression should be braced
-./tepam/tepam.tcl:1975:64: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2006:61: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2010:63: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2067:25: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2069:25: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2269:57: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2269:138: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2359:41: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2360:41: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2361:48: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2367:41: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2369:48: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2706:74: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2707:50: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2708:59: unbraced-expr expression should be braced
-./tepam/tepam.tcl:2710:59: unbraced-expr expression should be braced
-./tepam/tepam_doc_gen.tcl:534:61: unbraced-expr expression should be braced
-./tepam/tepam_doc_gen.tcl:537:48: unbraced-expr expression should be braced
-./tool/tool.tcl:1517:6: unbraced-expr expression should be braced
-./udpcluster/udpcluster.tcl:530:6: unbraced-expr expression should be braced
-./units/units.tcl:120:18: unbraced-expr expression should be braced
-./virtchannel_base/random.tcl:45:17: unbraced-expr expression should be braced
-./websocket/websocket.tcl:1135:26: unbraced-expr expression should be braced
+./amazon-s3/S3.tcl:908:23: warning: unbraced-expr expression should be braced
+./amazon-s3/S3.tcl:1028:15: warning: unbraced-expr expression should be braced
+./amazon-s3/xsxp.tcl:173:36: warning: unbraced-expr expression should be braced
+./asn/asn.tcl:1103:17: warning: unbraced-expr expression should be braced
+./cron/cron.tcl:460:14: warning: unbraced-expr expression should be braced
+./des/tcldesjr.tcl:991:18: warning: unbraced-expr expression should be braced
+./dicttool/dicttool.tcl:8:8: warning: unbraced-expr expression should be braced
+./dicttool/dicttool.tcl:22:8: warning: unbraced-expr expression should be braced
+./dicttool/dicttool.tcl:54:12: warning: unbraced-expr expression should be braced
+./dns/ipMore.tcl:81:41: warning: unbraced-expr expression should be braced
+./dns/ipMore.tcl:82:29: warning: unbraced-expr expression should be braced
+./docstrip/docstrip.tcl:76:30: warning: unbraced-expr expression should be braced
+./docstrip/docstrip_util.tcl:410:27: warning: unbraced-expr expression should be braced
+./fumagic/cgen.tcl:334:19: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:319:24: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:323:8: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:422:19: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:480:22: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:486:22: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:496:18: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:538:22: warning: unbraced-expr expression should be braced
+./fumagic/rtcore.tcl:542:22: warning: unbraced-expr expression should be braced
+./irc/picoirc.tcl:250:68: warning: unbraced-expr expression should be braced
+./irc/picoirc.tcl:396:12: warning: unbraced-expr expression should be braced
+./jpeg/jpeg.tcl:327:44: warning: unbraced-expr expression should be braced
+./json/tests/support.tcl:9:11: warning: unbraced-expr expression should be braced
+./mapproj/mapproj.tcl:1098:23: warning: unbraced-expr expression should be braced
+./math/calculus.tcl:97:23: warning: unbraced-expr expression should be braced
+./math/calculus.tcl:102:29: warning: unbraced-expr expression should be braced
+./math/calculus.tcl:105:29: warning: unbraced-expr expression should be braced
+./math/combinatoricsExt.tcl:774:32: warning: unbraced-expr expression should be braced
+./math/constants.tcl:171:47: warning: unbraced-expr expression should be braced
+./math/fuzzy.tcl:32:22: warning: unbraced-expr expression should be braced
+./math/fuzzy.tcl:33:22: warning: unbraced-expr expression should be braced
+./math/geometry_ext.tcl:411:8: warning: unbraced-expr expression should be braced
+./math/kruskal.tcl:58:25: warning: unbraced-expr expression should be braced
+./math/liststat.tcl:31:10: warning: unbraced-expr expression should be braced
+./math/liststat.tcl:59:28: warning: unbraced-expr expression should be braced
+./math/liststat.tcl:86:13: warning: unbraced-expr expression should be braced
+./math/mvlinreg.tcl:56:8: warning: unbraced-expr expression should be braced
+./math/mvlinreg.tcl:132:12: warning: unbraced-expr expression should be braced
+./math/primes.tcl:491:68: warning: unbraced-expr expression should be braced
+./math/primes.tcl:492:68: warning: unbraced-expr expression should be braced
+./math/statistics.tcl:242:43: warning: unbraced-expr expression should be braced
+./math/statistics.tcl:249:38: warning: unbraced-expr expression should be braced
+./math/statistics.tcl:307:43: warning: unbraced-expr expression should be braced
+./math/statistics.tcl:314:38: warning: unbraced-expr expression should be braced
+./math/symdiff.tcl:829:36: warning: unbraced-expr expression should be braced
+./mkdoc/mkdoc.tcl:248:8: warning: unbraced-expr expression should be braced
+./mkdoc/mkdoc.tcl:256:20: warning: unbraced-expr expression should be braced
+./mkdoc/mkdoc.tcl:384:8: warning: unbraced-expr expression should be braced
+./nettool/nettool.tcl:30:8: warning: unbraced-expr expression should be braced
+./nettool/nettool.tcl:1784:8: warning: unbraced-expr expression should be braced
+./pki/pki.tcl:968:26: warning: unbraced-expr expression should be braced
+./pki/pki.tcl:1121:66: warning: unbraced-expr expression should be braced
+./pki/pki.tcl:2927:18: warning: unbraced-expr expression should be braced
+./rest/rest.tcl:781:37: warning: unbraced-expr expression should be braced
+./rest/rest.tcl:784:37: warning: unbraced-expr expression should be braced
+./struct/skiplist.tcl:94:33: warning: unbraced-expr expression should be braced
+./struct/skiplist.tcl:101:33: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:949:60: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1153:38: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1154:38: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1155:38: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1156:47: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1215:57: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1218:48: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1661:37: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1663:37: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1665:47: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1666:74: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1761:65: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1938:31: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1954:75: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1957:49: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1960:49: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1963:29: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1966:64: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1969:64: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1972:64: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:1975:64: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2006:61: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2010:63: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2067:25: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2069:25: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2269:57: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2269:138: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2359:41: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2360:41: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2361:48: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2367:41: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2369:48: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2706:74: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2707:50: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2708:59: warning: unbraced-expr expression should be braced
+./tepam/tepam.tcl:2710:59: warning: unbraced-expr expression should be braced
+./tepam/tepam_doc_gen.tcl:534:61: warning: unbraced-expr expression should be braced
+./tepam/tepam_doc_gen.tcl:537:48: warning: unbraced-expr expression should be braced
+./tool/tool.tcl:1517:6: warning: unbraced-expr expression should be braced
+./udpcluster/udpcluster.tcl:530:6: warning: unbraced-expr expression should be braced
+./units/units.tcl:120:18: warning: unbraced-expr expression should be braced
+./virtchannel_base/random.tcl:45:17: warning: unbraced-expr expression should be braced
+./websocket/websocket.tcl:1135:26: warning: unbraced-expr expression should be braced
 
 # Deliberate: eval and uplevel of several words (70).
 # They are concatenated, as the rule says. Most are the idiom from before
 # `{*}` (`eval file join $args`).
-./bibtex/bibtex.tcl:271:2: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./comm/comm.tcl:1078:15: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./comm/comm.tcl:1375:23: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./counter/counter.tcl:307:5: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./counter/counter.tcl:729:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./counter/counter.tcl:962:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./crc/crc16.tcl:477:37: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./doctools/checker.tcl:714:5: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./doctools/doctools.tcl:1117:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./doctools/doctools.tcl:1118:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./doctools/doctools.tcl:1119:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./doctools/doctools.tcl:1120:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./doctools/mpformats/_xref.tcl:115:12: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./fileutil/fileutil.tcl:1951:14: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./fileutil/fileutil.tcl:1981:14: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./ftp/ftp.tcl:2588:9: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./grammar_fa/faop.tcl:1518:12: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./grammar_fa/faop.tcl:1561:12: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./jpeg/jpeg.tcl:493:13: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./jpeg/jpeg.tcl:502:13: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1080:19: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1083:15: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1209:19: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1226:18: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1233:18: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1263:19: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./log/logger.tcl:1276:21: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:65:18: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:68:24: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:69:24: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:140:27: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:180:30: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:224:34: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:283:38: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:338:18: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:372:18: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:439:19: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:440:19: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:585:16: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:586:16: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:1523:17: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:1534:20: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:1535:20: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:1546:20: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/calculus.tcl:1547:20: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/kruskal.tcl:19:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./math/kruskal.tcl:42:19: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./math/optimize.tcl:59:16: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/optimize.tcl:60:16: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/optimize.tcl:100:16: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/optimize.tcl:101:16: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./math/romannumerals.tcl:112:19: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./ntp/time.tcl:351:21: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./png/png.tcl:101:15: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./profiler/profiler.tcl:346:19: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./profiler/profiler.tcl:461:23: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./simulation/montecarlo.tcl:294:20: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./simulation/montecarlo.tcl:436:24: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:199:26: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:245:21: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:330:17: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:628:9: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:643:21: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:681:9: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./smtpd/smtpd.tcl:697:25: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./stooop/mkpkgidx.tcl:103:5: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./struct/record.tcl:104:13: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
-./tar/tar.tcl:453:17: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./units/units.tcl:271:14: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
-./units/units.tcl:273:14: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./bibtex/bibtex.tcl:271:2: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./comm/comm.tcl:1078:15: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./comm/comm.tcl:1375:23: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./counter/counter.tcl:307:5: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./counter/counter.tcl:729:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./counter/counter.tcl:962:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./crc/crc16.tcl:477:37: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./doctools/checker.tcl:714:5: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./doctools/doctools.tcl:1117:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./doctools/doctools.tcl:1118:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./doctools/doctools.tcl:1119:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./doctools/doctools.tcl:1120:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./doctools/mpformats/_xref.tcl:115:12: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./fileutil/fileutil.tcl:1951:14: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./fileutil/fileutil.tcl:1981:14: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./ftp/ftp.tcl:2588:9: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./grammar_fa/faop.tcl:1518:12: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./grammar_fa/faop.tcl:1561:12: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./jpeg/jpeg.tcl:493:13: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./jpeg/jpeg.tcl:502:13: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1080:19: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1083:15: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1209:19: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1226:18: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1233:18: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1263:19: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./log/logger.tcl:1276:21: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:65:18: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:68:24: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:69:24: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:140:27: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:180:30: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:224:34: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:283:38: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:338:18: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:372:18: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:439:19: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:440:19: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:585:16: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:586:16: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:1523:17: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:1534:20: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:1535:20: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:1546:20: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/calculus.tcl:1547:20: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/kruskal.tcl:19:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./math/kruskal.tcl:42:19: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./math/optimize.tcl:59:16: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/optimize.tcl:60:16: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/optimize.tcl:100:16: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/optimize.tcl:101:16: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./math/romannumerals.tcl:112:19: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./ntp/time.tcl:351:21: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./png/png.tcl:101:15: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./profiler/profiler.tcl:346:19: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./profiler/profiler.tcl:461:23: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./simulation/montecarlo.tcl:294:20: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./simulation/montecarlo.tcl:436:24: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:199:26: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:245:21: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:330:17: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:628:9: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:643:21: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:681:9: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./smtpd/smtpd.tcl:697:25: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./stooop/mkpkgidx.tcl:103:5: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./struct/record.tcl:104:13: warning: eval-concat uplevel concatenates its arguments into one script; use {*} or [list ...] instead
+./tar/tar.tcl:453:17: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./units/units.tcl:271:14: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
+./units/units.tcl:273:14: warning: eval-concat eval concatenates its arguments into one script; use {*} or [list ...] instead
 
 # Deliberate: [expr] inside an expression (31).
 # Each can hold the inner expression directly.
-./crc/crc16.tcl:152:17: redundant-expr [expr] inside an expression is redundant
-./dns/dns.tcl:928:28: redundant-expr [expr] inside an expression is redundant
-./dns/dns.tcl:966:16: redundant-expr [expr] inside an expression is redundant
-./dns/dns.tcl:1320:17: redundant-expr [expr] inside an expression is redundant
-./dns/ipMore.tcl:715:6: redundant-expr [expr] inside an expression is redundant
-./dns/ipMore.tcl:715:41: redundant-expr [expr] inside an expression is redundant
-./dns/ipMore.tcl:801:6: redundant-expr [expr] inside an expression is redundant
-./dns/ipMore.tcl:801:41: redundant-expr [expr] inside an expression is redundant
-./exif/exif.tcl:108:17: redundant-expr [expr] inside an expression is redundant
-./exif/exif.tcl:742:33: redundant-expr [expr] inside an expression is redundant
-./exif/exif.tcl:757:33: redundant-expr [expr] inside an expression is redundant
-./fileutil/fileutil.tcl:1515:56: redundant-expr [expr] inside an expression is redundant
-./math/bignum.tcl:120:43: redundant-expr [expr] inside an expression is redundant
-./math/bignum.tcl:131:46: redundant-expr [expr] inside an expression is redundant
-./math/calculus.tcl:471:12: redundant-expr [expr] inside an expression is redundant
-./math/calculus.tcl:489:12: redundant-expr [expr] inside an expression is redundant
-./math/constants.tcl:150:13: redundant-expr [expr] inside an expression is redundant
-./math/decimal.tcl:736:17: redundant-expr [expr] inside an expression is redundant
-./math/fuzzy.tcl:31:12: redundant-expr [expr] inside an expression is redundant
-./math/linalg.tcl:271:13: redundant-expr [expr] inside an expression is redundant
-./math/linalg.tcl:1685:29: redundant-expr [expr] inside an expression is redundant
-./math/misc.tcl:101:11: redundant-expr [expr] inside an expression is redundant
-./math/misc.tcl:106:13: redundant-expr [expr] inside an expression is redundant
-./math/mvlinreg.tcl:135:23: redundant-expr [expr] inside an expression is redundant
-./mime/smtp.tcl:148:9: redundant-expr [expr] inside an expression is redundant
-./ncgi/ncgi.tcl:378:24: redundant-expr [expr] inside an expression is redundant
-./rest/rest.tcl:781:51: redundant-expr [expr] inside an expression is redundant
-./rest/rest.tcl:784:50: redundant-expr [expr] inside an expression is redundant
-./struct/matrix.tcl:1899:17: redundant-expr [expr] inside an expression is redundant
-./struct/matrix.tcl:1904:19: redundant-expr [expr] inside an expression is redundant
-./struct/pool.tcl:316:9: redundant-expr [expr] inside an expression is redundant
+./crc/crc16.tcl:152:17: warning: redundant-expr [expr] inside an expression is redundant
+./dns/dns.tcl:928:28: warning: redundant-expr [expr] inside an expression is redundant
+./dns/dns.tcl:966:16: warning: redundant-expr [expr] inside an expression is redundant
+./dns/dns.tcl:1320:17: warning: redundant-expr [expr] inside an expression is redundant
+./dns/ipMore.tcl:715:6: warning: redundant-expr [expr] inside an expression is redundant
+./dns/ipMore.tcl:715:41: warning: redundant-expr [expr] inside an expression is redundant
+./dns/ipMore.tcl:801:6: warning: redundant-expr [expr] inside an expression is redundant
+./dns/ipMore.tcl:801:41: warning: redundant-expr [expr] inside an expression is redundant
+./exif/exif.tcl:108:17: warning: redundant-expr [expr] inside an expression is redundant
+./exif/exif.tcl:742:33: warning: redundant-expr [expr] inside an expression is redundant
+./exif/exif.tcl:757:33: warning: redundant-expr [expr] inside an expression is redundant
+./fileutil/fileutil.tcl:1515:56: warning: redundant-expr [expr] inside an expression is redundant
+./math/bignum.tcl:120:43: warning: redundant-expr [expr] inside an expression is redundant
+./math/bignum.tcl:131:46: warning: redundant-expr [expr] inside an expression is redundant
+./math/calculus.tcl:471:12: warning: redundant-expr [expr] inside an expression is redundant
+./math/calculus.tcl:489:12: warning: redundant-expr [expr] inside an expression is redundant
+./math/constants.tcl:150:13: warning: redundant-expr [expr] inside an expression is redundant
+./math/decimal.tcl:736:17: warning: redundant-expr [expr] inside an expression is redundant
+./math/fuzzy.tcl:31:12: warning: redundant-expr [expr] inside an expression is redundant
+./math/linalg.tcl:271:13: warning: redundant-expr [expr] inside an expression is redundant
+./math/linalg.tcl:1685:29: warning: redundant-expr [expr] inside an expression is redundant
+./math/misc.tcl:101:11: warning: redundant-expr [expr] inside an expression is redundant
+./math/misc.tcl:106:13: warning: redundant-expr [expr] inside an expression is redundant
+./math/mvlinreg.tcl:135:23: warning: redundant-expr [expr] inside an expression is redundant
+./mime/smtp.tcl:148:9: warning: redundant-expr [expr] inside an expression is redundant
+./ncgi/ncgi.tcl:378:24: warning: redundant-expr [expr] inside an expression is redundant
+./rest/rest.tcl:781:51: warning: redundant-expr [expr] inside an expression is redundant
+./rest/rest.tcl:784:50: warning: redundant-expr [expr] inside an expression is redundant
+./struct/matrix.tcl:1899:17: warning: redundant-expr [expr] inside an expression is redundant
+./struct/matrix.tcl:1904:19: warning: redundant-expr [expr] inside an expression is redundant
+./struct/pool.tcl:316:9: warning: redundant-expr [expr] inside an expression is redundant
 
 # Deliberate: bodies built by substitution (23).
 # Scripts assembled when the code runs, such as generated procs.
-./clock/iso8601.tcl:253:46: unbraced-body body is not braced, so its substitutions happen before it runs
-./devtools/testutilities.tcl:313:3: unbraced-body body is not braced, so its substitutions happen before it runs
-./devtools/testutilities.tcl:316:3: unbraced-body body is not braced, so its substitutions happen before it runs
-./htmlparse/htmlparse.tcl:892:7: unbraced-body body is not braced, so its substitutions happen before it runs
-./htmlparse/htmlparse.tcl:893:7: unbraced-body body is not braced, so its substitutions happen before it runs
-./log/logger.tcl:922:29: unbraced-body body is not braced, so its substitutions happen before it runs
-./math/statistics.tcl:104:31: unbraced-body body is not braced, so its substitutions happen before it runs
-./math/statistics.tcl:106:33: unbraced-body body is not braced, so its substitutions happen before it runs
-./oodialect/oodialect.tcl:124:7: unbraced-body body is not braced, so its substitutions happen before it runs
-./report/report.tcl:133:42: unbraced-body body is not braced, so its substitutions happen before it runs
-./tepam/tepam.tcl:344:35: unbraced-body body is not braced, so its substitutions happen before it runs
-./tepam/tepam.tcl:1715:34: unbraced-body body is not braced, so its substitutions happen before it runs
-./tepam/tepam.tcl:1717:39: unbraced-body body is not braced, so its substitutions happen before it runs
-./tepam/tepam.tcl:1727:34: unbraced-body body is not braced, so its substitutions happen before it runs
-./tepam/tepam.tcl:1729:39: unbraced-body body is not braced, so its substitutions happen before it runs
-./tepam/tepam.tcl:1886:32: unbraced-body body is not braced, so its substitutions happen before it runs
-./term/ansi/send.tcl:72:17: unbraced-body body is not braced, so its substitutions happen before it runs
-./term/ansi/send.tcl:73:17: unbraced-body body is not braced, so its substitutions happen before it runs
-./textutil/expander.tcl:160:31: unbraced-body body is not braced, so its substitutions happen before it runs
-./textutil/expander.tcl:706:15: unbraced-body body is not braced, so its substitutions happen before it runs
-./textutil/expander.tcl:734:21: unbraced-body body is not braced, so its substitutions happen before it runs
-./websocket/websocket.tcl:72:14: unbraced-body body is not braced, so its substitutions happen before it runs
-./yaml/huddle.tcl:73:35: unbraced-body body is not braced, so its substitutions happen before it runs
+./clock/iso8601.tcl:253:46: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./devtools/testutilities.tcl:313:3: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./devtools/testutilities.tcl:316:3: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./htmlparse/htmlparse.tcl:892:7: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./htmlparse/htmlparse.tcl:893:7: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./log/logger.tcl:922:29: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./math/statistics.tcl:104:31: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./math/statistics.tcl:106:33: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./oodialect/oodialect.tcl:124:7: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./report/report.tcl:133:42: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./tepam/tepam.tcl:344:35: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./tepam/tepam.tcl:1715:34: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./tepam/tepam.tcl:1717:39: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./tepam/tepam.tcl:1727:34: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./tepam/tepam.tcl:1729:39: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./tepam/tepam.tcl:1886:32: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./term/ansi/send.tcl:72:17: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./term/ansi/send.tcl:73:17: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./textutil/expander.tcl:160:31: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./textutil/expander.tcl:706:15: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./textutil/expander.tcl:734:21: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./websocket/websocket.tcl:72:14: warning: unbraced-body body is not braced, so its substitutions happen before it runs
+./yaml/huddle.tcl:73:35: warning: unbraced-body body is not braced, so its substitutions happen before it runs
 
 # Deliberate: procs that replace bundled commands (2).
 # doctools' checker defines its markup commands `package` and `file` in its own interpreter.
-./doctools/checker.tcl:656:6: redefined-builtin proc redefines the known command "package"
-./doctools/checker.tcl:668:6: redefined-builtin proc redefines the known command "file"
+./doctools/checker.tcl:656:6: warning: redefined-builtin proc redefines the known command "package"
+./doctools/checker.tcl:668:6: warning: redefined-builtin proc redefines the known command "file"
 
 # Deliberate: procs defined twice with other parameters (4).
 # faop.tcl declares two procs early to export them; geometry.tcl and
 # gen_unicode_data.tcl leave a replaced definition in place.
-./grammar_fa/faop.tcl:1377:6: proc-redefined proc "grammar::fa::op::simplifyRegexp" is redefined with different parameters (first defined on line 41)
-./grammar_fa/faop.tcl:1490:6: proc-redefined proc "grammar::fa::op::toTclRegexp" is redefined with different parameters (first defined on line 42)
-./math/geometry.tcl:1163:6: proc-redefined proc "math::geometry::pointInsidePolygon" is redefined with different parameters (first defined on line 1103)
-./stringprep/tools/gen_unicode_data.tcl:108:6: proc-redefined proc "uni::addPage" is redefined with different parameters (first defined on line 95)
+./grammar_fa/faop.tcl:1377:6: warning: proc-redefined proc "grammar::fa::op::simplifyRegexp" is redefined with different parameters (first defined on line 41)
+./grammar_fa/faop.tcl:1490:6: warning: proc-redefined proc "grammar::fa::op::toTclRegexp" is redefined with different parameters (first defined on line 42)
+./math/geometry.tcl:1163:6: warning: proc-redefined proc "math::geometry::pointInsidePolygon" is redefined with different parameters (first defined on line 1103)
+./stringprep/tools/gen_unicode_data.tcl:108:6: warning: proc-redefined proc "uni::addPage" is redefined with different parameters (first defined on line 95)
 
 # Deliberate: `args` that is not the last parameter (2).
 # An ordinary parameter of that name, as the rule says.
-./debug/caller.tcl:80:23: proc-params "args" is only special as the last parameter
-./ooutil/ooutil.tcl:69:38: proc-params "args" is only special as the last parameter
+./debug/caller.tcl:80:23: warning: proc-params "args" is only special as the last parameter
+./ooutil/ooutil.tcl:69:38: warning: proc-params "args" is only special as the last parameter
 
 # Deliberate: a literal quote inside a word (1).
 # `\\"` is a backslash and a literal quote, which the list holds.
-./string/token_shell.tcl:67:25: unopened-quote quote in the middle of a word is a literal character
+./string/token_shell.tcl:67:25: warning: unopened-quote quote in the middle of a word is a literal character
 
 # Deliberate: braces in commented-out code (2).
 # A commented-out `foreach` and its close-brace, which balance each other.
-./counter/counter.tcl:335:1: brace-in-comment comment has an unbalanced brace, which Tcl still counts when matching braces
-./counter/counter.tcl:411:1: brace-in-comment comment has an unbalanced brace, which Tcl still counts when matching braces
+./counter/counter.tcl:335:1: warning: brace-in-comment comment has an unbalanced brace, which Tcl still counts when matching braces
+./counter/counter.tcl:411:1: warning: brace-in-comment comment has an unbalanced brace, which Tcl still counts when matching braces
 
 # A bug in tcllib: a version nothing satisfies (1).
 # tclsh: `package require struct::matrix 1.2.1` gives `can't find package`,
 # since only 2.x is there.
-./struct/struct1.tcl:6:17: package-not-found package "struct::matrix" has no version that satisfies 1.2.1 (found 2.2)
+./struct/struct1.tcl:6:17: warning: package-not-found package "struct::matrix" has no version that satisfies 1.2.1 (found 2.2)
 
 # A package the corpus run cannot find: not part of tcllib (38).
-./amazon-s3/xsxp.tcl:78:17: package-not-found package "xml" can't be found in the workspace or on the package path
-./base32/base32_c.tcl:9:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./base32/base32hex_c.tcl:9:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./base64/base64c.tcl:10:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./crc/crc32c.tcl:24:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./crc/sumc.tcl:17:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./dns/dns.tcl:278:25: package-not-found package "tls" can't be found in the workspace or on the package path
-./dns/ipMoreC.tcl:17:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./gpx/gpx.tcl:36:17: package-not-found package "tdom" can't be found in the workspace or on the package path
-./imap4/imap4.tcl:1340:56: package-not-found package "tls" can't be found in the workspace or on the package path
-./json/jsonc.tcl:9:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./ldap/ldap.tcl:496:21: package-not-found package "tls" can't be found in the workspace or on the package path
-./ldap/ldap.tcl:663:21: package-not-found package "tls" can't be found in the workspace or on the package path
-./map/map_slippy_c.tcl:14:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./md4/md4c.tcl:15:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./md5/md5c.tcl:9:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./md5crypt/md5cryptc.tcl:23:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./oauth/oauth.tcl:31:17: package-not-found package "tls" can't be found in the workspace or on the package path
-./pop3/pop3.tcl:356:25: package-not-found package "tls" can't be found in the workspace or on the package path
-./pt/pt_parse_peg_c.tcl:15:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./pt/pt_rdengine_c.tcl:19:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./pt/pt_rdengine_nx.tcl:18:13: package-not-found package "nx" can't be found in the workspace or on the package path
-./rc4/rc4c.tcl:14:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./rest/rest.tcl:10:17: package-not-found package "tdom" can't be found in the workspace or on the package path
-./sasl/gtoken.tcl:16:17: package-not-found package "tls" can't be found in the workspace or on the package path
-./sha1/sha1c.tcl:7:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./sha1/sha256c.tcl:8:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./struct/graph_c.tcl:12:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./struct/queue_c.tcl:14:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./struct/sets_c.tcl:14:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./struct/stack_c.tcl:14:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./struct/tree_c.tcl:12:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./tcllibc.tcl:4:17: package-not-found package "critcl" can't be found in the workspace or on the package path
-./udpcluster/udpcluster.tcl:15:17: package-not-found package "udp" can't be found in the workspace or on the package path
-./zip/decode.tcl:15:19: package-not-found package "Trf" can't be found in the workspace or on the package path
-./zip/decode.tcl:16:19: package-not-found package "zlibtcl" can't be found in the workspace or on the package path
-./zip/encode.tcl:13:17: package-not-found package "Trf" can't be found in the workspace or on the package path
-./zip/encode.tcl:16:17: package-not-found package "zlibtcl" can't be found in the workspace or on the package path
+./amazon-s3/xsxp.tcl:78:17: warning: package-not-found package "xml" can't be found in the workspace or on the package path
+./base32/base32_c.tcl:9:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./base32/base32hex_c.tcl:9:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./base64/base64c.tcl:10:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./crc/crc32c.tcl:24:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./crc/sumc.tcl:17:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./dns/dns.tcl:278:25: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./dns/ipMoreC.tcl:17:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./gpx/gpx.tcl:36:17: warning: package-not-found package "tdom" can't be found in the workspace or on the package path
+./imap4/imap4.tcl:1340:56: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./json/jsonc.tcl:9:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./ldap/ldap.tcl:496:21: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./ldap/ldap.tcl:663:21: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./map/map_slippy_c.tcl:14:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./md4/md4c.tcl:15:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./md5/md5c.tcl:9:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./md5crypt/md5cryptc.tcl:23:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./oauth/oauth.tcl:31:17: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./pop3/pop3.tcl:356:25: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./pt/pt_parse_peg_c.tcl:15:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./pt/pt_rdengine_c.tcl:19:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./pt/pt_rdengine_nx.tcl:18:13: warning: package-not-found package "nx" can't be found in the workspace or on the package path
+./rc4/rc4c.tcl:14:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./rest/rest.tcl:10:17: warning: package-not-found package "tdom" can't be found in the workspace or on the package path
+./sasl/gtoken.tcl:16:17: warning: package-not-found package "tls" can't be found in the workspace or on the package path
+./sha1/sha1c.tcl:7:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./sha1/sha256c.tcl:8:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./struct/graph_c.tcl:12:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./struct/queue_c.tcl:14:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./struct/sets_c.tcl:14:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./struct/stack_c.tcl:14:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./struct/tree_c.tcl:12:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./tcllibc.tcl:4:17: warning: package-not-found package "critcl" can't be found in the workspace or on the package path
+./udpcluster/udpcluster.tcl:15:17: warning: package-not-found package "udp" can't be found in the workspace or on the package path
+./zip/decode.tcl:15:19: warning: package-not-found package "Trf" can't be found in the workspace or on the package path
+./zip/decode.tcl:16:19: warning: package-not-found package "zlibtcl" can't be found in the workspace or on the package path
+./zip/encode.tcl:13:17: warning: package-not-found package "Trf" can't be found in the workspace or on the package path
+./zip/encode.tcl:16:17: warning: package-not-found package "zlibtcl" can't be found in the workspace or on the package path
 
 # A package the corpus run cannot find: plugin pseudo-packages (28).
 # A plugin manager provides each inside the interpreter it loads a plugin
 # into (`$ip eval {package provide ...}`), so that loading the plugin
 # elsewhere fails. No installation has them.
-./doctools2idx/export_docidx.tcl:22:17: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
-./doctools2idx/export_html.tcl:22:17: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
-./doctools2idx/export_json.tcl:22:17: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
-./doctools2idx/export_nroff.tcl:22:17: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
-./doctools2idx/export_text.tcl:23:17: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
-./doctools2idx/export_wiki.tcl:23:17: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
-./doctools2idx/import_docidx.tcl:23:17: package-not-found package "doctools::idx::import::plugin" can't be found in the workspace or on the package path
-./doctools2idx/import_json.tcl:24:17: package-not-found package "doctools::idx::import::plugin" can't be found in the workspace or on the package path
-./doctools2toc/export_doctoc.tcl:22:17: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
-./doctools2toc/export_html.tcl:22:17: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
-./doctools2toc/export_json.tcl:22:17: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
-./doctools2toc/export_nroff.tcl:22:17: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
-./doctools2toc/export_text.tcl:23:17: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
-./doctools2toc/export_wiki.tcl:23:17: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
-./doctools2toc/import_doctoc.tcl:23:17: package-not-found package "doctools::toc::import::plugin" can't be found in the workspace or on the package path
-./doctools2toc/import_json.tcl:23:17: package-not-found package "doctools::toc::import::plugin" can't be found in the workspace or on the package path
-./page/analysis_peg_emodes.tcl:35:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./page/analysis_peg_minimize.tcl:29:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./page/analysis_peg_reachable.tcl:32:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./page/analysis_peg_realizable.tcl:34:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./page/compiler_peg_mecpu.tcl:34:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./page/util_norm_lemon.tcl:30:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./page/util_norm_peg.tcl:30:17: package-not-found package "page::plugin" can't be found in the workspace or on the package path
-./pt/pt_peg_export_container.tcl:23:18: package-not-found package "pt::peg::export::plugin" can't be found in the workspace or on the package path
-./pt/pt_peg_export_json.tcl:23:17: package-not-found package "pt::peg::export::plugin" can't be found in the workspace or on the package path
-./pt/pt_peg_export_peg.tcl:23:18: package-not-found package "pt::peg::export::plugin" can't be found in the workspace or on the package path
-./pt/pt_peg_import_json.tcl:22:17: package-not-found package "pt::peg::import::plugin" can't be found in the workspace or on the package path
-./pt/pt_peg_import_peg.tcl:23:17: package-not-found package "pt::peg::import::plugin" can't be found in the workspace or on the package path
+./doctools2idx/export_docidx.tcl:22:17: warning: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
+./doctools2idx/export_html.tcl:22:17: warning: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
+./doctools2idx/export_json.tcl:22:17: warning: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
+./doctools2idx/export_nroff.tcl:22:17: warning: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
+./doctools2idx/export_text.tcl:23:17: warning: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
+./doctools2idx/export_wiki.tcl:23:17: warning: package-not-found package "doctools::idx::export::plugin" can't be found in the workspace or on the package path
+./doctools2idx/import_docidx.tcl:23:17: warning: package-not-found package "doctools::idx::import::plugin" can't be found in the workspace or on the package path
+./doctools2idx/import_json.tcl:24:17: warning: package-not-found package "doctools::idx::import::plugin" can't be found in the workspace or on the package path
+./doctools2toc/export_doctoc.tcl:22:17: warning: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
+./doctools2toc/export_html.tcl:22:17: warning: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
+./doctools2toc/export_json.tcl:22:17: warning: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
+./doctools2toc/export_nroff.tcl:22:17: warning: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
+./doctools2toc/export_text.tcl:23:17: warning: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
+./doctools2toc/export_wiki.tcl:23:17: warning: package-not-found package "doctools::toc::export::plugin" can't be found in the workspace or on the package path
+./doctools2toc/import_doctoc.tcl:23:17: warning: package-not-found package "doctools::toc::import::plugin" can't be found in the workspace or on the package path
+./doctools2toc/import_json.tcl:23:17: warning: package-not-found package "doctools::toc::import::plugin" can't be found in the workspace or on the package path
+./page/analysis_peg_emodes.tcl:35:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./page/analysis_peg_minimize.tcl:29:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./page/analysis_peg_reachable.tcl:32:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./page/analysis_peg_realizable.tcl:34:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./page/compiler_peg_mecpu.tcl:34:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./page/util_norm_lemon.tcl:30:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./page/util_norm_peg.tcl:30:17: warning: package-not-found package "page::plugin" can't be found in the workspace or on the package path
+./pt/pt_peg_export_container.tcl:23:18: warning: package-not-found package "pt::peg::export::plugin" can't be found in the workspace or on the package path
+./pt/pt_peg_export_json.tcl:23:17: warning: package-not-found package "pt::peg::export::plugin" can't be found in the workspace or on the package path
+./pt/pt_peg_export_peg.tcl:23:18: warning: package-not-found package "pt::peg::export::plugin" can't be found in the workspace or on the package path
+./pt/pt_peg_import_json.tcl:22:17: warning: package-not-found package "pt::peg::import::plugin" can't be found in the workspace or on the package path
+./pt/pt_peg_import_peg.tcl:23:17: warning: package-not-found package "pt::peg::import::plugin" can't be found in the workspace or on the package path
 
 # A package the corpus run cannot find: a backport (1).
 # `dict` is the package for Tcl before 8.5, required only there.
-./json/json_tcl.tcl:13:21: package-not-found package "dict" can't be found in the workspace or on the package path
+./json/json_tcl.tcl:13:21: warning: package-not-found package "dict" can't be found in the workspace or on the package path
 
 # A bug in tcllib: a sourced file that does not exist (1).
 # nettool/pkgIndex.tcl names nexttool.tcl for nettool.tcl.
-./nettool/pkgIndex.tcl:5:32: source-not-found sourced file "nettool/nexttool.tcl" doesn't exist
+./nettool/pkgIndex.tcl:5:32: warning: source-not-found sourced file "nettool/nexttool.tcl" doesn't exist
 
 # Deliberate: test data (9).
 # textutil/test-assets holds only pkgIndex.tcl files, without the sources.
-./textutil/test-assets/pkgIndex.tcl:5:43: source-not-found sourced file "textutil/test-assets/textutil.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:6:43: source-not-found sourced file "textutil/test-assets/adjust.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:7:43: source-not-found sourced file "textutil/test-assets/split.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:8:43: source-not-found sourced file "textutil/test-assets/trim.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:9:43: source-not-found sourced file "textutil/test-assets/tabify.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:10:43: source-not-found sourced file "textutil/test-assets/repeat.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:11:43: source-not-found sourced file "textutil/test-assets/string.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:12:43: source-not-found sourced file "textutil/test-assets/expander.tcl" doesn't exist
-./textutil/test-assets/pkgIndex.tcl:13:43: source-not-found sourced file "textutil/test-assets/wcswidth.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:5:43: warning: source-not-found sourced file "textutil/test-assets/textutil.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:6:43: warning: source-not-found sourced file "textutil/test-assets/adjust.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:7:43: warning: source-not-found sourced file "textutil/test-assets/split.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:8:43: warning: source-not-found sourced file "textutil/test-assets/trim.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:9:43: warning: source-not-found sourced file "textutil/test-assets/tabify.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:10:43: warning: source-not-found sourced file "textutil/test-assets/repeat.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:11:43: warning: source-not-found sourced file "textutil/test-assets/string.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:12:43: warning: source-not-found sourced file "textutil/test-assets/expander.tcl" doesn't exist
+./textutil/test-assets/pkgIndex.tcl:13:43: warning: source-not-found sourced file "textutil/test-assets/wcswidth.tcl" doesn't exist

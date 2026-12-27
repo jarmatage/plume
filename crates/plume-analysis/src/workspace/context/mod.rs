@@ -306,6 +306,14 @@ impl FileContext {
         self.tables.linked_from_callers.contains(name)
     }
 
+    /// Whether a visible file may set or link the variable `name` in a
+    /// caller's frame under that name: an `uplevel`, `upvar` or `tailcall` in
+    /// it has the word. A name put together at run time isn't seen.
+    #[must_use]
+    pub fn may_be_set_in_callers(&self, name: &str) -> bool {
+        self.tables.words_for_callers.contains(name)
+    }
+
     /// Whether a visible file may give the bundled ensemble `name` (without
     /// a leading `::`) other subcommands
     /// ([`FileModel::reconfigured`](crate::FileModel::reconfigured)).
@@ -371,6 +379,20 @@ impl FileContext {
             || t.created.contains(tail)
             || t.names.classes.contains_key(tail)
             || t.names.objects.contains_key(tail)
+    }
+
+    /// Whether a visible file has a proc with the tail `name`.
+    #[must_use]
+    pub fn has_proc(&self, name: &str) -> bool {
+        self.tables.names.procs.contains_key(name)
+    }
+
+    /// Whether another visible file calls a command with the tail `name` that
+    /// no visible file has a proc for.
+    #[must_use]
+    pub fn called_elsewhere(&self, name: &str) -> bool {
+        let file = self.tables.unknown_calls.get(name);
+        file.is_some_and(|&file| file.is_none() || file != self.own)
     }
 
     /// Whether the global or namespace variable `qualified` (`::v`,

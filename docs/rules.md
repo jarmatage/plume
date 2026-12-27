@@ -76,6 +76,7 @@ quiet").
 | [`command-args`](#command-args) | error | minimal | |
 | [`abbreviated-name`](#abbreviated-name) | warning | strict | yes |
 | [`unknown-command`](#unknown-command) | warning (some errors) | strict (errors: standard) | |
+| [`misspelled-proc`](#misspelled-proc) | warning | standard | |
 | [`redefined-builtin`](#redefined-builtin) | warning | standard | |
 | [`proc-redefined`](#proc-redefined) | warning | standard | |
 | [`dynamic-code`](#dynamic-code) | warning | strict | |
@@ -414,7 +415,8 @@ of a command that a proc of the file, or of a file it sees, redefines
 
 ## `unknown-command`
 
-**Severity:** warning, or error for a misspelled Tcl command.
+**Severity:** warning, or error for a misspelled Tcl command and a stray
+`else`.
 **Mode:** strict; the errors in standard too.
 
 Reports a call of a command that nothing defines: not a built-in, not a
@@ -455,10 +457,28 @@ It stays an ordinary unknown command, for `strict`, when the name:
 - is a command of an EDA tool, Tk, Unix or a later Tcl, or a plain word
   (`edit`, `flash`, `chain`, `clone`, `upload`);
 - is one that the file asks about with `info commands` or `info procs`;
-- is close only to a command of your project or of a package: a wrapper is
-  often named almost like the command it wraps.
+- is close only to a command of a package.
 
-**Stays quiet**, for errors and warnings alike:
+A name that is one slip away from a proc of your project is
+[`misspelled-proc`](#misspelled-proc)'s, and reported here only while that rule
+is off.
+
+An `else` or `elseif` on a line of its own is a command to Tcl, which ends the
+script there, so it is an error too when an `if` is the command before it:
+
+```tcl
+if {$fast} {
+    set effort low
+}
+else {                      ;# unknown command "else"
+    set effort high
+}
+```
+
+It is reported wherever it stands, unless the file or one it sees defines the
+name or handles unknown commands (`proc unknown`).
+
+**Stays quiet**, for all other errors and warnings alike:
 - from the first command that may define commands plume can't see,
   onwards: a `source` it can't follow (a computed path, or a missing
   file), `load`, `auto_load`, an `interp alias` with a computed target, a
@@ -476,6 +496,40 @@ It stays an ordinary unknown command, for `strict`, when the name:
   unknown`, or creates a proc, rename, or alias with a computed name, or
   when any file it sees does one of these or has a command from the first
   bullet.
+
+## `misspelled-proc`
+
+**Severity:** warning. **Mode:** standard.
+
+Reports a call of a command that nothing defines and whose name is one slip away
+from a proc of the file, or of a file it sees:
+
+```tcl
+proc report_summary {design} {...}
+
+report_sumary $top    ;# unknown command "report_sumary"; did you mean "report_summary"?
+```
+
+A tool has commands that plume doesn't know, and a wrapper is often named almost
+like the command it wraps. So the rule takes only a name that nobody can have
+meant, by the conditions for
+[misspelled variables](#unknown-variable):
+- the file writes it once, comments and strings included, and no other file it
+  sees calls it;
+- one word of it differs, by one letter, with the same first and last letter
+  and at least 4 letters (`get_cell` and `get_cells`, or `write_sdc` and
+  `write_sdf`, are two names), and it isn't a word that scripts use, nor
+  another spelling (`analyze` and `analyse`), nor in another name of the file;
+- the right name, in its place, would run the proc;
+- the call isn't in the body of that proc, which may wrap it, nor in a `catch`.
+
+**Stays quiet** wherever [`unknown-command`](#unknown-command) does: after a
+`source` that plume can't follow, for example, and for a name that is closer to
+a built-in Tcl command, which that rule reports.
+
+If the name is a command of your tool, a [signature file](signatures.md) or a
+`noqa` comment says so. A `noqa` of `unknown-command` covers this rule too;
+`ignore = ["unknown-command"]` doesn't.
 
 ## `redefined-builtin`
 
@@ -704,7 +758,8 @@ with `-glob` is deliberate) and when the arm list isn't written out.
 
 ## `unknown-variable`
 
-**Severity:** error, or warning for a misspelled global.
+**Severity:** error, or warning for a misspelled name that plume can't be sure
+of.
 **Mode:** standard; the errors in minimal too.
 
 Reports a read of a variable that nothing in a proc, method, or lambda body
@@ -738,7 +793,7 @@ as set by the tool for every file that script loads. A global that only a
 sourced file reads is reported: list it in
 [`known-globals`](configuration.md#project-known-globals).
 
-**Misspelled globals:** in every other file (a flow script that a tool
+**Misspelled names:** in every other file (a flow script that a tool
 runs, or one with a computed `source`) a global may come from somewhere plume
 can't see. There, global and namespace code gets a warning only for a name
 that is one slip away from a variable the file sets above it:
@@ -748,6 +803,18 @@ source $env(FLOW_SETUP)
 set clock_period 2.0
 create_clock -period $clock_perod clk
 # can't read "clock_perod": no such variable; did you mean "clock_period"?
+```
+
+The same holds for a proc, method or lambda body in which plume can't see every
+variable, because it runs `eval $script`, a computed `source`, or a proc that
+sets variables of its caller. There the name is compared with the parameters
+and the linked variables too:
+
+```tcl
+proc report {name clock_period} {
+    eval $::hooks(report)
+    puts "$name: $clock_perod"    ;# did you mean "clock_period"?
+}
 ```
 
 It takes all of these:
@@ -766,7 +833,8 @@ It takes all of these:
   as an array if the read is of an array;
 - nothing in the file may set the name by a computed one: `set $name $value`,
   `dict with`, or text that goes with it (`set clock_$x 1`);
-- the file isn't sourced from a proc body.
+- for global and namespace code, the file isn't sourced from a proc body; for a
+  body, no file it sees has the name in an `uplevel`, `upvar` or `tailcall`.
 
 If such a variable does come from the tool, list it in `known-globals`.
 
@@ -775,7 +843,7 @@ A method defined in another file than its class (`oo::define C method m
 file plume sees.
 
 **Stays quiet:**
-- but for [misspelled globals](#unknown-variable), at the global and
+- but for [misspelled names](#unknown-variable), at the global and
   namespace level of a file nothing sources (a flow
   script the tool runs may read any global the tool sets), of a file
   sourced from a proc body or a `namespace eval`, and of any file that
@@ -791,21 +859,27 @@ file plume sees.
   declarations aren't all literal in every file it sees, or that code plume
   can't read may add some to: the class may declare more variables
   elsewhere;
-- for reads inside a command whose expression calls `info exists` or
-  `array exists` (`if {[info exists x]} {...}`, with all its branches);
+- for reads of a variable inside a command whose expression asks `info exists`
+  or `array exists` for it (`if {[info exists x]} {...}`, with all its
+  branches), or for a computed name (`[info exists $name]`). For the errors in
+  global and namespace code, all other variables read in that command count as
+  asked for too, since a tool may set several together. So they do in a body,
+  when nothing in it sets the variable that is asked for and it called a
+  command plume doesn't know before;
 - when a call may set the variable: a word that could be a variable name
   (bare, or quoted or braced without substitutions), passed to an unknown
   command, a proc of the file, `my`, or `next`, may be one the callee sets
   with `upvar` (`redirect -variable rpt {...}`, `parse_proc_arguments -args
   $args opts`, `setit x`), and so may any name in braced code passed to such
   a command;
-- for the whole body when variables may be created that plume can't see:
+- but for [misspelled names](#unknown-variable), for the whole body when
+  variables may be created that plume can't see:
   `eval` or `uplevel` of a script that isn't braced, `dict with`, `source`,
   `info vars`, `set $name` and other computed variable names, a script
   argument plume can't read (`catch $body`, `if 1 $script`), or a call of a
   known command whose `{*}` or computed words may hide a variable name;
-- for the whole body when it calls a proc, of this file or one it sees, that
-  links names or runs code in its caller's frame, by itself or through the
+- but for misspelled names, for the whole body when it calls a proc, of this
+  file or one it sees, that links names or runs code in its caller's frame, by itself or through the
   procs and methods it calls (see [the workspace](workspace.md#procs));
 - for a variable that some method sets in its caller under a literal name,
   in a body that calls a computed method (`$obj $method`, `{*}$call`).
@@ -847,8 +921,9 @@ A write covers a read when it runs first on every path:
   variables. `scan` and `binary scan` never count: they may set only some
   of their variables.
 
-**Stays quiet** wherever `unknown-variable` does, for reads inside a `catch`
-or a `try` with an error handler, and for class variables in methods.
+**Stays quiet** wherever `unknown-variable` does, for all reads inside a
+command whose expression calls `info exists`, for reads inside a `catch` or a
+`try` with an error handler, and for class variables in methods.
 
 ## `unused-variable`
 

@@ -63,6 +63,11 @@ pub(super) struct Tables {
     pub(super) reconfigured: BTreeSet<String>,
     /// [`FileContext::linked_from_callers`].
     pub(super) linked_from_callers: BTreeSet<String>,
+    /// [`FileContext::may_be_set_in_callers`].
+    pub(super) words_for_callers: BTreeSet<String>,
+    /// The tails of the commands that visible files call and that no visible
+    /// file has a proc for, with the file, `None` for several.
+    pub(super) unknown_calls: HashMap<String, Option<FileId>>,
     /// What [`FileContext::may_be_unseen_proc`] and
     /// [`FileContext::may_be_renamed`] answer for.
     pub(super) redefined: Redefined,
@@ -248,6 +253,11 @@ impl Tables {
                     t.linked_from_callers.insert(name.clone());
                 }
             }
+            for word in &s.words_for_callers {
+                if !t.words_for_callers.contains(word) {
+                    t.words_for_callers.insert(word.clone());
+                }
+            }
             t.unknowable.methods |= may_define_unread(graph, at, auto_path_unknown);
         }
         if t.unknowable.methods {
@@ -257,8 +267,30 @@ impl Tables {
             t.redefined = Redefined::by(&files.collect::<Vec<_>>());
         }
         t.add_names();
+        for (s, &at) in summaries.iter().zip(visible) {
+            t.add_unknown_calls(s, at);
+        }
         t.close_reach(&summaries, visible, || cache.callers(graph), true);
         t
+    }
+
+    /// Adds the calls of the summary `s` of file `at` to
+    /// [`Tables::unknown_calls`], once every proc is known.
+    fn add_unknown_calls(&mut self, s: &FileSummary, at: FileId) {
+        let of_procs = s.procs.iter().flat_map(|p| &p.calls);
+        for call in s.top_calls.iter().chain(of_procs) {
+            let name = tail(&call.name);
+            if call.bundled || self.names.procs.contains_key(name) {
+                continue;
+            }
+            match self.unknown_calls.get_mut(name) {
+                Some(file) if *file == Some(at) => {}
+                Some(file) => *file = None,
+                None => {
+                    self.unknown_calls.insert(name.to_owned(), Some(at));
+                }
+            }
+        }
     }
 
     /// Adds the classes and objects of the summary `s` of a visible file.

@@ -8,7 +8,7 @@ use proptest::prelude::*;
 
 #[test]
 fn catalog() {
-    assert_eq!(RULES.len(), 32);
+    assert_eq!(RULES.len(), 33);
     let names: Vec<&str> = RULES.iter().map(|r| r.name).collect();
     assert_eq!(
         names,
@@ -23,6 +23,7 @@ fn catalog() {
             "command-args",
             "abbreviated-name",
             "unknown-command",
+            "misspelled-proc",
             "redefined-builtin",
             "proc-redefined",
             "dynamic-code",

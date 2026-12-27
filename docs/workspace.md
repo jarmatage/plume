@@ -464,7 +464,7 @@ puts $rundir                   ;# not reported: FLOW_SETUP may set rundir
 
 What stops:
 - **global-scope `unknown-variable`** (but for its warnings about
-  [misspelled globals](rules.md#unknown-variable)), in every file that sees
+  [misspelled names](rules.md#unknown-variable)), in every file that sees
   such code outside a proc body (a computed `source` or `eval` in a proc
   body runs in the proc's frame and doesn't count; an unreadable `package require`,
   `load` and `auto_load` count anywhere);

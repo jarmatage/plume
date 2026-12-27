@@ -76,6 +76,114 @@ fn unknown_variables_abstain() {
     );
 }
 
+/// `info exists` speaks for the variables it names, and in a proc for no other.
+#[test]
+fn info_exists_guards_what_it_tests() {
+    const R: &str = "unknown-variable";
+    for body in [
+        "if {[info exists ::env(A)]} {puts $clock_perod}",
+        "if {[info exists x]} {} else {puts $clock_perod}",
+        "if {[array exists x]} {puts $x(a)$clock_perod}",
+        "puts [expr {[info exists x] ? $clock_perod : 0}]",
+    ] {
+        let src = format!("proc p {{clock_period}} {{{body}}}\n");
+        let at = src.find("$clock_perod").unwrap() + 1;
+        check(
+            R,
+            &src,
+            &[&format!(
+                "1:{at} can't read \"clock_perod\": no such variable"
+            )],
+        );
+    }
+    clean(
+        R,
+        &[
+            "proc p {} {if {[info exists clock_perod]} {puts $clock_perod}}\n",
+            "proc p {n} {if {[info exists $n]} {puts $clock_perod}}\n",
+            "proc p {} {if {[info exists x] && [info exists y]} {puts $x$y}}\n",
+            "proc p {i} {if {[info exists opt($i)]} {puts $opt($i)}}\n",
+            "proc p {} {if {[info exists opt(a)]} {parray opt; puts $opt(b)}}\n",
+            "proc p {} {if {[info exists x]} {if {$x} {puts [list $x]}}}\n",
+            // A command plume doesn't know may set both.
+            "proc p {args} {parse_args $args; if {[info exists x]} {puts $x$padding}}\n",
+            "proc p {parser args} {$parser $args; if {[info exists x]} {puts $x$padding}}\n",
+        ],
+    );
+    // Not when the body sets what is tested, or the call comes later.
+    for body in [
+        "my_tool a; if {[info exists ::env(A)]} {puts $clock_perod}",
+        "my_tool a; set y 1; if {[info exists y]} {puts $clock_perod}",
+        "if {[info exists x]} {my_tool a; puts $clock_perod}",
+    ] {
+        let src = format!("proc p {{}} {{{body}}}\n");
+        let at = src.find("$clock_perod").unwrap() + 1;
+        let finding = format!("1:{at} can't read \"clock_perod\": no such variable");
+        check(R, &src, &[&finding]);
+    }
+    // Even then a slip shows, and a read that no `info exists` is around.
+    check(
+        R,
+        "proc p {clock_period} {my_tool a; if {[info exists x]} {puts $clock_perod}}\n",
+        &["1:62 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"],
+    );
+    check(
+        R,
+        "proc p {} {my_tool a; puts $clock_perod}\n",
+        &["1:28 can't read \"clock_perod\": no such variable"],
+    );
+}
+
+/// Bodies in which plume can't see every variable.
+#[test]
+fn misspelled_variables_of_unseen_scopes() {
+    const R: &str = "unknown-variable";
+    for src in [
+        "proc p {s clock_period} {eval $s; puts $clock_perod}\n",
+        "proc p {f} {set clock_period 2; source $f; puts $clock_perod}\n",
+        "proc p {} {global clock_period; uplevel 1 $x; puts $clock_perod}\n",
+        "proc p {n} {upvar 1 $n clock_period; info locals; puts $clock_perod}\n",
+        // A call of a proc that reaches its caller.
+        "proc set_up {n} {upvar 1 $n v; uplevel 1 {set other 1}}\nproc p {clock_period} {set_up x; puts $clock_perod}\n",
+        // Another name is tested, and another one set in a caller.
+        "proc p {s clock_period} {eval $s; if {[info exists x]} {puts $clock_perod}}\n",
+        "oo::class create C {method m {clock_period} {info locals; puts $clock_perod}}\n",
+        "apply {{s clock_period} {eval $s; puts $clock_perod}} a b\n",
+    ] {
+        let at = common::position(src, src.find("$clock_perod").unwrap().try_into().unwrap());
+        let finding = format!(
+            "{at} can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"
+        );
+        check(R, src, &[&finding]);
+    }
+    clean(
+        R,
+        &[
+            // Named elsewhere in the file, tested, caught, or another
+            // interpreter's.
+            "proc p {s clock_period} {eval $s; puts $clock_perod; puts $clock_perod}\n",
+            "proc set_up {} {uplevel 1 {set clock_perod 1}}\nproc p {clock_period} {set_up; puts $clock_perod}\n",
+            "proc p {s clock_period} {eval $s; if {[info exists clock_perod]} {puts $clock_perod}}\n",
+            "proc p {s n clock_period} {eval $s; if {[info exists $n]} {puts $clock_perod}}\n",
+            "proc p {s clock_period} {eval $s; catch {puts $clock_perod}}\n",
+            "proc p {s clock_period} {eval $s; my_tool clock_perod; puts $clock_perod}\n",
+            // A computed name may be any.
+            "proc p {n clock_period} {set $n 1; puts $clock_perod}\n",
+            // Not a slip, or not of a variable the body has.
+            "proc p {s} {eval $s; puts $clock_perod}\n",
+            "proc q {clock_period} {puts $clock_period}\nproc p {s} {eval $s; puts $clock_perod}\n",
+            "proc p {s corners} {eval $s; puts $corner}\n",
+            "proc p {s max_slack} {eval $s; puts $max_stack}\n",
+            "proc p {s} {eval $s; puts $clock_perod; set clock_period 1}\n",
+            // Tcl's own, which the script may link.
+            "proc p {s tcl_versoin} {eval $s; puts $tcl_version}\n",
+            // A class plume can't see may declare it.
+            "oo::define C method m {s clock_period} {eval $s; puts $clock_perod}\n",
+            "oo::class create C {variable clock_perod; method m {s clock_period} {eval $s; puts $clock_perod}}\n",
+        ],
+    );
+}
+
 /// Global and namespace code of a file on its own: only a name that is all
 /// but one the file sets is reported.
 #[test]
@@ -129,6 +237,13 @@ fn misspelled_top_level_variables() {
             "coreMargn",
             "coreMargin",
         ),
+        // A test of another name says nothing of this one.
+        (
+            "set clock_period 2\nif {[info exists x]} {puts $clock_perod}\n",
+            "2:28",
+            "clock_perod",
+            "clock_period",
+        ),
         // Names made of other pieces.
         (
             "set clock_period 2\nset run_$x 1\nset ${x}_dir 1\nputs $clock_perod\n",
@@ -157,7 +272,8 @@ fn misspelled_top_level_variables_abstain() {
             "set clock_period 2\nproc p {} {global clock_perod; set clock_perod 1}\nputs $clock_perod\n",
             "set clock_period 2\nputs $::clock_perod\n",
             // Guarded, caught, or another interpreter's.
-            "set clock_period 2\nif {[info exists x]} {puts $clock_perod}\n",
+            "set clock_period 2\nif {[info exists clock_perod]} {puts $clock_perod}\n",
+            "set clock_period 2\nif {[info exists $x]} {puts $clock_perod}\n",
             "set clock_period 2\ncatch {puts $clock_perod}\n",
             "set clock_period 2\ninterp eval child {puts $clock_perod}\n",
             // Set only later, only in another scope, or not for sure by

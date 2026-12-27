@@ -36,8 +36,8 @@ use plume_syntax::{
 
 use crate::build::never_run_text;
 use crate::model::{
-    CommandId, FileModel, PossibleCommand, PossibleScript, ScopeId, ScopeKind, Target, VarEvent,
-    VarEventKind, VarShape,
+    CommandId, FileModel, Guard, PossibleCommand, PossibleScript, ScopeId, ScopeKind, Target,
+    VarEvent, VarEventKind, VarShape,
 };
 use crate::names::{is_identifier, var_name_parts};
 use crate::shadow::Shadow;
@@ -131,7 +131,7 @@ struct Flags {
     writes: bool,
     reads: bool,
     class_dependent: bool,
-    guarded: Vec<TextRange>,
+    guarded: Vec<Guard>,
 }
 
 /// A signature command's words, as [`Events::abstains`] reads them.
@@ -467,14 +467,23 @@ impl Events<'_> {
         };
         let (writes, reads) = self.abstains(&call, &path, model.is_proc_like(c.scope));
         self.dynamic(c.scope, writes, reads);
-        let guarded = binding.roles.iter().enumerate().any(|(i, role)| {
-            matches!(
-                role,
-                Role::Arg(ArgType::Expr) | Role::OptionValue(ArgType::Expr)
-            ) && c.words.get(i).is_some_and(|w| self.calls_info_exists(w))
-        });
-        if guarded {
-            self.flags[c.scope].guarded.push(c.node.text_range());
+        let tests: Vec<Option<String>> = binding
+            .roles
+            .iter()
+            .zip(&c.words)
+            .filter(|(role, _)| {
+                matches!(
+                    role,
+                    Role::Arg(ArgType::Expr) | Role::OptionValue(ArgType::Expr)
+                )
+            })
+            .flat_map(|(_, word)| self.tested_names(word))
+            .collect();
+        if !tests.is_empty() {
+            self.flags[c.scope].guarded.push(Guard {
+                range: c.node.text_range(),
+                tested: tests.into_iter().collect(),
+            });
         }
     }
 
@@ -635,9 +644,9 @@ impl Events<'_> {
         Some(sig)
     }
 
-    /// Whether a word has a command substitution that runs `info exists`
-    /// or `array exists`.
-    fn calls_info_exists(&self, word: &SyntaxNode) -> bool {
+    /// The variables that the `info exists` and `array exists` calls in the
+    /// command substitutions of a word test; `None` for a computed name.
+    fn tested_names(&self, word: &SyntaxNode) -> Vec<Option<String>> {
         word.descendants()
             .filter(|n| n.kind() == SyntaxKind::CMD_SUBST)
             .flat_map(|s| {
@@ -651,11 +660,20 @@ impl Events<'_> {
                     .collect::<Vec<_>>()
             })
             .filter_map(|n| self.model.command_at(&n))
-            .any(|id| {
-                self.model.commands[id].target == Target::Signature
-                    && (self.model.commands[id].path == ["info", "exists"]
-                        || self.model.commands[id].path == ["array", "exists"])
+            .map(|id| &self.model.commands[id])
+            .filter(|c| {
+                c.target == Target::Signature
+                    && (c.path == ["info", "exists"] || c.path == ["array", "exists"])
             })
+            .map(|c| {
+                let (word, shape) = (c.words.get(2)?, c.shapes.get(2)?);
+                let Some(name) = shape.value() else {
+                    return keyed_base(word);
+                };
+                let name = name.strip_prefix("::").unwrap_or(name);
+                Some(name.split('(').next().unwrap_or(name).to_owned())
+            })
+            .collect()
     }
 
     /// The flags every scope of a kind gets: a method of a class the file

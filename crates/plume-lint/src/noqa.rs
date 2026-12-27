@@ -36,7 +36,10 @@ impl Cover {
     fn covers(&self, rule: &str) -> bool {
         match self {
             Cover::All => true,
-            Cover::Rules(rules) => rules.iter().any(|r| r == rule),
+            // `misspelled-proc` was `unknown-command` in 0.1.0.
+            Cover::Rules(rules) => rules
+                .iter()
+                .any(|r| r == rule || (r == "unknown-command" && rule == "misspelled-proc")),
         }
     }
 }

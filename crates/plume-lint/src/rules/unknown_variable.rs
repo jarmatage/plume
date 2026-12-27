@@ -1,13 +1,17 @@
 //! `unknown-variable`: a proc, method or lambda body reads a variable that
 //! nothing in it sets, links or declares; and, in a file the workspace
 //! reaches, global or namespace code reads a variable that no visible file
-//! defines. In any other file, global or namespace code reads a
-//! name that is all but one the file sets: a warning, from `standard` on.
+//! defines. In any other file, global or namespace code, and a body in which
+//! plume can't see every variable, reads a name that is all but one of its own:
+//! a warning, from `standard` on.
 
-use plume_analysis::{ScopeKind, VarEvent, VarEventKind};
+use std::collections::HashMap;
+
+use plume_analysis::{Guard, ScopeId, ScopeKind, Target, VarEvent, VarEventKind};
+use plume_syntax::TextSize;
 
 use super::flow::Flow;
-use super::misspelled_variable::{Names, meant};
+use super::misspelled_variable::{Near, meant};
 use super::var_names::{Declared, ScopeNames, classes_by_name, declared, has_definer, scope_names};
 use crate::context::Ctx;
 use crate::{Severity, TCL_GLOBALS};
@@ -27,8 +31,7 @@ pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
     let classes = classes_by_name(model);
     let flow = Flow { model };
-    // The names in the file's text, gathered at their first use.
-    let mut text = None;
+    let unknown_calls = first_unknown_calls(cx);
     for names in scope_names(model) {
         let s = names.scope;
         // Global and namespace code may read what other files set: it is
@@ -36,36 +39,92 @@ pub(crate) fn run(cx: &mut Ctx) {
         // Unknown params and methods of classes plume can't read are
         // dynamic.
         if !model.is_proc_like(s) {
-            global_scope(cx, &flow, &names, &mut text);
-            continue;
-        }
-        if cx.dynamic_writes(s) {
+            global_scope(cx, &flow, &names);
             continue;
         }
         let declared = declared(cx, &classes, s);
+        if cx.dynamic_writes(s) {
+            unseen_writes(cx, &flow, &names, &declared);
+            continue;
+        }
+        let unknown_call = unknown_calls.get(&s);
+        let mut near = None;
         for (name, events) in &names.names {
             if has_definer(&names, &declared, name) {
                 continue;
             }
             for event in events {
-                if event.kind != VarEventKind::Read || guarded(cx, event) {
+                if event.kind != VarEventKind::Read || tested(cx, event) {
                     continue;
                 }
-                report(cx, event, name);
+                // A test of a variable that nothing in the body sets shows that
+                // a command before it does, and it may set others.
+                let unseen = |name: &String| {
+                    !has_definer(&names, &declared, name)
+                        && !provided(cx, name)
+                        && !name.contains("::")
+                };
+                let set_together = guards(cx, event).any(|g| {
+                    unknown_call.is_some_and(|&at| at < g.range.start())
+                        && g.tested.iter().flatten().any(unseen)
+                });
+                if set_together {
+                    misspelled(cx, &flow, &names, &mut near, event);
+                } else {
+                    report(cx, event, name);
+                }
             }
         }
     }
 }
 
-/// The global (scope 0) or namespace scope of `names`: an unguarded read
-/// of a variable that the scope doesn't define, and that Tcl or the settings
+/// Where each scope that asks `info exists` first calls a command that plume
+/// knows nothing about.
+fn first_unknown_calls(cx: &Ctx) -> HashMap<ScopeId, TextSize> {
+    let mut first = HashMap::new();
+    for command in &cx.model.commands {
+        let unknown = match command.target {
+            Target::Dynamic => true,
+            Target::Unknown => command
+                .name
+                .as_deref()
+                .is_none_or(|name| !cx.workspace_knows(command, name)),
+            Target::Signature | Target::Proc(_) => false,
+        };
+        if !cx.model.scopes[command.scope].guarded.is_empty() && unknown {
+            let start = command.node.text_range().start();
+            let at = first.entry(command.scope).or_insert(start);
+            *at = start.min(*at);
+        }
+    }
+    first
+}
+
+/// A proc-like scope where variables may be created that plume can't see: a
+/// read of a variable that nothing in it defines is a warning when the name is
+/// one the scope has, [misspelled](meant).
+fn unseen_writes(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, declared: &Declared) {
+    let mut near = None;
+    for (name, events) in &names.names {
+        if has_definer(names, declared, name) || provided(cx, name) {
+            continue;
+        }
+        for event in events {
+            misspelled(cx, flow, names, &mut near, event);
+        }
+    }
+}
+
+/// The global (scope 0) or namespace scope of `names`: a read of a variable that the scope doesn't define, and that Tcl or the settings
 /// don't provide. It is an error when no visible file defines the variable,
 /// which takes a file whose global facts the workspace knows
 /// ([`FileContext::global_defined`]), and else a warning when the name is
 /// one the file sets, [misspelled](meant).
+/// The error leaves out every read in a command that asks `info exists`: a
+/// tool may set several variables together.
 ///
 /// [`FileContext::global_defined`]: plume_analysis::FileContext::global_defined
-fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option<Names>) {
+fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames) {
     let model = cx.model;
     let s = names.scope;
     let namespace = match &model.scopes[s].kind {
@@ -81,32 +140,48 @@ fn global_scope(cx: &mut Ctx, flow: &Flow, names: &ScopeNames, text: &mut Option
         }
         let unknown = !dynamic && !defined(cx, namespace, name);
         for event in events {
-            // A child interpreter's variables are its own,
-            // and a read whose error is caught is a probe.
-            let foreign = model
-                .commands
-                .get(event.command)
-                .is_some_and(|c| c.placement.foreign);
-            if event.kind != VarEventKind::Read
-                || foreign
-                || guarded(cx, event)
-                || flow.caught(event)
-            {
-                continue;
-            }
-            if unknown {
+            if unknown && may_fail(cx, flow, event) && !guarded(cx, event) {
                 report(cx, event, name);
-            } else if let Some(meant) = meant(cx, names, &mut near, text, event) {
-                cx.report_with_severity(
-                    RULE,
-                    Severity::Warning,
-                    event.range,
-                    format!("can't read \"{name}\": no such variable; did you mean \"{meant}\"?"),
-                    None,
-                );
+            } else {
+                misspelled(cx, flow, names, &mut near, event);
             }
         }
     }
+}
+
+/// Whether `event` is a read in this interpreter whose error nothing catches:
+/// a child interpreter's variables are its own, and a read whose error is
+/// caught is a probe.
+fn may_fail(cx: &Ctx, flow: &Flow, event: &VarEvent) -> bool {
+    let command = cx.model.commands.get(event.command);
+    event.kind == VarEventKind::Read
+        && !command.is_some_and(|c| c.placement.foreign)
+        && !flow.caught(event)
+}
+
+/// Warns of `event` when it reads a variable of the scope of `names` under a
+/// [misspelled](meant) name that nothing asks for.
+fn misspelled<'n>(
+    cx: &mut Ctx,
+    flow: &Flow,
+    names: &ScopeNames<'n>,
+    near: &mut Option<Near<'n>>,
+    event: &VarEvent,
+) {
+    if !may_fail(cx, flow, event) || tested(cx, event) {
+        return;
+    }
+    let Some(meant) = meant(cx, names, near, event) else {
+        return;
+    };
+    let name = &event.name;
+    cx.report_with_severity(
+        RULE,
+        Severity::Warning,
+        event.range,
+        format!("can't read \"{name}\": no such variable; did you mean \"{meant}\"?"),
+        None,
+    );
 }
 
 /// Whether `name` is a variable that Tcl or Tk provides, or a
@@ -146,11 +221,21 @@ fn defined(cx: &Ctx, namespace: &str, name: &str) -> bool {
 
 /// Whether `event` is in a command whose expression calls `info exists`.
 fn guarded(cx: &Ctx, event: &VarEvent) -> bool {
+    guards(cx, event).next().is_some()
+}
+
+/// Whether one of those calls may ask for the variable of `event`.
+fn tested(cx: &Ctx, event: &VarEvent) -> bool {
+    guards(cx, event).any(|g| g.covers(&event.name))
+}
+
+/// The commands around `event` whose expression calls `info exists`.
+fn guards<'c>(cx: &Ctx<'c>, event: &VarEvent) -> impl Iterator<Item = &'c Guard> {
     let start = event.range.start();
     cx.model.scopes[event.scope]
         .guarded
         .iter()
-        .any(|g| g.start() <= start && start < g.end())
+        .filter(move |g| g.range.start() <= start && start < g.range.end())
 }
 
 fn report(cx: &mut Ctx, event: &VarEvent, name: &str) {
