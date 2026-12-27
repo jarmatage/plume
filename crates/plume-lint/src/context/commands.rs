@@ -45,6 +45,22 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// Whether the proc that command `id` calls is the one plume took for it: a
+    /// proc of the file, or the only one of the other files.
+    pub(super) fn proc_call(&self, id: CommandId) -> Result<(), Doubt> {
+        let command = &self.model.commands[id];
+        if command.target == Target::Unknown {
+            self.here(id)?;
+            return self.code(id);
+        }
+        // Every visible definition must agree, the file's own
+        // included, and the one Tcl runs must be the file's.
+        match &*self.workspace_proc(command) {
+            Resolved::Nothing | Resolved::Proc { in_file: true, .. } => Ok(()),
+            _ => Err(Doubt::OtherDefinition),
+        }
+    }
+
     pub(super) fn unknown_function(&self, id: CommandId, name: &str) -> Result<(), Doubt> {
         if self.may_define_function(&self.model.commands[id], name) {
             return Err(Doubt::FunctionDefined);
@@ -72,7 +88,7 @@ impl Ctx<'_> {
 
     /// Whether nothing makes every command valid, in the file or in one that
     /// it sees.
-    fn unhandled(&self) -> Result<(), Doubt> {
+    pub(super) fn unhandled(&self) -> Result<(), Doubt> {
         if let Some(handler) = self.command_facts().unknown_handler {
             return Err(Doubt::UnknownHandler(Some(handler)));
         }
@@ -165,7 +181,7 @@ impl Ctx<'_> {
     }
 
     /// Whether command `id` is code and not data.
-    fn code(&self, id: CommandId) -> Result<(), Doubt> {
+    pub(super) fn code(&self, id: CommandId) -> Result<(), Doubt> {
         let holder = self.data_of(&self.model.commands[id]);
         holder.map_or(Ok(()), |holder| Err(Doubt::Data(holder)))
     }

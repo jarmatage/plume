@@ -5,14 +5,15 @@
 //! that a setting names a variable, is none: then there is no mistake, and the
 //! rule doesn't get this far.
 
-use plume_analysis::CommandId;
+use plume_analysis::{CommandId, ProcId};
 use plume_syntax::TextRange;
 
 use super::Ctx;
+use super::methods::Called;
 use crate::{Fix, Quiet, Severity};
 
 /// What a finding takes for granted. A rule makes one and asks [`Ctx::sure`].
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub(crate) enum Claim<'c> {
     /// The command is the bundled one of its name.
     Bundled(CommandId),
@@ -25,6 +26,17 @@ pub(crate) enum Claim<'c> {
     /// The same, and the math function that an expression of the command calls
     /// is the bundled one.
     FunctionCall(CommandId, &'c str),
+    /// The proc that the command calls is the one plume took for it.
+    ProcCall(CommandId),
+    /// The method or constructor that the command calls is one of the classes
+    /// plume took for the object's.
+    MethodCall(&'c Called),
+    /// The proc is defined whenever the file is loaded.
+    Redefinition(ProcId),
+    /// The same, and no `return` ends the file before.
+    BuiltinRedefinition(ProcId),
+    /// Nothing loads the package of the proc that the command calls before it.
+    BeforeRequire(CommandId),
     /// Nothing defines the math function that an expression of the command
     /// calls.
     UnknownFunction(CommandId, &'c str),
@@ -70,6 +82,26 @@ doubts! {
     Data(CommandId) = "data",
     /// This command catches the error.
     Caught(CommandId) = "caught",
+    /// Another file defines the proc too.
+    OtherDefinition = "other-definition",
+    /// This command runs in another interpreter.
+    OtherInterpreter(CommandId) = "other-interpreter",
+    /// A `{*}` gives the call words plume can't see.
+    ExpandedWords = "expanded-words",
+    /// Some part of the class isn't visible.
+    ClassIncomplete = "class-incomplete",
+    /// The class, or an object that may be this one, has methods of its own.
+    OwnMethods = "own-methods",
+    /// The variable may hold another object than the one the scope gives it.
+    Retyped = "retyped",
+    /// The name of the class or object may be another command's.
+    OtherCommand = "other-command",
+    /// This command only runs when one around it lets it.
+    Conditional(CommandId) = "conditional",
+    /// The script of the file may end at this command.
+    AfterReturn(CommandId) = "after-return",
+    /// This code may load any package; without a range, that of another file.
+    AnythingLoaded(Option<TextRange>) = "anything-loaded",
     /// This command makes every call valid, or defines a command under a name
     /// plume can't read; without one, a command of another file.
     UnknownHandler(Option<CommandId>) = "unknown-handler",
@@ -91,6 +123,11 @@ impl Ctx<'_> {
             Claim::Subcommand(id) => self.subcommand(id),
             Claim::Argument(id) => self.argument(id),
             Claim::FunctionCall(id, name) => self.function_call(id, name),
+            Claim::ProcCall(id) => self.proc_call(id),
+            Claim::MethodCall(called) => called.sure(),
+            Claim::Redefinition(id) => self.unconditional(self.model.procs[id].command),
+            Claim::BuiltinRedefinition(id) => self.loaded_as_far_as(self.model.procs[id].command),
+            Claim::BeforeRequire(id) => self.before_require(id),
             Claim::UnknownFunction(id, name) => self.unknown_function(id, name),
             Claim::UnknownCommand(id) => self.unknown_command(id),
             Claim::MisspelledCommand(id) => self.misspelled_command(id),
@@ -187,6 +224,32 @@ impl Ctx<'_> {
                     self.line_of(id)
                 )
             }
+            Doubt::OtherDefinition => "another file defines the proc too".to_owned(),
+            Doubt::OtherInterpreter(id) => self.why_foreign(id),
+            Doubt::ExpandedWords => {
+                "a \"{*}\" gives the call words that plume can't see".to_owned()
+            }
+            Doubt::ClassIncomplete => "plume doesn't see the whole class".to_owned(),
+            Doubt::OwnMethods => {
+                "a script gives the class or an object methods of its own".to_owned()
+            }
+            Doubt::Retyped => "other code may set the variable to another object".to_owned(),
+            Doubt::OtherCommand => {
+                "a proc or another command may have the name of the class or object".to_owned()
+            }
+            Doubt::Conditional(id) => self.why_conditional(id),
+            Doubt::AfterReturn(id) => {
+                format!(
+                    "the file may end at the \"return\" on line {}",
+                    self.line_of(id)
+                )
+            }
+            Doubt::AnythingLoaded(Some(range)) => {
+                format!("line {} may load any package", self.line(range))
+            }
+            Doubt::AnythingLoaded(None) => {
+                "a file that loads this one may load any package before".to_owned()
+            }
             Doubt::UnknownHandler(Some(id)) => {
                 format!("line {} may make any command valid", self.line_of(id))
             }
@@ -205,7 +268,7 @@ impl Ctx<'_> {
     }
 
     /// The name of command `id`, in quotes.
-    fn called(&self, id: CommandId) -> String {
+    pub(super) fn called(&self, id: CommandId) -> String {
         match &self.model.commands[id].name {
             Some(name) => format!("\"{name}\""),
             None => "a computed command".to_owned(),

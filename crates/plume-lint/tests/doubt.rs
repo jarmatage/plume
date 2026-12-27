@@ -45,6 +45,12 @@ const fn row(
     }
 }
 
+/// A script that calls what `b.tcl` defines.
+const SOURCED: &str = concat!(
+    "source [file join [file dirname [info script]] b.tcl]\n",
+    "f 1\n"
+);
+
 const SOURCE_B: &str = "source [file join [file dirname [info script]] b.tcl]\n";
 
 const COMMANDS: &[Row] = &[
@@ -318,7 +324,277 @@ const NAMES: &[Row] = &[
     ),
 ];
 
-const TABLES: &[&[Row]] = &[COMMANDS, NAMES];
+const CALLS: &[Row] = &[
+    row(
+        "other-definition",
+        "command-args",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "proc f {a} {}\nf 1 2\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc f {a b} {}\n"),
+        ],
+        "3:1 wrong # args: should be \"f a\" (another file defines the proc too)",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "proc f {a} {}\nf 1 2\n"
+                ),
+            ),
+            ("/w/b.tcl", ""),
+        ],
+    ),
+    row(
+        "other-interpreter",
+        "command-args",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "interp eval $i {\n    f 1 2\n}\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc f {a} {}\n"),
+        ],
+        "3:5 wrong # args: should be \"f a\" (line 2 runs it in another interpreter)",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "interp eval {} {\n    f 1 2\n}\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc f {a} {}\n"),
+        ],
+    ),
+    row(
+        "data",
+        "command-args",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "if 1 {\n    f 1 2\n}\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc if {args} {}\nproc f {a} {}\n"),
+        ],
+        "3:5 wrong # args: should be \"f a\" (it is in an argument of \"if\" on line 2, which may not run it)",
+        &[
+            (
+                "/w/a.tcl",
+                concat!(
+                    "source [file join [file dirname [info script]] b.tcl]\n",
+                    "if 1 {\n    f 1 2\n}\n"
+                ),
+            ),
+            ("/w/b.tcl", "proc f {a} {}\n"),
+        ],
+    ),
+    row(
+        "expanded-words",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nset o [C new]\n$o zap {*}$l\n",
+        )],
+        "3:4 unknown method \"zap\" for class \"C\" (a \"{*}\" gives the call words that plume can't see)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nset o [C new]\n$o zap $l\n",
+        )],
+    ),
+    row(
+        "class-incomplete",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {superclass $p}\nproc p {} {\n    set o [C new]\n    $o zap\n}\n",
+        )],
+        "4:8 unknown method \"zap\" for class \"C\" (plume doesn't see the whole class)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {}\nproc p {} {\n    set o [C new]\n    $o zap\n}\n",
+        )],
+    ),
+    row(
+        "own-methods",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nC create obj\noo::objdefine obj method x {} {}\nproc p {} {\n    set o [C new]\n    $o zap\n}\n",
+        )],
+        "6:8 unknown method \"zap\" for class \"C\" (a script gives the class or an object methods of its own)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nC create obj\nproc p {} {\n    set o [C new]\n    $o zap\n}\n",
+        )],
+    ),
+    row(
+        "retyped",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nproc reset {} {global o; set o 1}\nset o [C new]\n$o zap\n",
+        )],
+        "4:4 unknown method \"zap\" for class \"C\" (other code may set the variable to another object)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nset o [C new]\n$o zap\n",
+        )],
+    ),
+    row(
+        "retyped",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method run {s} {uplevel 1 $s}}\nset o [C new]\n$o run $s\n$o zap\n",
+        )],
+        "4:4 unknown method \"zap\" for class \"C\" (other code may set the variable to another object)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method run {s} {list $s}}\nset o [C new]\n$o zap\n",
+        )],
+    ),
+    row(
+        "other-command",
+        "command-args",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {constructor {a} {list $a}}\nrename D C\nC new\n",
+        )],
+        "3:1 wrong # args: should be \"C new a\" (a proc or another command may have the name of the class or object)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {constructor {a} {list $a}}\nC new\n",
+        )],
+    ),
+    row(
+        "unknown-handler",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nproc $n {} {}\nproc p {} {\n    set o [C new]\n    $o zap\n}\n",
+        )],
+        "5:8 unknown method \"zap\" for class \"C\" (line 2 may make any command valid)",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {}}\nproc p {} {\n    set o [C new]\n    $o zap\n}\n",
+        )],
+    ),
+    row(
+        "replaced",
+        "unknown-method",
+        &[(
+            "/w/a.tcl",
+            "oo::class create C {method m {} {my zap}}\ninterp alias {} my {} log\n",
+        )],
+        "1:37 unknown method \"zap\" for class \"C\" (line 2 may give the name \"my\" to another command)",
+        &[("/w/a.tcl", "oo::class create C {method m {} {my zap}}\n")],
+    ),
+    row(
+        "conditional",
+        "redefined-builtin",
+        &[("/w/a.tcl", "if {$x} {\n    proc puts {args} {}\n}\n")],
+        "2:10 proc redefines the known command \"puts\" (it is in \"if\" on line 1, and may not run)",
+        &[("/w/a.tcl", "proc puts {args} {}\n")],
+    ),
+    row(
+        "conditional",
+        "proc-redefined",
+        &[(
+            "/w/a.tcl",
+            "proc f {a} {}\nif {$x} {\n    proc f {a b} {}\n}\n",
+        )],
+        "3:10 proc \"f\" is redefined with different parameters (first defined on line 1) (it is in \"if\" on line 2, and may not run)",
+        &[("/w/a.tcl", "proc f {a} {}\nproc f {a b} {}\n")],
+    ),
+    row(
+        "after-return",
+        "redefined-builtin",
+        &[("/w/a.tcl", "if {$x} return\nproc puts {args} {}\n")],
+        "2:6 proc redefines the known command \"puts\" (the file may end at the \"return\" on line 1)",
+        &[("/w/a.tcl", "proc puts {args} {}\n")],
+    ),
+    row(
+        "conditional",
+        "command-before-require",
+        &[
+            ("/w/a.tcl", "if {$x} {foo::run}\npackage require foo\n"),
+            (
+                "/w/foo/pkgIndex.tcl",
+                "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+            ),
+            ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+        ],
+        "1:10 \"foo::run\" is a command of package \"foo\", which is required later (line 2) (it is in \"if\" on line 1, and may not run)",
+        &[
+            ("/w/a.tcl", "foo::run\npackage require foo\n"),
+            (
+                "/w/foo/pkgIndex.tcl",
+                "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+            ),
+            ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+        ],
+    ),
+    row(
+        "anything-loaded",
+        "command-before-require",
+        &[
+            ("/w/a.tcl", "eval $x; foo::run\npackage require foo\n"),
+            (
+                "/w/foo/pkgIndex.tcl",
+                "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+            ),
+            ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+        ],
+        "1:10 \"foo::run\" is a command of package \"foo\", which is required later (line 2) (line 1 may load any package)",
+        &[
+            ("/w/a.tcl", "foo::run\npackage require foo\n"),
+            (
+                "/w/foo/pkgIndex.tcl",
+                "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+            ),
+            ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+        ],
+    ),
+    row(
+        "anything-loaded",
+        "command-before-require",
+        &[
+            ("/w/a.tcl", "foo::run\npackage require foo\n"),
+            (
+                "/w/foo/pkgIndex.tcl",
+                "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+            ),
+            ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+            (
+                "/w/main.tcl",
+                "eval $x\nsource [file join [file dirname [info script]] a.tcl]\n",
+            ),
+        ],
+        "1:1 \"foo::run\" is a command of package \"foo\", which is required later (line 2) (a file that loads this one may load any package before)",
+        &[
+            ("/w/a.tcl", "foo::run\npackage require foo\n"),
+            (
+                "/w/foo/pkgIndex.tcl",
+                "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+            ),
+            ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+        ],
+    ),
+];
+
+const TABLES: &[&[Row]] = &[COMMANDS, NAMES, CALLS];
 
 fn context(files: &[(&str, &str)]) -> FileContext {
     let paths: Vec<PathBuf> = files.iter().map(|(path, _)| PathBuf::from(path)).collect();
@@ -373,6 +649,48 @@ fn each_reason() {
         })
         .collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// What plume knows to be right is no doubt: a call of a proc of another file, a
+/// package that is required before, a proc that takes the arguments.
+#[test]
+fn what_is_known_gives_no_reason() {
+    for (rule, files) in [
+        (
+            "unknown-command",
+            &[
+                ("/w/a.tcl", SOURCED),
+                ("/w/b.tcl", "proc f {a} {}\nload x.so\n"),
+            ][..],
+        ),
+        (
+            "command-before-require",
+            &[
+                (
+                    "/w/a.tcl",
+                    "package require foo\neval $x\nfoo::run\npackage require foo\n",
+                ),
+                (
+                    "/w/foo/pkgIndex.tcl",
+                    "package ifneeded foo 1.3 [list source [file join $dir foo.tcl]]\n",
+                ),
+                ("/w/foo/foo.tcl", "proc foo::run {} {}\n"),
+            ],
+        ),
+        (
+            "command-args",
+            &[(
+                "/w/a.tcl",
+                "interp eval $i {f 1}\ncatch {puts a}\nproc f {a} {}\n",
+            )],
+        ),
+        (
+            "redefined-builtin",
+            &[("/w/a.tcl", "if {$x} {proc f {} {}}\n")],
+        ),
+    ] {
+        assert_eq!(explained(files, rule).quiet, [], "{rule}");
+    }
 }
 
 /// What a mode doesn't report isn't explained: in `standard`, the commands of a

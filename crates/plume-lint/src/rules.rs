@@ -14,7 +14,6 @@ mod expr_syntax;
 pub(crate) mod flow;
 mod line_length;
 mod literal_args;
-pub(crate) mod methods;
 mod misplaced_comment;
 mod missing_dollar;
 mod misspelled_global;

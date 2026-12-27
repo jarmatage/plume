@@ -7,10 +7,15 @@
 
 mod commands;
 mod doubt;
+mod methods;
+mod runs;
 mod variables;
 
 pub use doubt::DOUBTS;
 pub(crate) use doubt::{Claim, Doubt};
+pub(crate) use methods::Call;
+
+use methods::MethodFacts;
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -23,7 +28,6 @@ use plume_analysis::{
 use plume_signatures::Registry;
 use plume_syntax::{Dialect, LineIndex, SyntaxNode, TextRange, WordShape};
 
-use crate::rules::methods::MethodFacts;
 use crate::rules::near_miss::Names;
 use crate::rules::rule;
 use crate::rules::unknown_command::{Unknown, unknown_names};
@@ -51,9 +55,12 @@ pub(crate) struct Ctx<'a> {
     unread_code: OnceCell<bool>,
     /// [`Ctx::computed_command_names`], found at its first use.
     computed_names: OnceCell<bool>,
-    /// What [`methods`](crate::rules::methods) asks of every command of a
-    /// scope, gathered at its first use.
-    pub(crate) method_facts: MethodFacts<'a>,
+    /// What [`Ctx::method_call`] asks of every command of a scope, gathered at
+    /// its first use.
+    method_facts: MethodFacts<'a>,
+    /// The first command that may end the file's script early, found at its
+    /// first use.
+    early_return: OnceCell<Option<CommandId>>,
     /// What [`Ctx::workspace_proc`] found, by namespace and then name: a
     /// generated file calls a few procs tens of thousands of times.
     procs: RefCell<HashMap<String, HashMap<String, Rc<Resolved>>>>,
@@ -104,6 +111,7 @@ impl<'a> Ctx<'a> {
             unread_code: OnceCell::new(),
             computed_names: OnceCell::new(),
             method_facts: MethodFacts::default(),
+            early_return: OnceCell::new(),
             procs: RefCell::default(),
             no_proc: Rc::new(Resolved::Nothing),
             names: OnceCell::new(),
