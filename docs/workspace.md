@@ -367,7 +367,8 @@ known-globals = ["synopsys_program_name", "search_path", "design_name"]
 ## When plume stays quiet
 
 plume would rather miss a mistake than report working code. These are the
-places where it stops checking, and what it stops.
+places where it stops checking, and what it stops. `plume check --explain-quiet`
+prints [which of them silenced a rule](linter.md), and where.
 
 ### Paths and packages
 

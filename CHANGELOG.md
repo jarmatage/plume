@@ -10,6 +10,8 @@ version may change the rules, the formatting or the configuration.
   pass `--format concise`**, which prints one line for each finding,
   `PATH:LINE:COL: SEVERITY: RULE MESSAGE`; the severity is new there too.
 - `plume check --format github` prints annotations for a pull request.
+- `plume check --explain-quiet` prints where a rule found something that it isn't
+  sure of, and why.
 - `misspelled-proc`, a new rule that is on in `standard`, warns of a call that is
   one slip away from a proc of the project. A `noqa` of `unknown-command` covers
   it, but `ignore = ["unknown-command"]` doesn't.

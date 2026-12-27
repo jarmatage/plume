@@ -37,6 +37,9 @@ an edit, so an editor and the command line agree.
   a fact, such as a path built at run time, it abstains. Much of the analysis
   records what is *not* known; [the workspace](workspace.md#when-plume-stays-quiet)
   lists the cases.
+- **A rule finds a mistake first, and asks last whether plume can be sure of it.**
+  It makes a `Claim`, and only `plume-lint`'s `context/` knows what may cast doubt
+  on one, so that `--explain-quiet` can give the reason.
 - **`plume check` never runs the code it reads.** It only asks a Tcl interpreter
   for its package path.
 - **Only the `plume` crate touches the file system.** The analysis goes through

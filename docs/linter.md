@@ -5,7 +5,7 @@ plume check [PATHS...] [--format text|concise|github|json]
             [--mode minimal|standard|strict] [--select RULES] [--ignore RULES]
             [--fix] [--unsafe-fixes] [--diff]
             [--config FILE] [--signatures FILE]... [--jobs N] [--force-exclude]
-            [--no-cache]
+            [--no-cache] [--explain-quiet]
 plume check - [--stdin-filename PATH]
 ```
 
@@ -70,6 +70,21 @@ error (a missing file, a bad config or signature file, invalid usage).
   `PATH:LINE:COL: SEVERITY: RULE MESSAGE`, for scripts and for editors that
   read a compiler's output, and the line that counts them. A line break in a
   message is written `\n`.
+- **Why nothing was reported:** `--explain-quiet` prints, after the findings, one
+  line for each place where a rule found something but isn't sure of it, with the
+  reason:
+
+  ```text
+  flow/a.tcl:4:10: quiet: unknown-variable can't read "x": no such variable (line 3 runs a script that plume can't read)
+  ```
+
+  The line in the reason is one of the same file; a cause in another file is
+  given without its place. Only what the mode would report is listed. It works
+  with `--format text` and `concise`, and changes neither the findings nor the
+  exit code. `package-not-found` and `source-not-found` can't be explained, and
+  neither can the cases where a rule doesn't look for a mistake at all: those
+  are in [the rule catalog](rules.md) and under [when plume stays
+  quiet](workspace.md#when-plume-stays-quiet).
 - **GitHub Actions:** `--format github` prints annotations, which GitHub shows
   at their lines in a pull request (ten errors and ten warnings of a step at
   most). In a workflow that has installed plume:

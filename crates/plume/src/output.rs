@@ -30,6 +30,17 @@ pub struct Finding {
     pub excerpt: Option<Excerpt>,
 }
 
+/// A place where a rule found something that it isn't sure of.
+pub struct QuietPlace {
+    pub path: String,
+    pub start: (u32, u32),
+    pub rule: &'static str,
+    /// What the finding would say.
+    pub message: String,
+    /// Why it isn't reported.
+    pub reason: String,
+}
+
 /// The path of a finding in stdin without a name.
 const STDIN: &str = "-";
 
@@ -237,6 +248,23 @@ fn render_concise(findings: &[Finding]) -> String {
         out.push('\n');
     }
     summary_line(&mut out, findings);
+    out
+}
+
+/// One line for each place where a rule stayed quiet,
+/// `PATH:LINE:COL: quiet: RULE MESSAGE (REASON)`.
+pub fn render_quiet(places: &[QuietPlace]) -> String {
+    let mut out = String::new();
+    for q in places {
+        let line = format!(
+            "{}:{}:{}: quiet: {} {} ({})",
+            q.path, q.start.0, q.start.1, q.rule, q.message, q.reason
+        );
+        // A usage message may have several lines.
+        let line = line.replace('\n', "\\n");
+        out.extend(line.chars().map(printable));
+        out.push('\n');
+    }
     out
 }
 
