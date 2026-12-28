@@ -15,6 +15,10 @@ paths:
   four runs each (one binary has given 4.3 to 5.1 s).
 - A new way for a file to load another in `summary/` must also be spelled by
   `may_link` (`workspace/defer.rs`), or `check` silently skips the file.
+- After a change to `may_link` or `may_redefine` (`workspace/defer.rs`), compare
+  `check .` of the build before and after on mutated copies of the test
+  fixtures. A text they miss gets no summary, which gives false errors in the
+  files that see it, and neither the generated trees nor the corpus shows one.
 - A new linking fact in a `FileSummary` must be added to the in-place rule
   (`Graph::patch`, `moves()`), or the graph goes stale after an edit; only the
   proptest in `crates/plume-lint/tests/update.rs` catches it.
