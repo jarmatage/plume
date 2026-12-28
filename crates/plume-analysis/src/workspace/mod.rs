@@ -7,6 +7,7 @@ mod defer;
 mod graph;
 mod host;
 mod packages;
+mod parses;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::num::NonZeroUsize;
@@ -24,6 +25,7 @@ use crate::paths::normalize_path;
 use crate::summary::{FileSummary, ProcSummary, Require, SourceTarget};
 use graph::{EdgeKind, Graph};
 use packages::PackageSearch;
+use parses::Parses;
 
 use cache::{Setting, summary_of};
 pub use cache::{SummaryCache, may_provide};
@@ -100,6 +102,9 @@ pub struct Workspace {
     /// stand alone: no file reaches them and they reach none. Whoever checks
     /// one analyzes it anyway, and gives it to [`Workspace::context_of`].
     alone: HashMap<FileId, Setting>,
+    /// The parses of checked files that the build made, for whoever checks
+    /// them.
+    parses: Option<Arc<Parses>>,
 }
 
 /// The files and options of a build, normalized and without repeats.
@@ -164,6 +169,7 @@ impl Workspace {
         checked: Option<&[PathBuf]>,
     ) -> Workspace {
         cache.begin();
+        cache.parses = checked.map(|checked| Arc::new(Parses::of(checked)));
         // Which names are bundled is the same in every registry.
         let registry = match (checked, inputs.files.first()) {
             (Some(_), Some(file)) => Some(host.registry(file)),
@@ -211,6 +217,7 @@ impl Workspace {
             loads,
             inputs: checked.is_none().then_some(inputs),
             alone,
+            parses: cache.parses.take(),
         }
     }
 
@@ -348,6 +355,23 @@ impl Workspace {
             }
             _ => FileContext::standalone(),
         }
+    }
+
+    /// The analysis of the checked file at `path`, whose text is `text`,
+    /// without a BOM and with normalized line endings. It isn't parsed again
+    /// if the build made and kept that parse, which is given once.
+    #[must_use]
+    pub fn analyzed(&self, path: &Path, text: &str, registry: &Registry) -> Analyzed {
+        let kept = self.parses.as_ref();
+        match kept.and_then(|kept| kept.take(&normalize_path(path), text, registry)) {
+            Some(parsed) => Analyzed::of(parsed, text, registry),
+            None => Analyzed::new(text, registry),
+        }
+    }
+
+    /// How many parses the build kept that nobody has taken.
+    pub(crate) fn parses_kept(&self) -> usize {
+        self.parses.as_ref().map_or(0, |parses| parses.len())
     }
 
     /// [`Workspace::context`] of a file the caller has analyzed, which must be

@@ -469,15 +469,19 @@ pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
 
 /// The analysis of the checked file at `path`, whose text is `text` (without a
 /// BOM, its line endings normalized), and what it sees of `workspace`. It is
-/// analyzed once if it stands alone there, since the build then left it.
+/// analyzed once if it stands alone there, since the build then left it, and
+/// parsed once if the build kept its parse.
 pub fn read_for_lint(
     workspace: Option<&Workspace>,
     path: &Path,
     registry: &Registry,
     text: &str,
 ) -> (Analyzed, FileContext) {
-    let file = Analyzed::new(text, registry);
-    let context = workspace.map_or_else(FileContext::standalone, |w| w.context_of(path, &file));
+    let Some(workspace) = workspace else {
+        return (Analyzed::new(text, registry), FileContext::standalone());
+    };
+    let file = workspace.analyzed(path, text, registry);
+    let context = workspace.context_of(path, &file);
     (file, context)
 }
 

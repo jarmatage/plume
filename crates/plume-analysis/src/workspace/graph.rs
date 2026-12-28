@@ -682,7 +682,7 @@ fn from_real_directory(host: &mut dyn WorkspaceHost, path: &Path) -> Option<File
     let real = host.real_path(dir).filter(|real| real != dir)?;
     let moved = real.join(path.file_name()?);
     let text = host.read(path)?;
-    Some(summary_from(&moved, &text, &Setting::of(host, path)))
+    Some(summary_from(&moved, &text, &Setting::of(host, path), None))
 }
 
 /// Whether the `source` is in an `ifneeded` script of its file.

@@ -35,6 +35,12 @@ pub fn tables_built(workspace: &Workspace) -> usize {
     workspace.tables_built()
 }
 
+/// How many parses the build of `workspace` kept that nobody has taken.
+#[must_use]
+pub fn parses_kept(workspace: &Workspace) -> usize {
+    workspace.parses_kept()
+}
+
 /// The summary `workspace` holds of a workspace or external file.
 #[must_use]
 pub fn summary_of<'a>(workspace: &'a Workspace, path: &Path) -> Option<&'a FileSummary> {

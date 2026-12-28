@@ -13,6 +13,7 @@ use plume_signatures::Registry;
 use plume_syntax::{normalize_line_endings, split_bom};
 
 use super::host::{Source, WorkspaceHost};
+use super::parses::Parses;
 use crate::build::Analyzed;
 use crate::summary::{FileSummary, summarize};
 
@@ -116,6 +117,8 @@ pub struct SummaryCache {
     below: HashMap<PathBuf, (Vec<PathBuf>, bool)>,
     /// The ignored files it read and found nothing to summarize in.
     passed_over: HashSet<PathBuf>,
+    /// Where the build under way keeps parses, if it does.
+    pub(super) parses: Option<Arc<Parses>>,
 }
 
 /// Whether an ignored file with this text may say where packages are, by an
@@ -344,14 +347,16 @@ impl SummaryCache {
                 // more is more memory held.
                 if !here && busy >= workers && workers < jobs_allowed {
                     let (queue, done) = (Arc::clone(&queue), done.clone());
+                    let parses = self.parses.clone();
                     let started = thread::Builder::new()
                         .stack_size(WORKER_STACK)
-                        .spawn_scoped(scope, move || work(paths, &queue, &done));
+                        .spawn_scoped(scope, move || work(paths, &queue, &done, parses.as_deref()));
                     workers += usize::from(started.is_ok());
                     self.workers += usize::from(started.is_ok());
                 }
                 if here || workers == 0 {
-                    let summary = summary_from(path, &job.text, &job.setting);
+                    let parses = self.parses.as_deref();
+                    let summary = summary_from(path, &job.text, &job.setting, parses);
                     summaries[at] = Some(self.keep(host, path, job, summary));
                     continue;
                 }
@@ -400,7 +405,7 @@ impl SummaryCache {
         if let Some(summary) = job.source(path).and_then(|s| host.stored(&s)) {
             return self.hold(path, job, summary);
         }
-        let summary = summary_from(path, &job.text, &job.setting);
+        let summary = summary_from(path, &job.text, &job.setting, self.parses.as_deref());
         self.keep(host, path, job, summary)
     }
 
@@ -473,7 +478,12 @@ impl SummaryCache {
 }
 
 /// Summarizes the jobs of `queue` until it closes.
-fn work(paths: &[PathBuf], queue: &Mutex<Receiver<Job>>, done: &Sender<Done>) {
+fn work(
+    paths: &[PathBuf],
+    queue: &Mutex<Receiver<Job>>,
+    done: &Sender<Done>,
+    parses: Option<&Parses>,
+) {
     loop {
         // The lock is held while waiting, not while summarizing.
         let job = queue.lock().unwrap_or_else(PoisonError::into_inner).recv();
@@ -484,7 +494,7 @@ fn work(paths: &[PathBuf], queue: &Mutex<Receiver<Job>>, done: &Sender<Done>) {
         // The panic is handed on: a worker that just died would leave the
         // caller waiting for room that never comes.
         let result = catch_unwind(AssertUnwindSafe(|| {
-            let summary = summary_from(&paths[job.at], &job.text, &job.setting);
+            let summary = summary_from(&paths[job.at], &job.text, &job.setting, parses);
             (summary, job)
         }));
         if done.send(Done { at, bytes, result }).is_err() {
@@ -493,12 +503,23 @@ fn work(paths: &[PathBuf], queue: &Mutex<Receiver<Job>>, done: &Sender<Done>) {
     }
 }
 
-/// The summary of the file at `path` whose text is `text` as the host gave it.
-pub(super) fn summary_from(path: &Path, text: &str, setting: &Setting) -> FileSummary {
+/// The summary of the file at `path` whose text is `text` as the host gave it;
+/// its parse goes to `parses`.
+pub(super) fn summary_from(
+    path: &Path,
+    text: &str,
+    setting: &Setting,
+    parses: Option<&Parses>,
+) -> FileSummary {
     let registry = &setting.registry;
     let (_, text) = split_bom(text);
     let text = normalize_line_endings(text);
-    summary_of(path, &Analyzed::new(&text, registry), setting)
+    let file = Analyzed::new(&text, registry);
+    let summary = summary_of(path, &file, setting);
+    if let Some(parses) = parses {
+        parses.keep(path, text.len(), registry, file.parsed);
+    }
+    summary
 }
 
 /// The summary of the file at `path`, analyzed with the registry of `setting`.

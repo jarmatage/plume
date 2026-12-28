@@ -49,7 +49,11 @@ impl Analyzed {
     /// Parses and analyzes `text`.
     #[must_use]
     pub fn new(text: &str, registry: &Registry) -> Analyzed {
-        let parsed = parse_source(text, registry);
+        Analyzed::of(parse_source(text, registry), text, registry)
+    }
+
+    /// Analyzes `parsed`, which `text` gives with `registry`.
+    pub(crate) fn of(parsed: Parsed, text: &str, registry: &Registry) -> Analyzed {
         let model = analyze_text(&parsed, text, registry);
         Analyzed { parsed, model }
     }
