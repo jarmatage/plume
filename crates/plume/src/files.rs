@@ -11,6 +11,9 @@ use crate::settings::Session;
 pub struct Walk {
     /// The files to check, sorted.
     pub files: Vec<PathBuf>,
+    /// Those of `files` that are symlinks a walk came to, not ones named on
+    /// the command line. They are read, but never written through.
+    pub links: HashSet<PathBuf>,
     /// The error messages.
     pub errors: Vec<String>,
     /// The files and directories a `.gitignore` left out, absolute.
@@ -29,7 +32,7 @@ pub struct Walk {
 /// command line are matched against `exclude` and `.gitignore`, so naming
 /// an excluded or ignored directory walks it. A directory whose config is broken isn't entered;
 /// its error is reported once. A file reached twice is kept once, under the
-/// first path it was reached by.
+/// first path it was reached by that isn't a link of a walk.
 pub fn collect_files(paths: &[PathBuf], session: &mut Session) -> Walk {
     let mut walking = Walking::new(paths.to_vec());
     while walking.step(session) {}
@@ -113,6 +116,8 @@ pub struct Walking {
     under: Option<(walkdir::IntoIter, PathBuf)>,
     /// The errors of configs met in the walk under way.
     config_errors: Vec<String>,
+    /// The files among the paths.
+    named: HashSet<PathBuf>,
     walk: Walk,
 }
 
@@ -122,6 +127,7 @@ impl Walking {
             roots: paths.into_iter(),
             under: None,
             config_errors: Vec::new(),
+            named: HashSet::new(),
             walk: Walk::default(),
         }
     }
@@ -148,6 +154,9 @@ impl Walking {
                         walker.skip_current_dir();
                     }
                 } else if entry.path().is_file() {
+                    if entry.depth() > 0 && entry.path_is_symlink() {
+                        self.walk.links.insert(entry.path().to_owned());
+                    }
                     self.walk.files.push(entry.into_path());
                 }
             }
@@ -175,6 +184,7 @@ impl Walking {
             return false;
         };
         if root.is_file() {
+            self.named.insert(root.clone());
             self.walk.files.push(root);
         } else if root.is_dir() {
             let top = session.absolute(&root);
@@ -190,6 +200,8 @@ impl Walking {
     /// What was found.
     pub fn finish(self, session: &Session) -> Walk {
         let mut walk = self.walk;
+        walk.links.retain(|link| !self.named.contains(link));
+        walk.files.sort_by_key(|file| walk.links.contains(file));
         let mut seen = HashSet::new();
         walk.files.retain(|f| {
             let key = std::fs::canonicalize(f).unwrap_or_else(|_| session.absolute(f));

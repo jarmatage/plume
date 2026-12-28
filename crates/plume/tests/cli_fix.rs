@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::SystemTime;
@@ -276,6 +276,37 @@ fn a_file_that_cannot_be_written_is_reported_as_it_is() {
     );
     assert!(err.starts_with("plume: error: a.tcl: "), "{err}");
     assert!(!err.contains("Fixed"), "{err}");
+}
+
+/// What a walk reaches through a link is reported and not changed: a link in
+/// a cloned project may lead to any file of its user. A link that is named is
+/// written through, and a file of the walk is fixed though a link to it comes
+/// first.
+#[test]
+fn a_link_that_a_walk_found_is_not_written_through() {
+    let d = setup(&[("out.tcl", b"set x 1 \n")]);
+    let proj = d.path().join("proj");
+    fs::create_dir(&proj).unwrap();
+    fs::write(proj.join("own.tcl"), b"set y 2 \n").unwrap();
+    symlink("../out.tcl", proj.join("link.tcl")).unwrap();
+    symlink("own.tcl", proj.join("a.tcl")).unwrap();
+
+    let diff = outcome(&run(&proj, &trimming(&["check", "--fix", "--diff", "."])));
+    assert!(diff.1.contains("own.tcl"), "{}", diff.1);
+    assert!(!diff.1.contains("link.tcl"), "{}", diff.1);
+
+    let (code, out, err) = outcome(&run(&proj, &trimming(&["check", "--fix", "."])));
+    assert_eq!(code, 1);
+    assert!(out.contains("link.tcl:1:8: warning"), "{out}");
+    assert!(!out.contains("own.tcl") && !out.contains("a.tcl"), "{out}");
+    assert_eq!(err, "Fixed 1 problem in 1 file.\n");
+    assert_eq!(read(d.path(), "out.tcl"), b"set x 1 \n");
+    assert_eq!(read(&proj, "own.tcl"), b"set y 2\n");
+
+    let (code, _, _) = outcome(&run(&proj, &trimming(&["check", "--fix", "link.tcl", "."])));
+    assert_eq!(code, 0);
+    assert_eq!(read(d.path(), "out.tcl"), b"set x 1\n");
+    assert!(proj.join("link.tcl").is_symlink());
 }
 
 #[test]

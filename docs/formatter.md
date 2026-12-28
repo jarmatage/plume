@@ -13,6 +13,14 @@ recursively for `.tcl`, `.tm`, `.sdc` and `.upf` files (the config's
 named is always read, unless `--force-exclude` is given: see
 [named paths](configuration.md#named-paths).
 
+A link to a file is formatted only if you name it, and then the file it leads to
+is: a link found in a directory may lead out of the project.
+
+A file is replaced by a whole new one, with its mode and owner, so a full disk or a
+quota never leaves half of it. Where that can't be done (the file has hard links, or
+its directory isn't writable) it is written over, and gets its old text back if that
+fails.
+
 | Mode | Writes files | Output | Exit code |
 | --- | --- | --- | --- |
 | `plume format PATHS` | yes, in place | summary on stderr | `0` |
