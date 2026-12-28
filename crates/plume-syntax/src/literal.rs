@@ -3,6 +3,7 @@
 
 use crate::scan::{backslash, matching_brace, var_follows};
 use crate::syntax_kind::{SyntaxKind, SyntaxNode};
+use crate::words::source_text;
 
 /// Apply Tcl backslash substitution to `s`: every backslash sequence becomes
 /// the char it stands for, and a backslash-newline plus the spaces and tabs
@@ -37,29 +38,17 @@ pub fn unescape(s: &str) -> String {
 #[must_use]
 pub fn raw_word_literal(raw: &str) -> Option<String> {
     if let Some(body) = raw.strip_prefix('{') {
-        let interior = &body[..matching_brace(body).unwrap_or(body.len())];
-        let mut out = String::with_capacity(interior.len());
-        let mut i = 0;
-        while let Some(c) = interior[i..].chars().next() {
-            if c == '\\' {
-                let b = backslash(&interior[i..]);
-                if b.continuation {
-                    out.push(' ');
-                } else {
-                    out.push_str(&interior[i..i + b.len]);
-                }
-                i += b.len;
-            } else {
-                out.push(c);
-                i += c.len_utf8();
-            }
-        }
-        return Some(out);
+        return Some(braced_literal(
+            &body[..matching_brace(body).unwrap_or(body.len())],
+        ));
     }
     let (quoted, body) = match raw.strip_prefix('"') {
         Some(body) => (true, body),
         None => (false, raw),
     };
+    if !body.contains(['\\', '$', '[', '"']) {
+        return Some(body.to_owned());
+    }
     let mut out = String::with_capacity(body.len());
     let mut i = 0;
     while let Some(c) = body[i..].chars().next() {
@@ -78,6 +67,25 @@ pub fn raw_word_literal(raw: &str) -> Option<String> {
         i += c.len_utf8();
     }
     Some(out)
+}
+
+/// The literal value of a braced word with this `interior`.
+pub(crate) fn braced_literal(interior: &str) -> String {
+    let mut out = String::with_capacity(interior.len());
+    let mut rest = interior;
+    while let Some(at) = rest.find('\\') {
+        let (before, sequence) = rest.split_at(at);
+        out.push_str(before);
+        let b = backslash(sequence);
+        if b.continuation {
+            out.push(' ');
+        } else {
+            out.push_str(&sequence[..b.len]);
+        }
+        rest = &sequence[b.len..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Whether `c` separates the elements of a Tcl list: space, tab, newline,
@@ -188,13 +196,16 @@ pub fn read_list(text: &str) -> Result<Vec<String>, ListError> {
 /// braced word whose interior was re-parsed as a nested script.
 #[must_use]
 pub fn word_literal(word: &SyntaxNode) -> Option<String> {
-    let expanded = word
-        .children_with_tokens()
-        .any(|child| child.kind() == SyntaxKind::EXPAND);
-    if expanded {
+    if is_expanded(word) {
         return None;
     }
-    raw_word_literal(&word.text().to_string())
+    raw_word_literal(&source_text(word))
+}
+
+/// Whether a word node starts with `{*}`.
+pub(crate) fn is_expanded(word: &SyntaxNode) -> bool {
+    word.first_child_or_token()
+        .is_some_and(|first| first.kind() == SyntaxKind::EXPAND)
 }
 
 #[cfg(test)]

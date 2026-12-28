@@ -10,12 +10,14 @@ mod doubt;
 mod methods;
 mod runs;
 mod scopes;
+mod tokens;
 mod variables;
 
 pub use doubt::DOUBTS;
 pub(crate) use doubt::{Claim, Doubt};
 pub(crate) use methods::Call;
 pub(crate) use scopes::{ScopeNames, SetBy};
+pub(crate) use tokens::Tokens;
 pub(crate) use variables::may_use;
 
 use methods::MethodFacts;
@@ -34,6 +36,7 @@ use plume_syntax::{Dialect, LineIndex, SyntaxNode, TextRange, WordShape};
 
 use crate::rules::near_miss::Names;
 use crate::rules::rule;
+use crate::rules::trailing_whitespace;
 use crate::rules::unknown_command::{Unknown, unknown_names};
 use crate::{Diagnostic, Fix, LintOptions, Quiet, Severity};
 
@@ -93,6 +96,8 @@ pub(crate) struct Ctx<'a> {
     /// The `unset` that [`Ctx::stays_unset`] was last asked about, and its
     /// answer.
     set_again: Cell<Option<(TextRange, Option<Doubt>)>>,
+    /// [`Ctx::tokens`], gathered at their first use.
+    tokens: OnceCell<Rc<Tokens>>,
     /// The lines of the text, for the reasons.
     lines: OnceCell<LineIndex>,
     diagnostics: Vec<Diagnostic>,
@@ -140,6 +145,7 @@ impl<'a> Ctx<'a> {
             unknown_calls: OnceCell::new(),
             computed_calls: OnceCell::new(),
             set_again: Cell::new(None),
+            tokens: OnceCell::new(),
             lines: OnceCell::new(),
             diagnostics: Vec::new(),
             quiet: None,
@@ -215,6 +221,20 @@ impl<'a> Ctx<'a> {
     /// Whether the places where a rule stays quiet are kept.
     pub(crate) fn explains(&self) -> bool {
         self.quiet.is_some()
+    }
+
+    /// What the rules that read the tree look for, found in one walk.
+    pub(crate) fn tokens(&self) -> Rc<Tokens> {
+        let tokens = self.tokens.get_or_init(|| {
+            let blanks = self.options.rules.contains(trailing_whitespace::RULE);
+            Rc::new(Tokens::of(&self.root, blanks))
+        });
+        Rc::clone(tokens)
+    }
+
+    /// [`Ctx::tokens`], if a rule has asked for them.
+    pub(crate) fn tokens_found(&self) -> Option<Rc<Tokens>> {
+        self.tokens.get().cloned()
     }
 
     /// The findings, and the places where a rule stayed quiet: one for each

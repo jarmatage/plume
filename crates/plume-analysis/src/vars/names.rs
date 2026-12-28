@@ -2,10 +2,10 @@
 
 use plume_signatures::{ArgType, Level, Role, VarAccess, VarRef, level};
 use plume_syntax::{
-    SyntaxElement, SyntaxKind, SyntaxNode, TextRange, TextSize, WordShape, split_list,
+    SyntaxElement, SyntaxKind, SyntaxNode, TextRange, TextSize, WordShape, source_text, split_list,
 };
 
-use crate::model::{FileModel, Param, Target, VarEvent, VarEventKind, VarShape};
+use crate::model::{CommandId, FileModel, Param, Target, VarEvent, VarEventKind, VarShape};
 use crate::names::{is_identifier, qualified_name_parts, tail, var_name_parts};
 
 /// How many frames up an `upvar` (or `uplevel`) with these words reaches,
@@ -124,11 +124,13 @@ pub(super) fn var_name(path: &[&str], word: &SyntaxNode, shape: &WordShape) -> N
 /// literal identifier (its index may hold substitutions): Tcl reads the
 /// variable as an element of `name`, whatever the index becomes.
 pub(crate) fn keyed_base(word: &SyntaxNode) -> Option<String> {
-    let text = word.text().to_string();
+    if !matches!(word.kind(), SyntaxKind::BARE_WORD | SyntaxKind::QUOTED_WORD) {
+        return None;
+    }
+    let text = source_text(word);
     let text = match word.kind() {
-        SyntaxKind::BARE_WORD => text.as_str(),
         SyntaxKind::QUOTED_WORD => text.strip_prefix('"')?.strip_suffix('"')?,
-        _ => return None,
+        _ => text.as_str(),
     };
     let (base, _) = text.split_once('(')?;
     (text.ends_with(')') && is_identifier(base)).then(|| base.to_owned())
@@ -289,24 +291,15 @@ pub(super) fn braced_names(text: &str, start: TextSize) -> Vec<(String, TextRang
 
 /// For each command, whether it sits in a script that is data passed to a
 /// command plume didn't bind (one the parser still read as a script).
-pub(super) fn data_commands(model: &FileModel) -> Vec<bool> {
+/// `parents` is [`super::add_events`]'.
+pub(super) fn data_commands(model: &FileModel, parents: &[(Option<CommandId>, bool)]) -> Vec<bool> {
     let mut data = vec![false; model.commands.len()];
-    for (id, c) in model.commands.iter().enumerate() {
-        let Some(script) = c.node.parent() else {
-            continue;
-        };
-        let via_subst = script
-            .parent()
-            .is_some_and(|p| p.kind() == SyntaxKind::CMD_SUBST);
-        let Some(enclosing) = script
-            .ancestors()
-            .find(|a| a.kind() == SyntaxKind::COMMAND)
-            .and_then(|n| model.command_at(&n))
-        else {
-            continue;
-        };
-        data[id] = data[enclosing]
-            || (!via_subst && model.commands[enclosing].target != Target::Signature);
+    // A command comes after the one that holds it.
+    for (id, &(enclosing, via_subst)) in parents.iter().enumerate() {
+        if let Some(enclosing) = enclosing {
+            data[id] = data[enclosing]
+                || (!via_subst && model.commands[enclosing].target != Target::Signature);
+        }
     }
     data
 }

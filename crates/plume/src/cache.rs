@@ -1,5 +1,5 @@
-//! The file summaries that `plume check` keeps on disk between runs, when
-//! the config says `cache = true`.
+//! The file summaries that `plume check` and the language server keep on disk
+//! between runs, when the config says `cache = true`.
 //!
 //! There is one cache file for each workspace root. Its first line names the
 //! format, the program that wrote it and the root; every other line is one

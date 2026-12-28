@@ -153,17 +153,27 @@ impl Builder<'_> {
         self.object_methods.get_mut(at)
     }
 
+    /// The namespace the `oo::objdefine` command `id` is written in and the
+    /// object it names. `reading` is the command being read, whose words
+    /// aren't in the model yet.
+    fn objdefine_words(&self, id: CommandId, reading: Option<&Facts>) -> Option<(String, String)> {
+        let (namespace, shapes) = match reading {
+            Some(f) if f.id == id => (&f.ctx.namespace, f.shapes),
+            _ => {
+                let command = self.commands.get(id)?;
+                (&command.namespace, command.shapes.as_slice())
+            }
+        };
+        Some((namespace.clone(), value_at(shapes, 1)?.to_owned()))
+    }
+
     /// Marks the object of the `oo::objdefine` command `id` as one whose
-    /// definitions plume can't all read.
-    pub(super) fn opaque_object(&mut self, id: Option<CommandId>) {
-        let Some(command) = id.and_then(|id| self.commands.get(id)) else {
+    /// definitions plume can't all read (`reading` as in
+    /// [`Builder::objdefine_words`]).
+    pub(super) fn opaque_object(&mut self, id: Option<CommandId>, reading: Option<&Facts>) {
+        let Some((namespace, object)) = id.and_then(|id| self.objdefine_words(id, reading)) else {
             return;
         };
-        let (namespace, Some(object)) = (command.namespace.clone(), value_at(&command.shapes, 1))
-        else {
-            return;
-        };
-        let object = object.to_owned();
         if let Some(entry) = self.object_entry(&namespace, &object) {
             entry.opaque = true;
         }
@@ -180,7 +190,7 @@ impl Builder<'_> {
         });
         let of_command = f.ctx.dialect == Dialect::Tcl && f.sig.as_deref() == Some("oo::objdefine");
         if of_command && (unread || f.binding.status != BindStatus::Complete) {
-            self.opaque_object(Some(f.id));
+            self.opaque_object(Some(f.id), Some(f));
         }
         let owner = match f.ctx.dialect {
             _ if of_command => Some(f.id),
@@ -193,18 +203,13 @@ impl Builder<'_> {
             if f.ctx.dialect == Dialect::OoObjDefine
                 && (f.definition.is_some() || runs_scripts(f.binding))
             {
-                self.opaque_object(Some(owner));
+                self.opaque_object(Some(owner), Some(f));
             }
             return;
         };
-        let Some(command) = self.commands.get(owner) else {
+        let Some((namespace, object)) = self.objdefine_words(owner, Some(f)) else {
             return;
         };
-        let (namespace, Some(object)) = (command.namespace.clone(), value_at(&command.shapes, 1))
-        else {
-            return;
-        };
-        let object = object.to_owned();
         let start = f
             .binding
             .roles

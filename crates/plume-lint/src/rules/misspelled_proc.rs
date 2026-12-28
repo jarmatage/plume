@@ -1,5 +1,5 @@
 //! `misspelled-proc`: a call of a name that nothing defines and that is a slip
-//! of the keyboard away from a proc of the file or of one it sees. It has a
+//! of the keyboard away from a proc of the project. It has a
 //! name of its own, so that it is on where `unknown-command`'s warnings are
 //! not, which every command of a tool gives.
 //!
@@ -30,7 +30,7 @@ pub(crate) fn run(cx: &mut Ctx) {
 }
 
 /// The name of a proc that a call of `name`, which nothing defines, misspells;
-/// `is_proc` tells whether a call of a name there would run a proc.
+/// `is_proc` tells whether a name is a proc's that it can mean.
 pub(super) fn meant(cx: &Ctx, name: &str, is_proc: impl Fn(&str) -> bool) -> Option<String> {
     let (namespace, last) = name.split_at(name.rfind("::").map_or(0, |at| at + 2));
     if last.len() > MAX_NAME

@@ -238,6 +238,7 @@ fn plume(dir: &Path, home: &Path) -> Command {
     command
         .current_dir(dir)
         .env("XDG_CONFIG_HOME", home)
+        .env("XDG_CACHE_HOME", home.join("cache"))
         .env("HOME", home)
         .env("PATH", "")
         .env_remove("TCLLIBPATH");
@@ -4788,6 +4789,31 @@ fn redefined_unseen(text: &str) {
     assert_eq!(client.shutdown(), Some(0));
 }
 
+/// The name of a proc counts for a document that doesn't see its file: an edit
+/// of the name checks the document again at once.
+#[test]
+fn a_renamed_proc_reaches_a_document_that_does_not_see_its_file() {
+    let main = "load_desing\n";
+    let lib = "proc load_designs {} {}\n";
+    let dir = setup(&[("plume.toml", ""), ("main.tcl", main), ("lib.tcl", lib)]);
+    let (path, other) = (dir.path().join("main.tcl"), dir.path().join("lib.tcl"));
+    let mut client = Client::start(Some(dir.path()));
+    client.open(&path, main);
+    assert_eq!(client.diagnostics(&path), []);
+    client.open(&other, lib);
+    client.diagnostics(&other);
+    for (text, found) in [
+        ("proc load_design {} {}\n", &["misspelled-proc"][..]),
+        (lib, &[]),
+    ] {
+        client.change(&other, text);
+        client.run_owed_pass(&other);
+        assert!(published_within(&mut client, &path, Duration::ZERO));
+        assert_eq!(rules(&client.diagnostics(&path)), found);
+    }
+    assert_eq!(client.shutdown(), Some(0));
+}
+
 /// A reported `.gitignore` change is a change of config: what it ignores
 /// now is out of the workspace at the next pass, with no edit.
 #[test]
@@ -5176,4 +5202,79 @@ fn fix_all_is_an_edit_of_the_version_it_was_computed_for() {
         "set y [expr {(1 + 2) * 3}]\n"
     );
     assert_eq!(client.shutdown(), Some(0));
+}
+
+/// The cache files in `cache`, each with its text and what tells the file from
+/// one written anew.
+fn caches(cache: &Path) -> Vec<(std::path::PathBuf, String, std::time::SystemTime)> {
+    let Ok(entries) = fs::read_dir(cache.join("plume")) else {
+        return Vec::new();
+    };
+    entries
+        .map(|entry| entry.unwrap().path())
+        .map(|path| {
+            let text = fs::read_to_string(&path).unwrap();
+            let written = fs::metadata(&path).unwrap().modified().unwrap();
+            (path, text, written)
+        })
+        .collect()
+}
+
+#[test]
+fn a_project_that_asks_for_it_has_a_cache_on_disk() {
+    let main = "source lib.tcl\nf 1\n";
+    let w = setup(&[
+        ("plume.toml", ""),
+        ("main.tcl", main),
+        ("lib.tcl", "proc f {a b} {}\n"),
+        ("far.tcl", "proc far {} {}\n"),
+    ]);
+    let homes = tempfile::tempdir().unwrap();
+    let cache = homes.path().join("cache");
+    let path = w.path().join("main.tcl");
+    // What a server that starts with this text open finds in it.
+    let found_in = |text: &str| {
+        let mut client = Client::spawn_as(tempfile::tempdir().unwrap(), |command| {
+            command.env("XDG_CACHE_HOME", &cache);
+        })
+        .initialize(json!({
+            "capabilities": {},
+            "workspaceFolders": [{"uri": uri_of(w.path()), "name": "w"}],
+        }));
+        client.open(&path, text);
+        let found = client.diagnostics(&path);
+        client.shutdown();
+        found
+    };
+    let expected = found_in(main);
+    assert_eq!(expected.len(), 1, "{expected:?}");
+    assert_eq!(caches(&cache), []);
+
+    fs::write(w.path().join("plume.toml"), "cache = true\n").unwrap();
+    assert_eq!(found_in(main), expected);
+    let cold = caches(&cache);
+    let [(_, text, _)] = cold.as_slice() else {
+        panic!("not one cache: {cold:?}");
+    };
+    assert!(text.contains("/lib.tcl") && text.contains("/far.tcl"));
+    // A second server finds every summary there: it writes none.
+    assert_eq!(found_in(main), expected);
+    assert_eq!(caches(&cache), cold);
+
+    // So does a check, which adds the file that was open.
+    let check = || {
+        let output = plume(w.path(), homes.path())
+            .args(["check", "--format", "concise", "."])
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let printed = check();
+    let whole = caches(&cache);
+    assert!(whole[0].1.contains("/main.tcl"));
+    // A text that isn't saved counts, and is nowhere in the cache.
+    assert_eq!(found_in("source lib.tcl\nproc unsaved {} {}\nf 1 2\n"), []);
+    assert_eq!(caches(&cache), whole);
+    assert_eq!(check(), printed);
+    assert_eq!(caches(&cache), whole);
 }

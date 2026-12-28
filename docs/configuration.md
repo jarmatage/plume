@@ -146,9 +146,10 @@ mode = "minimal"
 
 ### `cache`
 
-Whether `plume check` keeps what it learned about each file on disk, for the
-next run. The default is `false`. `--no-cache` turns it off for one run,
-whatever the configs say. `plume format` and the language server don't use it.
+Whether `plume check` and the [language server](editor.md) keep what they learned
+about each file on disk, for the next run. The default is `false`. `--no-cache`
+turns it off for one check, whatever the configs say. `plume format` doesn't use
+it.
 
 ```toml
 cache = true
@@ -156,14 +157,18 @@ cache = true
 
 To check one file, plume reads the files of its workspace and sums up what
 each defines, sources and provides. The cache keeps those summaries, never the
-findings, which are the same with and without it.
+findings, which are the same with and without it. A checked file that no other
+file reaches and that names none has no summary: checking it is all there is
+to do.
 
 - **When it helps:** checks of one or a few files, as commit hooks make them,
   in a project with many Tcl packages. In a tree with a copy of tcllib,
   checking one file takes about a sixth of the time. A check of the whole tree
   gains less, since every file is still linted. A flow with few packages and
   large constraint files or netlists hardly gains: its time goes into reading
-  them, and plume always reads a file to see whether it changed.
+  them, and plume always reads a file to see whether it changed. The language
+  server gains the same at its start. The unsaved text of an open file is never
+  kept.
 - **Where it is:** in `$XDG_CACHE_HOME/plume`, or `~/.cache/plume` when
   `XDG_CACHE_HOME` is unset, empty or not an absolute path; one file for each
   [project root](#discovery), named after it (with no `plume.toml`, that is the

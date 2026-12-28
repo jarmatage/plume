@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::{FOO_INDEX, summary};
-use plume_analysis::testing::{MemoryHost, may_link, summary_of};
-use plume_analysis::{SummaryCache, Workspace, WorkspaceHost, WorkspaceOptions};
+use plume_analysis::testing::{MemoryHost, may_link, parses_kept, summary_of};
+use plume_analysis::{Analyzed, SummaryCache, Workspace, WorkspaceHost, WorkspaceOptions};
 use plume_signatures::Registry;
 use proptest::prelude::*;
 
@@ -370,4 +370,74 @@ fn files_over_the_limits_on_text_get_their_own_summaries() {
         write!(expected, "::p{i}").unwrap();
         assert_eq!(procs, [expected.as_str()]);
     }
+}
+
+/// The workspace of `files`, built for the files `checked`.
+fn built_for(host: &mut MemoryHost, files: &[(&str, &str)], checked: &[&str]) -> Workspace {
+    let paths: Vec<PathBuf> = files.iter().map(|(path, _)| path.into()).collect();
+    let options = WorkspaceOptions {
+        roots: vec![PathBuf::from("/w")],
+        checked: Some(checked.iter().map(PathBuf::from).collect()),
+        ..WorkspaceOptions::default()
+    };
+    Workspace::build(host, &paths, &options)
+}
+
+/// The parse of a checked file is given once, to whoever has the same text
+/// and registry; everyone gets the analysis of the text they have.
+#[test]
+fn a_build_hands_on_the_parses_of_the_checked_files() {
+    let files = [
+        ("/w/a.tcl", "\u{feff}source b.tcl\r\nsource c.tcl\r\n"),
+        ("/w/b.tcl", "proc b {} {}\n"),
+        ("/w/c.tcl", "package provide c 1.0\n"),
+        ("/w/alone.tcl", "set x 1\n"),
+    ];
+    let checked = ["/w/a.tcl", "/w/b.tcl", "/w/alone.tcl"];
+    let a = Path::new("/w/a.tcl");
+    // As it is linted: without the BOM, with one kind of line ending.
+    let text = "source b.tcl\nsource c.tcl\n";
+    let commands = |file: &Analyzed| file.model.commands.len();
+    let mut host = MemoryHost::new(&files);
+    let registry = host.registry(a);
+
+    let workspace = built_for(&mut host, &files, &checked);
+    // Not that of `c.tcl`, which isn't checked, and `alone.tcl` has none.
+    assert_eq!(parses_kept(&workspace), 2);
+    assert_eq!(commands(&workspace.analyzed(a, text, &registry)), 2);
+    assert_eq!(parses_kept(&workspace), 1);
+    assert_eq!(commands(&workspace.analyzed(a, text, &registry)), 2);
+    let b = Path::new("/w/b.tcl");
+    assert_eq!(
+        commands(&workspace.analyzed(b, "puts 1;puts 2\n", &registry)),
+        2
+    );
+
+    // With another registry, `if` is no command that runs a script.
+    let files = [("/w/a.tcl", "source b.tcl\nif 1 {puts 1}\n")];
+    let workspace = built_for(&mut MemoryHost::new(&files), &files, &["/w/a.tcl"]);
+    assert_eq!(parses_kept(&workspace), 1);
+    let file = workspace.analyzed(a, files[0].1, &Registry::empty());
+    assert_eq!(commands(&file), 2);
+
+    // A build for no file in particular keeps none.
+    let paths = [PathBuf::from("/w/a.tcl")];
+    let options = WorkspaceOptions::default();
+    let workspace = Workspace::build(&mut MemoryHost::new(&files), &paths, &options);
+    assert_eq!(parses_kept(&workspace), 0);
+}
+
+/// Each takes 1 MiB, and parses of 3 MiB in all are kept.
+#[test]
+fn a_build_keeps_no_more_parses_than_there_is_room_for() {
+    let text = format!("source x.tcl\n# {}\n", "x".repeat((1 << 20) - 20));
+    let names = ["/w/a.tcl", "/w/b.tcl", "/w/c.tcl", "/w/d.tcl", "/w/e.tcl"];
+    let mut files: Vec<(&str, &str)> = names.iter().map(|&name| (name, text.as_str())).collect();
+    let workspace = built_for(&mut MemoryHost::new(&files), &files, &names);
+    assert_eq!(parses_kept(&workspace), 3);
+    // One that is too large on its own takes no room from the others.
+    let large = text.repeat(4);
+    files[0].1 = &large;
+    let workspace = built_for(&mut MemoryHost::new(&files), &files, &names[..3]);
+    assert_eq!(parses_kept(&workspace), 2);
 }

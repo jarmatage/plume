@@ -2,20 +2,16 @@
 //! are layout (between words, commands and expression operands, or at the
 //! end of a comment) rather than part of a value.
 
-use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxToken, TextRange, TextSize};
+use plume_syntax::{SyntaxKind, SyntaxToken, TextRange, TextSize};
 
 use crate::context::Ctx;
 use crate::{Applicability, Edit, Fix};
 
-const RULE: &str = "trailing-whitespace";
+pub(crate) const RULE: &str = "trailing-whitespace";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    let tokens: Vec<SyntaxToken> = cx
-        .root
-        .descendants_with_tokens()
-        .filter_map(SyntaxElement::into_token)
-        .collect();
-    for token in &tokens {
+    let tokens = cx.tokens();
+    for token in tokens.blanks.iter().chain(&tokens.comments) {
         match token.kind() {
             SyntaxKind::WHITESPACE if is_layout(token) && !after_escaped_space(token) => {
                 whitespace(cx, token);

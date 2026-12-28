@@ -36,7 +36,7 @@ pub fn may_link(text: &str) -> bool {
 
 /// Whether a file with this text may give a bundled command another meaning
 /// (`FileSummary::redefines`): the word `proc` is before a name with the tail
-/// of one, or the text has the words of a `rename`, an `interp alias` or a
+/// of one and the text names its namespace, or the text has the words of a `rename`, an `interp alias` or a
 /// `namespace import`. As with [`may_link`], `false` is a promise: a text that
 /// spells `proc` with an escape may link.
 pub(crate) fn may_redefine(text: &str, registry: &Registry) -> bool {
@@ -48,7 +48,7 @@ pub(crate) fn may_redefine(text: &str, registry: &Registry) -> bool {
         let end = name
             .find(|c: char| c.is_ascii_whitespace() || matches!(c, '\\' | '{' | '}' | '"' | ';'))
             .unwrap_or(name.len());
-        name.len() < rest.len() && registry.is_bundled(tail(&name[..end]))
+        name.len() < rest.len() && may_be_bundled(text, registry, tail(&name[..end]))
     });
     proc || has_word(text, "rename")
         || (has_word(text, "alias") && text.contains("interp"))
@@ -56,6 +56,15 @@ pub(crate) fn may_redefine(text: &str, registry: &Registry) -> bool {
         // The letters of those words that `may_spell` doesn't have.
         || text.contains("\\l")
         || text.contains("\\i")
+}
+
+/// Whether a proc that `text` calls `tail`, in whatever namespace, may have the
+/// name of a bundled command: the text has each part of that one's namespace.
+fn may_be_bundled(text: &str, registry: &Registry, tail: &str) -> bool {
+    registry
+        .bundled_namespaces(tail)
+        .iter()
+        .any(|namespace| namespace.split("::").all(|part| text.contains(part)))
 }
 
 /// Whether `text` has `word` with no letter, digit or `_` beside it.

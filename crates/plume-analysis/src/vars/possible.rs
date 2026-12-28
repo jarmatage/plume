@@ -10,7 +10,7 @@ use super::{Call, Events};
 use plume_signatures::{ArgType, BindStatus, Role, VarAccess};
 use plume_syntax::{
     Dialect, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize, WalkEvent,
-    WordShape, command_words, parse, word_shape,
+    WordShape, command_words, parse, source_text, word_shape,
 };
 
 use crate::build::{never_run_text, reconfigures};
@@ -295,7 +295,7 @@ fn nested_scripts(word: &SyntaxNode) -> Vec<SyntaxNode> {
 /// name (one command without arguments, like `break`).
 pub(super) fn readable_script(word: &SyntaxNode) -> bool {
     word.children().any(|n| n.kind() == SyntaxKind::SCRIPT)
-        || (word.kind() == SyntaxKind::BARE_WORD && is_identifier(&word.text().to_string()))
+        || (word.kind() == SyntaxKind::BARE_WORD && is_identifier(&source_text(word)))
 }
 
 /// Whether plume reads every arm body of a `switch` arm list: each is a

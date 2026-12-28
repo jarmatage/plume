@@ -22,11 +22,20 @@ those above it in this list:
 2. **Analyze.** `analyze` builds a `FileModel`: each command with the signature it
    binds to, and the scopes, procs, classes and variable events.
 3. **Summarize.** Each file of the project becomes a `FileSummary`: what it
-   defines, sources, provides and requires.
+   defines, sources, provides and requires. A check puts off the files whose text
+   can't link others, and summarizes only those of them that a checked file sees.
+   With `cache = true`, a summary comes from the disk if the file is what it was.
 4. **Connect.** The `Workspace` follows `source` and `package require` between the
-   summaries, and gives each file a `FileContext`: what it sees of the others.
-5. **Lint.** Each rule reads the model and the context. `noqa` comments then drop
-   findings.
+   summaries, and gives each file a `FileContext`: what it sees of the others. The
+   names of all procs of the project come from the texts, which every build reads.
+5. **Lint.** Each rule reads the model and the context; what several rules look for
+   in the tree itself is found in one walk. `noqa` comments then drop findings.
+
+The first two steps and the last work on one file. A checked file that stands alone
+(it links nothing and no file reaches it) goes through them once, on one thread, and
+makes its own summary and context. Any other is analyzed for its summary and again for
+the lint, since its context needs all summaries first and keeping the models would take
+too much memory; the build hands on the parses of the first few megabytes.
 
 The language server uses the same steps, and updates the workspace in place after
 an edit, so an editor and the command line agree.

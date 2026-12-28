@@ -85,8 +85,8 @@ pub(crate) struct Graph {
     pub(crate) files: Vec<FileNode>,
     ids: HashMap<PathBuf, FileId>,
     pub(crate) edges: Vec<Edge>,
-    /// The files [`Graph::summarize_seen`] was given: nothing they see is
-    /// deferred.
+    /// The files [`Graph::summarize_seen`] was given, without those that
+    /// stand alone: nothing they see is deferred.
     complete: HashSet<FileId>,
 }
 
@@ -130,7 +130,7 @@ impl Graph {
         ids: &[FileId],
     ) {
         let paths: Vec<PathBuf> = ids.iter().map(|&id| self.files[id].path.clone()).collect();
-        let summaries = cache.summarize_files(host, &paths, &|_, _| false);
+        let summaries = cache.summarize_files(host, &paths, &mut |_, _| false);
         for (&id, summary) in ids.iter().zip(summaries) {
             let file = &mut self.files[id];
             file.summary = summary.unwrap_or_default();
@@ -367,18 +367,31 @@ impl Graph {
         true
     }
 
+    /// The graph of the one file at `path`, which has no edge.
+    pub(crate) fn of_one(path: PathBuf, summary: FileSummary) -> Graph {
+        let mut graph = Graph::default();
+        graph.add(path, summary, false);
+        graph
+    }
+
     /// Summarizes the deferred files that some of the files at `paths`
-    /// sees. A deferred file has no edge, so the graph stays as it is.
+    /// sees, but for those of `paths` that stand alone: that no edge reaches.
+    /// It gives the ids of these. A deferred file has no edge of its own, so
+    /// the graph stays as it is.
     pub(crate) fn summarize_seen(
         &mut self,
         host: &mut dyn WorkspaceHost,
         cache: &mut SummaryCache,
         paths: &[PathBuf],
-    ) {
+    ) -> Vec<FileId> {
         if !self.files.iter().any(|file| file.deferred) {
-            return;
+            return Vec::new();
         }
-        self.complete = paths.iter().filter_map(|path| self.id(path)).collect();
+        let (alone, others): (HashSet<FileId>, HashSet<FileId>) = paths
+            .iter()
+            .filter_map(|path| self.id(path))
+            .partition(|&id| self.files[id].deferred && self.files[id].incoming.is_empty());
+        self.complete = others;
         // What the files see together, in one walk: the closures of all
         // that reaches any of them.
         let mut seen = self.complete.clone();
@@ -406,6 +419,7 @@ impl Graph {
             .collect();
         deferred.sort_unstable();
         self.summarize(host, cache, &deferred);
+        alone.into_iter().collect()
     }
 
     /// Whether file `id` sees a file that has no summary.
@@ -668,7 +682,7 @@ fn from_real_directory(host: &mut dyn WorkspaceHost, path: &Path) -> Option<File
     let real = host.real_path(dir).filter(|real| real != dir)?;
     let moved = real.join(path.file_name()?);
     let text = host.read(path)?;
-    Some(summary_from(&moved, &text, &Setting::of(host, path)))
+    Some(summary_from(&moved, &text, &Setting::of(host, path), None))
 }
 
 /// Whether the `source` is in an `ifneeded` script of its file.

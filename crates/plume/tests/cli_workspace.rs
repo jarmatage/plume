@@ -854,3 +854,40 @@ fn source_through_a_symlinked_directory() {
     assert!(stdout(&o).contains("source-not-found"), "{}", stdout(&o));
     assert!(stdout(&o).contains("proj/lib.tcl"), "{}", stdout(&o));
 }
+
+/// The procs of a project are those below its root, whichever other projects
+/// the run covers; an outer project has those of a nested one too.
+#[test]
+fn a_misspelled_proc_means_one_of_its_own_project() {
+    let dir = setup(&[
+        ("plume.toml", ""),
+        ("top.tcl", "run_placemnt top\n"),
+        ("a/plume.toml", ""),
+        ("a/lib.tcl", "proc run_placement {x} {}\n"),
+        ("a/run.tcl", "run_placemnt a\n"),
+        ("b/plume.toml", ""),
+        ("b/run.tcl", "run_placemnt b\n"),
+    ]);
+    let found = |args: &[&str]| -> Vec<String> {
+        let output = run(
+            dir.path(),
+            &[&["check", "--format", "concise"], args].concat(),
+        );
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .filter(|line| line.contains("misspelled-proc"))
+            .map(|line| {
+                line.trim_start_matches("./")
+                    .split(':')
+                    .next()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect()
+    };
+    assert_eq!(found(&["."]), ["a/run.tcl", "top.tcl"]);
+    assert_eq!(found(&["top.tcl"]), ["top.tcl"]);
+    assert_eq!(found(&["a/run.tcl"]), ["a/run.tcl"]);
+    assert_eq!(found(&["b"]), [""; 0]);
+}

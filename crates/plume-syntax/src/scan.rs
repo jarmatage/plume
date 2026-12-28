@@ -117,14 +117,15 @@ pub(crate) fn continuation_len(s: &str) -> Option<usize> {
 pub(crate) fn matching_brace(s: &str) -> Option<usize> {
     let mut depth = 1u32;
     let mut i = 0;
-    while let Some(c) = s[i..].chars().next() {
-        match c {
-            '\\' => {
+    // No byte of a longer character is one of these three.
+    while let Some(&byte) = s.as_bytes().get(i) {
+        match byte {
+            b'\\' => {
                 i += backslash(&s[i..]).len;
                 continue;
             }
-            '{' => depth += 1,
-            '}' => {
+            b'{' => depth += 1,
+            b'}' => {
                 depth -= 1;
                 if depth == 0 {
                     return Some(i);
@@ -132,7 +133,7 @@ pub(crate) fn matching_brace(s: &str) -> Option<usize> {
             }
             _ => {}
         }
-        i += c.len_utf8();
+        i += 1;
     }
     None
 }

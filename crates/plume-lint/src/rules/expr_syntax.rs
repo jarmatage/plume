@@ -72,6 +72,13 @@ enum Bad {
     String(String),
 }
 
+/// Whether Tcl rejects an operand of `expr`, an expression that parses.
+pub(super) fn has_bad_operand(expr: SyntaxNode) -> bool {
+    nodes_of(vec![expr])
+        .iter()
+        .any(|node| !bad_operands(node).is_empty())
+}
+
 /// The operands of the expression node `node` that Tcl rejects.
 fn bad_operands(node: &SyntaxNode) -> Vec<(TextRange, Bad)> {
     // The first name of a call is the function's.

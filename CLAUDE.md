@@ -95,3 +95,8 @@ cover is read. Put a new one there unless it is needed before that.
   output. Don't build a second clone there (set `CARGO_TARGET_DIR` to a
   directory on disk), and compare hashes of `check --mode strict --format json`
   on `scripts/large-tree.sh`'s trees, which runs to hundreds of MB.
+- If peak memory goes up, measure again with `MIMALLOC_PURGE_DELAY=0`: if the
+  rise is gone, it was the allocator holding on to freed memory, not live memory.
+- If a random test (proptest) fails in the commit hook, run its input on the
+  previous build before looking for the cause in your change: the bug may be an
+  old one.

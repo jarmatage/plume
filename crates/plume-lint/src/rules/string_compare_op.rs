@@ -2,7 +2,7 @@
 //! compare as numbers whenever both sides look like numbers, which is a
 //! surprise for strings; `eq` and `ne` always compare strings.
 
-use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, word_literal};
+use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxNode, word_literal};
 
 use super::expr_nodes::in_known_command;
 use crate::context::Ctx;
@@ -10,13 +10,7 @@ use crate::context::Ctx;
 const RULE: &str = "string-compare-op";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    let ops: Vec<SyntaxToken> = cx
-        .root
-        .descendants_with_tokens()
-        .filter_map(SyntaxElement::into_token)
-        .filter(|t| t.kind() == SyntaxKind::OP && matches!(t.text(), "==" | "!="))
-        .collect();
-    for op in ops {
+    for op in &cx.tokens().equals {
         let Some(parent) = op.parent().filter(|p| p.kind() == SyntaxKind::BINARY_EXPR) else {
             continue;
         };

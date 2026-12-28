@@ -137,6 +137,8 @@ fn an_edit_that_links_nothing_new_reads_the_edited_file_alone() {
                 changed: vec![PathBuf::from(path)],
                 rebuilt: false,
                 redefined: false,
+                // The swap drops `proc main` too.
+                procs: ["a proc added", "the source and the require swapped"].contains(&what),
             }),
             "{what}"
         );
@@ -159,6 +161,7 @@ fn a_text_that_is_the_one_held_changes_nothing() {
             changed: Vec::new(),
             rebuilt: false,
             redefined: false,
+            procs: false,
         })
     );
     assert_eq!(counts.summarized, 0);
@@ -180,6 +183,7 @@ fn an_edit_that_changes_what_links_reads_nothing_it_read_before_but_the_file() {
                 changed: vec![PathBuf::from("/w/main.tcl")],
                 rebuilt: true,
                 redefined: false,
+                procs: true,
             }),
             "{what}"
         );

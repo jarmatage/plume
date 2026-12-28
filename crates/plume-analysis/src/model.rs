@@ -749,6 +749,11 @@ impl<'a> ProcIndex<'a> {
 
     /// See [`FileModel::resolve_proc`].
     pub(crate) fn resolve(&self, namespace: &str, name: &str) -> Option<ProcId> {
+        // Most names are no proc's in any namespace. (`:b` in `::` is `:::b`,
+        // whose tail is `b`.)
+        if !name.starts_with(':') && !self.tails.contains_key(tail(name)) {
+            return None;
+        }
         let candidates = if name.starts_with("::") {
             vec![name.to_owned()]
         } else if namespace.is_empty() {

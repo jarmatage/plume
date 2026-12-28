@@ -328,12 +328,15 @@ impl<'m> Facts<'m> {
     }
 
     /// The proc that `name`, called by `command`, misspells, if the rule for
-    /// those is on: without it, such a name is any unknown command.
+    /// those is on: without it, such a name is any unknown command. One that the
+    /// call would run comes first, then any of the project, which plume may not
+    /// see the file load.
     fn misspelled_proc(&self, cx: &Ctx, command: &Command, name: &str) -> Option<String> {
         if !cx.options.rules.contains(misspelled_proc::RULE) {
             return None;
         }
         misspelled_proc::meant(cx, name, |meant| self.is_proc(cx, command, meant))
+            .or_else(|| misspelled_proc::meant(cx, name, |meant| cx.is_unseen_proc(meant, name)))
     }
 
     /// Whether a call of `name` in the place of `command` would run a proc of

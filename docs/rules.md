@@ -435,7 +435,7 @@ the run directory).
 **Severity:** warning. **Mode:** standard.
 
 Reports a call of a command that nothing defines and whose name is one slip away
-from a proc of the file, or of a file it sees:
+from a proc of the project, whether or not plume can tell that the file loads it:
 
 ```tcl
 proc report_summary {design} {...}
@@ -583,8 +583,8 @@ set util [expr {$used * 100.0 / $total}]    ;# Good
 
 The fix changes the result where a variable holds expression text rather than a
 value (`expr $a * 2` with `a` set to `"3 + 4"`), so review it there. It is
-offered when the braced expression parses and each substitution in it is a whole
-operand. A single substitution (`expr $e`, `if $cond`, `expr [join $l +]`) gets
+offered when Tcl accepts the braced expression and each substitution in it is a
+whole operand. A single substitution (`expr $e`, `if $cond`, `expr [join $l +]`) gets
 no fix: it most likely holds or builds expression text on purpose.
 
 ## `redundant-expr`

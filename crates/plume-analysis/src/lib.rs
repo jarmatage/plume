@@ -47,7 +47,7 @@ mod workspace;
 mod writers;
 
 pub use after::{calls_after, cancelled_scripts};
-pub use build::{analyze, ensembles_own};
+pub use build::{Analyzed, analyze, ensembles_own};
 pub use commands::{CommandFacts, Stop, command_facts};
 pub use complete::{Completion, CompletionKind, Completions};
 pub use model::{
