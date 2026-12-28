@@ -20,7 +20,7 @@ mod fix;
 mod noqa;
 mod rules;
 
-use plume_analysis::{FileContext, analyze, cancelled_scripts, parse_source};
+use plume_analysis::{Analyzed, FileContext, cancelled_scripts};
 use plume_signatures::Registry;
 use plume_syntax::{SyntaxNode, TextRange};
 
@@ -205,8 +205,7 @@ fn run(
     context: &FileContext,
     explain: bool,
 ) -> Explained {
-    let parsed = parse_source(text, registry);
-    let model = analyze(&parsed, registry);
+    let Analyzed { parsed, model } = Analyzed::new(text, registry);
     let mut cx = Ctx::new(text, &parsed, &model, registry, options, context);
     if explain {
         cx = cx.explaining();

@@ -62,12 +62,15 @@ const MATCHING: &[&[&str]] = &[&["regexp"], &["scan"], &["binary", "scan"]];
 
 /// Add the variable events, the dynamic flags and the guarded ranges to a
 /// model whose commands, scopes and procs are built. `owners` holds, for
-/// each scope, the command whose word opened it.
+/// each scope, the command whose word opened it, and `parents`, for each
+/// command, the one whose word holds its script, and whether that script is a
+/// command substitution.
 pub(crate) fn add_events(
     model: &mut FileModel,
     registry: &Registry,
     shadow: &Shadow,
     owners: &[Option<CommandId>],
+    parents: &[(Option<CommandId>, bool)],
 ) {
     let mut cx = Events {
         model: &*model,
@@ -81,7 +84,7 @@ pub(crate) fn add_events(
         reconfigured: BTreeSet::new(),
     };
     cx.params(owners);
-    let data = data_commands(cx.model);
+    let data = data_commands(cx.model, parents);
     for (id, &is_data) in data.iter().enumerate() {
         let start = (cx.found.len(), cx.qualified.len());
         cx.command(id);
@@ -274,7 +277,9 @@ impl Events<'_> {
             {
                 continue;
             }
-            self.substitutions(id, word, signature);
+            if !c.shapes[i].has_no_parts() {
+                self.substitutions(id, word, signature);
+            }
             if let Some(b) = binding {
                 let role = b.roles.get(i).unwrap_or(&Role::Unbound);
                 self.role(id, i, role, path);
@@ -490,14 +495,14 @@ impl Events<'_> {
         let asks: Vec<(Option<String>, TextRange)> = binding
             .roles
             .iter()
-            .zip(&c.words)
-            .filter(|(role, _)| {
+            .zip(c.words.iter().zip(&c.shapes))
+            .filter(|(role, (_, shape))| {
                 matches!(
                     role,
                     Role::Arg(ArgType::Expr) | Role::OptionValue(ArgType::Expr)
-                )
+                ) && shape.literal.as_ref().is_none_or(|text| text.contains('['))
             })
-            .flat_map(|(_, word)| self.tested_names(word))
+            .flat_map(|(_, (word, _))| self.tested_names(word))
             .collect();
         if !asks.is_empty() {
             self.flags[c.scope].guarded.push(Guard {

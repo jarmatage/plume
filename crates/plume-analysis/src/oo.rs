@@ -295,6 +295,20 @@ struct Typed {
 /// The class of the object each command calls through a variable, by
 /// [`FileModel::receiver_class`]'s rules.
 pub(crate) fn receivers(model: &FileModel) -> HashMap<CommandId, NameRef> {
+    let called: Vec<(CommandId, String)> = model
+        .commands
+        .iter()
+        .enumerate()
+        .filter_map(|(id, command)| {
+            let name = receiver_variable(command.words.first(), command.shapes.first())?;
+            // A class may declare the variable for its methods.
+            let scope = &model.scopes[command.scope];
+            (scope.dynamic_writes.is_none() && !scope.class_dependent).then_some((id, name))
+        })
+        .collect();
+    if called.is_empty() {
+        return HashMap::new();
+    }
     let mut vars: HashMap<(ScopeId, &str), Typed> = HashMap::new();
     for e in &model.events {
         let var = vars.entry((e.scope, e.name.as_str())).or_insert(Typed {
@@ -312,19 +326,11 @@ pub(crate) fn receivers(model: &FileModel) -> HashMap<CommandId, NameRef> {
         }
     }
     let mut out = HashMap::new();
-    for (id, command) in model.commands.iter().enumerate() {
-        let Some(name) = receiver_variable(command.words.first(), command.shapes.first()) else {
-            continue;
-        };
-        // A class may declare the variable for its methods.
-        let scope = &model.scopes[command.scope];
-        if scope.dynamic_writes.is_some() || scope.class_dependent {
-            continue;
-        }
+    for (id, name) in called {
         if let Some(Typed {
             class: Some(class),
             ok: true,
-        }) = vars.get(&(command.scope, name.as_str()))
+        }) = vars.get(&(model.commands[id].scope, name.as_str()))
         {
             out.insert(id, class.clone());
         }
@@ -338,7 +344,8 @@ pub(crate) fn receiver_variable(
     shape: Option<&WordShape>,
 ) -> Option<String> {
     let word = word.filter(|w| w.kind() == SyntaxKind::BARE_WORD)?;
-    if shape?.expanded {
+    // A word with a literal has no substitution.
+    if shape.is_none_or(|s| s.expanded || s.literal.is_some()) {
         return None;
     }
     let mut parts = word.children_with_tokens();

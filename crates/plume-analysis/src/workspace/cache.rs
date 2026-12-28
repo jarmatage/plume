@@ -13,8 +13,7 @@ use plume_signatures::Registry;
 use plume_syntax::{normalize_line_endings, split_bom};
 
 use super::host::{Source, WorkspaceHost};
-use crate::build::analyze;
-use crate::shadow::parse_source;
+use crate::build::Analyzed;
 use crate::summary::{FileSummary, summarize};
 
 /// How much source text is analyzed at once, since analysis takes about a
@@ -499,7 +498,6 @@ pub(super) fn summary_from(path: &Path, text: &str, setting: &Setting) -> FileSu
     let registry = &setting.registry;
     let (_, text) = split_bom(text);
     let text = normalize_line_endings(text);
-    let parsed = parse_source(&text, registry);
-    let model = analyze(&parsed, registry);
+    let Analyzed { parsed, model } = Analyzed::new(&text, registry);
     summarize(path, &parsed, &model, registry, &setting.env)
 }

@@ -4,7 +4,7 @@ use super::Events;
 use super::names::is_word;
 
 use plume_signatures::{ArgType, BindStatus, Binding, Role, ScriptContext, literal_bool};
-use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, word_shape};
+use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, source_text, word_shape};
 
 use crate::model::{Command, CommandId, ScopeId, Target, VarEventKind, VarShape};
 
@@ -154,7 +154,7 @@ impl Events<'_> {
         }
         let words: Vec<(&SyntaxNode, &Role)> = c.words.iter().zip(&binding.roles).collect();
         match self.model.commands[id].path.as_slice() {
-            [p] if p == "if" => self.if_falls(&words),
+            [p] if p == "if" => self.if_falls(c, binding, &words),
             [p] if p == "switch" => switch_falls(c, binding, &words),
             [p] if p == "try" => self.try_falls(&words),
             _ => None,
@@ -162,7 +162,12 @@ impl Events<'_> {
     }
 
     /// [`Events::falls_through`] for an `if`.
-    fn if_falls(&self, words: &[(&SyntaxNode, &Role)]) -> Option<Falls> {
+    fn if_falls(
+        &self,
+        c: &Command,
+        binding: &Binding,
+        words: &[(&SyntaxNode, &Role)],
+    ) -> Option<Falls> {
         let conditions: Vec<&SyntaxNode> = words
             .iter()
             .filter(|(_, r)| **r == Role::Arg(ArgType::Expr))
@@ -196,9 +201,10 @@ impl Events<'_> {
         }
         // So does a condition that is always true.
         falls.exhaustive = has_else
-            || conditions
-                .iter()
-                .any(|w| literal_bool(word_shape(w).literal.as_deref()) == Some(true));
+            || c.shapes.iter().zip(&binding.roles).any(|(shape, role)| {
+                *role == Role::Arg(ArgType::Expr)
+                    && literal_bool(shape.literal.as_deref()) == Some(true)
+            });
         falls.bodies = bodies;
         Some(falls)
     }
@@ -241,16 +247,16 @@ impl Events<'_> {
         let expr = condition
             .children()
             .find(|n| n.kind() == SyntaxKind::EXPR)?;
-        let text = condition.text().to_string();
+        let subst = expr
+            .descendants()
+            .find(|n| n.kind() == SyntaxKind::CMD_SUBST)?;
+        let text = source_text(condition);
         let inner = text.strip_prefix('{')?.strip_suffix('}')?.trim();
         let inner = if negated {
             inner.strip_prefix('!')?.trim_start()
         } else {
             inner
         };
-        let subst = expr
-            .descendants()
-            .find(|n| n.kind() == SyntaxKind::CMD_SUBST)?;
         if subst.text() != inner {
             return None;
         }
@@ -446,8 +452,7 @@ fn body_of(word: &SyntaxNode) -> Option<Body> {
     if let Some(script) = word.children().find(|n| n.kind() == SyntaxKind::SCRIPT) {
         return Some(Body::Script(script));
     }
-    let text = word.text().to_string();
     (word.kind() == SyntaxKind::BARE_WORD
-        && matches!(text.as_str(), "break" | "continue" | "return"))
+        && matches!(source_text(word).as_str(), "break" | "continue" | "return"))
     .then_some(Body::Leaves)
 }

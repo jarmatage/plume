@@ -71,6 +71,13 @@ impl WordShape {
         }
         self.literal.as_deref()
     }
+
+    /// Whether the word is only text: bare or quoted, with no substitution,
+    /// so there is nothing in it to look for.
+    #[must_use]
+    pub fn has_no_parts(&self) -> bool {
+        !self.braced && self.literal.is_some()
+    }
 }
 
 /// Decides the [`ArgKind`] of each word in a command.
