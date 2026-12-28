@@ -34,6 +34,8 @@ version may change the rules, the formatting or the configuration.
 - `misspelled-proc` also warns after a `source` that plume can't follow, and of a
   call that is one slip away from a proc of any file of the project, whether or not
   plume can tell that the calling file loads it.
+- A check of one file no longer reports calls of a command such as
+  `msgcat::mcset` that another file of the project redefines and that may be loaded.
 - The language server uses the cache of `cache = true`, and starts sooner with it.
 - The unsafe fix of `unbraced-expr` leaves an expression alone that Tcl rejects with
   the braces too.

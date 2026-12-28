@@ -116,7 +116,7 @@ const ALONE: &[(&str, &str)] = &[
     ),
     (
         "/w/unread.tcl",
-        "eval $code\nputs $never\nlindex\nexpr $a+1\n",
+        "eval $code\nputs $never\nlindex\n::msgcat::mcset\nexpr $a+1\n",
     ),
     (
         "/w/broken.tcl",
@@ -140,6 +140,11 @@ const ALONE: &[(&str, &str)] = &[
 #[test]
 fn a_file_that_stands_alone_is_linted_as_in_a_full_build() {
     let redefines = ("/w/redefines.tcl", "rename mine lindex\n");
+    let namespaced = ("/w/namespaced.tcl", "proc ::msgcat::mcset {args} {}\n");
+    let evaluated = (
+        "/w/evaluated.tcl",
+        "namespace eval ::msgcat {\n    proc mcset {args} {}\n}\n",
+    );
     // This one reaches `procs.tcl`, which then no longer stands alone.
     let reaches = (
         "/w/reaches.tcl",
@@ -153,6 +158,8 @@ fn a_file_that_stands_alone_is_linted_as_in_a_full_build() {
     for (others, summarized) in [
         (vec![], 0),
         (vec![redefines], 1),
+        (vec![namespaced], 1),
+        (vec![evaluated], 1),
         (vec![reaches], 2),
         (vec![redefines, reaches], 3),
     ] {
