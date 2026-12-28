@@ -3,56 +3,40 @@
 //! workspace, whose arguments can't be right. What the literal words
 //! themselves get wrong is `literal_args`'s.
 
-use plume_analysis::{Command, Ctor, Param, Resolved, Target, same_params, usage_text};
+use plume_analysis::{Command, CommandId, Ctor, Param, Resolved, Target, same_params, usage_text};
 use plume_signatures::{BindErrorKind, BindStatus};
 
 use super::literal_args;
-use super::methods::{self, Call};
 use super::misplaced_comment::comment_word;
-use crate::context::Ctx;
+use crate::context::{Call, Claim, Ctx};
 
 const RULE: &str = "command-args";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
-    for command in &model.commands {
+    for (id, command) in model.commands.iter().enumerate() {
         match command.target {
-            // A visible proc of another file may replace it.
-            Target::Signature if cx.replaced_signature(command) => {}
-            Target::Signature => signature_call(cx, command),
-            Target::Proc(id) => {
-                // Every visible definition must agree, the file's own
-                // included, and the one Tcl runs must be the
-                // file's.
-                if !matches!(
-                    &*cx.workspace_proc(command),
-                    Resolved::Nothing | Resolved::Proc { in_file: true, .. }
-                ) {
-                    continue;
+            Target::Signature => signature_call(cx, id),
+            Target::Proc(proc) => {
+                if let Some(params) = model.procs.get(proc).and_then(|p| p.params.as_deref()) {
+                    proc_call(cx, id, params);
                 }
-                let Some(params) = model.procs.get(id).and_then(|p| p.params.as_deref()) else {
-                    continue;
-                };
-                proc_call(cx, command, params);
             }
-            // A proc of another visible file, unless the call runs in
-            // another interpreter or is data.
+            // A proc of another visible file.
             Target::Unknown => {
                 if let Resolved::Proc {
                     params: Some(params),
                     ..
                 } = &*cx.workspace_proc(command)
-                    && !command.placement.foreign
-                    && !accepts(command, 1, params)
-                    && !cx.is_data(command)
                 {
-                    proc_call(cx, command, params);
+                    proc_call(cx, id, params);
                 }
             }
             Target::Dynamic => {}
         }
-        if let Some(call) = methods::call(cx, command) {
-            method_call(cx, command, &call);
+        if let Some(called) = cx.method_call(id) {
+            let claim = Claim::MethodCall(&called);
+            method_call(cx, command, &called.call, &claim);
         }
     }
     literal_args::run(cx);
@@ -62,7 +46,7 @@ pub(crate) fn run(cx: &mut Ctx) {
 /// list, or a constructor call with known params. A call
 /// from outside the object of a method no class exports fails as `unknown
 /// method` whatever its arguments, which `unknown-method` reports.
-fn method_call(cx: &mut Ctx, command: &Command, call: &Call) {
+fn method_call(cx: &mut Ctx, command: &Command, call: &Call, claim: &Claim) {
     match call {
         Call::Method {
             classes,
@@ -88,7 +72,8 @@ fn method_call(cx: &mut Ctx, command: &Command, call: &Call) {
                         .is_some_and(|other| same_params(params, other))
             });
             if agreed {
-                arity_call(cx, command, 2, &format!("{receiver} {method}"), params);
+                let prefix = format!("{receiver} {method}");
+                arity_call(cx, claim, command, 2, &prefix, params);
             }
         }
         Call::Construct {
@@ -97,7 +82,7 @@ fn method_call(cx: &mut Ctx, command: &Command, call: &Call) {
             words,
         } => {
             if let Ctor::Params(Some(params)) = &class.constructor {
-                arity_call(cx, command, *words, prefix, params);
+                arity_call(cx, claim, command, *words, prefix, params);
             }
         }
     }
@@ -105,7 +90,8 @@ fn method_call(cx: &mut Ctx, command: &Command, call: &Call) {
 
 /// A bundled command whose binding found an error, unless the error is
 /// `misplaced-comment`'s.
-fn signature_call(cx: &mut Ctx, command: &Command) {
+fn signature_call(cx: &mut Ctx, id: CommandId) {
+    let command = &cx.model.commands[id];
     let Some(binding) = &command.binding else {
         return;
     };
@@ -114,18 +100,6 @@ fn signature_call(cx: &mut Ctx, command: &Command) {
     };
     if comment_word(command).is_some() {
         return;
-    }
-    // A script may have given the ensemble the subcommand.
-    if matches!(
-        error.kind,
-        BindErrorKind::UnknownSubcommand | BindErrorKind::AmbiguousSubcommand
-    ) && error.word == Some(1)
-        && let Some(name) = &command.name
-    {
-        let name = name.trim_start_matches("::");
-        if cx.model.reconfigured.contains(name) || cx.context.reconfigured(name) {
-            return;
-        }
     }
     let Some(message) = cx
         .registry
@@ -136,32 +110,47 @@ fn signature_call(cx: &mut Ctx, command: &Command) {
     let Some(word) = command.words.get(error.word.unwrap_or(0)) else {
         return;
     };
-    cx.report(RULE, word.text_range(), message, None);
+    let subcommand = matches!(
+        error.kind,
+        BindErrorKind::UnknownSubcommand | BindErrorKind::AmbiguousSubcommand
+    ) && error.word == Some(1);
+    let claim = if subcommand {
+        Claim::Subcommand(id)
+    } else {
+        Claim::Bundled(id)
+    };
+    cx.report_if_sure(&claim, RULE, word.text_range(), || message, None);
 }
 
-/// A call of a proc defined in the file with too few or too many arguments.
-fn proc_call(cx: &mut Ctx, command: &Command, params: &[Param]) {
+/// A call of a proc with too few or too many arguments.
+fn proc_call(cx: &mut Ctx, id: CommandId, params: &[Param]) {
+    let command = &cx.model.commands[id];
     if let Some(name) = &command.name {
-        arity_call(cx, command, 1, name, params);
+        arity_call(cx, &Claim::ProcCall(id), command, 1, name, params);
     }
 }
 
 /// A call whose arguments after its first `skip` words are too few or too
 /// many for `params`, reported with Tcl's usage: `prefix`, then the params.
-fn arity_call(cx: &mut Ctx, command: &Command, skip: usize, prefix: &str, params: &[Param]) {
+fn arity_call(
+    cx: &mut Ctx,
+    claim: &Claim,
+    command: &Command,
+    skip: usize,
+    prefix: &str,
+    params: &[Param],
+) {
     let Some(word) = command.words.first() else {
         return;
     };
     if accepts(command, skip, params) {
         return;
     }
-    let (usage, _) = usage_text(prefix, params);
-    cx.report(
-        RULE,
-        word.text_range(),
-        format!("wrong # args: should be \"{usage}\""),
-        None,
-    );
+    let message = || {
+        let (usage, _) = usage_text(prefix, params);
+        format!("wrong # args: should be \"{usage}\"")
+    };
+    cx.report_if_sure(claim, RULE, word.text_range(), message, None);
 }
 
 /// Whether `params` take the arguments after the first `skip` words, or may:

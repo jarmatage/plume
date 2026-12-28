@@ -11,9 +11,8 @@ use plume_syntax::{
 };
 
 use super::expr_nodes::{expr_nodes, function_name, nodes_of};
-use super::literal_args::judged;
 use super::unbraced_expr::{expression_words, joined_text};
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx};
 
 const RULE: &str = "expr-syntax";
 
@@ -33,11 +32,9 @@ pub(crate) fn run(cx: &mut Ctx) {
         let bad: Vec<(TextRange, Bad)> =
             expr_nodes(command).iter().flat_map(bad_operands).collect();
         let unbraced = unbraced_errors(cx, command);
-        if (bad.is_empty() && unbraced.is_empty()) || !judged(cx, id) {
-            continue;
-        }
+        let claim = Claim::Argument(id);
         for (range, operand) in bad {
-            let message = match operand {
+            let message = || match operand {
                 Bad::Octal(text) => format!("invalid octal number \"{text}\""),
                 Bad::Word(text) => {
                     let known = variables
@@ -49,10 +46,10 @@ pub(crate) fn run(cx: &mut Ctx) {
                     format!("can't use non-numeric string as operand of \"{operator}\"")
                 }
             };
-            cx.report(RULE, range, message, None);
+            cx.report_if_sure(&claim, RULE, range, message, None);
         }
         for (range, message) in unbraced {
-            cx.report(RULE, range, message, None);
+            cx.report_if_sure(&claim, RULE, range, || message, None);
         }
     }
 }

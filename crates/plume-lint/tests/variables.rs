@@ -1577,6 +1577,14 @@ fn misspelled_qualified_globals() {
             "source $f\nset clock_period 2\nputs $::clock_perod\n",
             "3:6",
         ),
+        // Read by a command, or set by one that isn't `set`.
+        ("set clock_period 2\nputs [set ::clock_perod]\n", "2:11"),
+        ("set clock_period 2\nlset ::clock_perod 0 1\n", "2:6"),
+        ("set clock_period {}\ndict with ::clock_perod {}\n", "2:11"),
+        (
+            "foreach ::clock_period {1 2} {}\nputs $::clock_perod\n",
+            "2:6",
+        ),
     ] {
         check(R, src, &[&finding(at)]);
     }
@@ -1598,8 +1606,28 @@ fn misspelled_qualified_globals() {
             "set clock_period $::clock_perod\n",
             "set clock_period 2\nmy_tool {puts $::clock_perod}\n",
             "set corner a\nputs $::corners\n",
+            // Two short words: a file that this one sources may set the other.
+            "source $f\nset ::date 1\nputs $::data\n",
+            "set ::corr 0.5\nproc p {} {puts $::curr}\n",
+            "set ::max_cap 1\nputs $::max_cab\n",
         ],
     );
+}
+
+/// Of two globals that a read may misspell, the message names the same one in
+/// each run.
+#[test]
+fn misspelled_globals_are_named_in_one_order() {
+    let src = "set clock_perood 2\nset clock_period 1\nputs $::clock_perod\n";
+    for _ in 0..50 {
+        check(
+            "unknown-variable",
+            src,
+            &[
+                "3:6 can't read \"::clock_perod\": no such variable; did you mean \"::clock_period\"?",
+            ],
+        );
+    }
 }
 
 /// Each of the first rows fails in `tclsh8.6`, and each of the others runs.

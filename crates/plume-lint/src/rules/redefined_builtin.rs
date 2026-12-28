@@ -5,10 +5,10 @@
 
 use std::collections::HashMap;
 
-use plume_analysis::{Command, CommandId, FileModel};
+use plume_analysis::CommandId;
 
 use super::renames::renamed_name;
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx};
 
 const RULE: &str = "redefined-builtin";
 
@@ -24,8 +24,7 @@ pub(crate) fn run(cx: &mut Ctx) {
             renamed.entry(old).or_insert(id);
         }
     }
-    let may_end = model.commands.iter().position(|c| returns_early(model, c));
-    for def in &model.procs {
+    for (id, def) in model.procs.iter().enumerate() {
         let Some(qualified) = &def.qualified else {
             continue;
         };
@@ -36,11 +35,6 @@ pub(crate) fn run(cx: &mut Ctx) {
         let Some(command) = model.commands.get(def.command) else {
             continue;
         };
-        // `if {[info commands X] eq {}} {proc X ...}` redefines nothing, and
-        // neither does `if {[info commands X] ne {}} return; proc X ...`.
-        if command.conditional || may_end.is_some_and(|r| r < def.command) {
-            continue;
-        }
         // `rename exit __exit; proc exit ...` wraps the command, which is
         // gone by the time the proc is defined.
         if renamed.get(qualified).is_some_and(|&r| r < def.command) {
@@ -49,55 +43,14 @@ pub(crate) fn run(cx: &mut Ctx) {
         let Some(word) = command.words.get(1) else {
             continue;
         };
-        cx.report(
+        // `if {[info commands X] eq {}} {proc X ...}` redefines nothing, and
+        // neither does `if {[info commands X] ne {}} return; proc X ...`.
+        cx.report_if_sure(
+            &Claim::BuiltinRedefinition(id),
             RULE,
             word.text_range(),
-            format!("proc redefines the known command \"{name}\""),
+            || format!("proc redefines the known command \"{name}\""),
             None,
         );
     }
-}
-
-/// Whether the script of the file may end here: a `return` outside a proc
-/// that only some runs reach. A bare `if ... return` has no command of its
-/// own.
-fn returns_early(model: &FileModel, c: &Command) -> bool {
-    if c.placement.in_proc
-        || c.placement.deferred
-        || c.placement.foreign
-        || model.never_runs(c.node.text_range())
-    {
-        return false;
-    }
-    // `catch` keeps a `return` from ending the file.
-    if c.run_chain
-        .iter()
-        .any(|&id| is(model.commands[id].name.as_deref(), "catch"))
-    {
-        return false;
-    }
-    if is(c.name.as_deref(), "return") {
-        return c.conditional && !fails(c);
-    }
-    is(c.name.as_deref(), "if")
-        && c.binding.as_ref().is_some_and(|binding| {
-            c.shapes
-                .iter()
-                .zip(&binding.roles)
-                .skip(2)
-                .any(|(s, role)| s.literal.as_deref() == Some("return") && !role.never_runs())
-        })
-}
-
-/// Whether a `return` is `return -code error`, which fails the file as
-/// `error` does: no guard against defining something twice.
-fn fails(c: &Command) -> bool {
-    c.shapes.windows(2).any(|w| {
-        w[0].literal.as_deref() == Some("-code")
-            && matches!(w[1].literal.as_deref(), Some("error" | "1"))
-    })
-}
-
-fn is(word: Option<&str>, name: &str) -> bool {
-    word.is_some_and(|w| w.trim_start_matches("::") == name)
 }

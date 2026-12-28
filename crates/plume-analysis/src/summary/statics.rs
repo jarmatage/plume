@@ -85,7 +85,12 @@ impl<'a> Statics<'a> {
             vars: HashMap::new(),
             env,
         };
-        if !enabled || model.scopes.first().is_none_or(|s| s.dynamic_writes) {
+        if !enabled
+            || model
+                .scopes
+                .first()
+                .is_none_or(|s| s.dynamic_writes.is_some())
+        {
             return statics;
         }
         for (id, c) in model.commands.iter().enumerate() {

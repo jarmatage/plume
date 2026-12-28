@@ -24,8 +24,9 @@ paths:
 - Commands inside an unknown command's braced argument are in
   `FileModel::possible_commands`, not `commands`. A new fact that makes plume
   stay quiet has to read both.
-- A name with `::` (`set ::o 1`, `unset ::y`) makes no `VarEvent`, so code built
-  on `FileModel::events` misses it: read the commands' binding roles too.
+- `FileModel::events` has no name with `::`. Those that start with one
+  (`set ::o 1`) are in `FileModel::qualified_events`; a relative `ns::x`, or a
+  `::x` given to a command plume can't see into, makes no event at all.
 - When moving analysis to other threads, measure peak memory as well as time:
   the binary's allocator is mimalloc, since glibc keeps what a thread frees for
   that thread.

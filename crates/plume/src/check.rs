@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use plume_analysis::{FileContext, Workspace, normalize_path};
 use plume_config::suggest;
-use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, RULES, RuleSet, rule};
+use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, Quiet, RULES, RuleSet, rule};
 use plume_signatures::Registry;
 use plume_syntax::{LineIndex, TextRange, first_line_ending, normalize_line_endings, split_bom};
 
@@ -15,7 +15,9 @@ use crate::files::collect_named;
 use crate::fix::{FixArgs, fix_sources};
 use crate::format::unified_diff;
 use crate::input::{InputArgs, Inputs, read_stdin, resolve_inputs, stdin_left_out};
-use crate::output::{Excerpt, Finding, FixEdit, JsonFix, OutputFormat, render};
+use crate::output::{
+    Excerpt, Finding, FixEdit, JsonFix, OutputFormat, QuietPlace, render, render_quiet,
+};
 use crate::settings::Session;
 use crate::workers;
 use crate::workspace::{Building, Layout, build_workspace};
@@ -127,6 +129,8 @@ pub struct How {
     /// Neither read nor write the cache of summaries.
     pub no_cache: bool,
     pub fix: Option<FixArgs>,
+    /// Print where a rule stayed quiet, and why.
+    pub explain_quiet: bool,
 }
 
 /// Run `plume check`; returns the process exit code.
@@ -147,6 +151,10 @@ pub fn run_check(
         )
     });
     let read = || {
+        let lines = matches!(format, OutputFormat::Text | OutputFormat::Concise);
+        if how.explain_quiet && !lines {
+            return Err("--explain-quiet needs --format text or concise".to_owned());
+        }
         cli_rules?;
         let inputs = resolve_inputs(paths, input)?;
         let mut session = Session::new(input)?;
@@ -203,15 +211,19 @@ pub fn run_check(
             workspace = build(&sources, &mut session, &overlays);
         }
     }
-    let mut findings = check_sources(
+    let (mut findings, mut quiet) = check_sources(
         &mut session,
         rule_args,
         &sources,
         workspace.as_ref(),
         &mut errors,
         jobs,
-        format == OutputFormat::Text,
+        Shown {
+            excerpts: format == OutputFormat::Text,
+            quiet: how.explain_quiet,
+        },
     );
+    quiet.sort_by(|a, b| (&a.path, a.start).cmp(&(&b.path, b.start)));
     findings.sort_by(|a, b| (&a.path, a.start, a.end).cmp(&(&b.path, b.start, b.end)));
     // 2 for an error, which wins; else 1 for findings; else 0.
     let code = if errors.is_empty() {
@@ -219,13 +231,7 @@ pub fn run_check(
     } else {
         2
     };
-    let out = match format {
-        // Don't claim success when a file could not be read.
-        OutputFormat::Text | OutputFormat::Concise if findings.is_empty() && code == 2 => {
-            String::new()
-        }
-        _ => render(format, &findings, session.cwd()),
-    };
+    let out = printed(format, &findings, &quiet, code, session.cwd());
     // With `--fix -`, stdout is the fixed text, whatever it is.
     let text = sources.first().map(|(_, _, bytes)| bytes);
     let code = match text.or(copied.as_ref()) {
@@ -237,6 +243,25 @@ pub fn run_check(
     };
     fixed.report();
     code
+}
+
+/// What a run that ends with `code` prints.
+fn printed(
+    format: OutputFormat,
+    findings: &[Finding],
+    quiet: &[QuietPlace],
+    code: i32,
+    cwd: &Path,
+) -> String {
+    let mut out = match format {
+        // Don't claim success when a file could not be read.
+        OutputFormat::Text | OutputFormat::Concise if findings.is_empty() && code == 2 => {
+            String::new()
+        }
+        _ => render(format, findings, cwd),
+    };
+    out.push_str(&render_quiet(quiet));
+    out
 }
 
 /// What a run reads before it checks anything.
@@ -374,6 +399,15 @@ fn apply(
     applied
 }
 
+/// What of each source is printed besides its findings.
+#[derive(Clone, Copy)]
+struct Shown {
+    /// The source lines of the findings.
+    excerpts: bool,
+    /// Where a rule stayed quiet.
+    quiet: bool,
+}
+
 /// What `lint_in` found in one source, with what turns its offsets into
 /// positions.
 pub struct Linted {
@@ -428,6 +462,11 @@ pub fn prepare(session: &mut Session, rule_args: &RuleArgs, path: &Path) -> Resu
 
 /// Lints `text` with `setup` and what the file sees of the workspace.
 pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
+    lint(setup, text, context, false).0
+}
+
+/// [`lint_text`], and where a rule stayed quiet if `explain`.
+fn lint(setup: &Setup, text: &str, context: &FileContext, explain: bool) -> (Linted, Vec<Quiet>) {
     let Setup { registry, options } = setup;
     // Tcl ignores a leading UTF-8 BOM, and editors don't count it as a column.
     let (bom, text) = split_bom(text);
@@ -437,8 +476,14 @@ pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
     // line ending.
     let text = normalize_line_endings(text);
     let index = LineIndex::new(&text);
-    let diagnostics = plume_lint::lint_in(&text, registry, options, context);
-    Linted {
+    let (diagnostics, quiet) = if explain {
+        let explained = plume_lint::explain_in(&text, registry, options, context);
+        (explained.findings, explained.quiet)
+    } else {
+        let findings = plume_lint::lint_in(&text, registry, options, context);
+        (findings, Vec::new())
+    };
+    let linted = Linted {
         diagnostics,
         index,
         bom,
@@ -446,7 +491,8 @@ pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
         text: text.into_owned(),
         registry: Arc::clone(registry),
         options: options.clone(),
-    }
+    };
+    (linted, quiet)
 }
 
 /// Lints `text` as the file at `path` (relative to the session's cwd or
@@ -464,8 +510,8 @@ pub fn lint_source(
 }
 
 /// The findings of every source, linted on `jobs` threads, in the order of
-/// the sources, with their source lines if `excerpts`; the errors their
-/// settings give are added to `errors`, once each, in that order too.
+/// the sources, and the places where a rule stayed quiet, as `shown` asks; the
+/// errors their settings give are added to `errors`, once each, in that order too.
 fn check_sources(
     session: &mut Session,
     rule_args: &RuleArgs,
@@ -473,8 +519,8 @@ fn check_sources(
     workspace: Option<&Workspace>,
     errors: &mut Vec<String>,
     jobs: Option<NonZeroUsize>,
-    excerpts: bool,
-) -> Vec<Finding> {
+    shown: Shown,
+) -> (Vec<Finding>, Vec<QuietPlace>) {
     // Settings and registries are resolved here: the session stays on this
     // thread.
     let mut files = Vec::new();
@@ -495,21 +541,25 @@ fn check_sources(
     let findings = workers::run(jobs, &weights, |at| {
         let (setup, display, path, bytes) = &files[at];
         let context = workspace.map_or_else(FileContext::standalone, |w| w.context(path));
-        check_source(setup, display, bytes, &context, excerpts)
+        check_source(setup, display, bytes, &context, shown)
     });
-    findings.into_iter().flatten().collect()
+    let (findings, quiet): (Vec<_>, Vec<_>) = findings.into_iter().unzip();
+    (
+        findings.into_iter().flatten().collect(),
+        quiet.into_iter().flatten().collect(),
+    )
 }
 
-/// The findings of one source.
+/// The findings of one source, and the places where a rule stayed quiet.
 fn check_source(
     setup: &Setup,
     display: &str,
     bytes: &[u8],
     context: &FileContext,
-    excerpts: bool,
-) -> Vec<Finding> {
+    shown: Shown,
+) -> (Vec<Finding>, Vec<QuietPlace>) {
     let text = String::from_utf8_lossy(bytes);
-    let linted = lint_text(setup, &text, context);
+    let (linted, quiet) = lint(setup, &text, context, shown.quiet);
     let index = &linted.index;
     let pos = |offset| {
         let p = index.line_col(offset);
@@ -517,7 +567,15 @@ fn check_source(
     };
     let text = linted.text.as_str();
     let excerpt = |range: TextRange| Excerpt::new(text, range.start().into(), range.end().into());
-    linted
+    let quiet = quiet.into_iter().map(|q| QuietPlace {
+        path: display.to_owned(),
+        start: pos(q.range.start()),
+        rule: q.rule,
+        message: q.message,
+        reason: q.reason,
+    });
+    let quiet = quiet.collect();
+    let findings = linted
         .diagnostics
         .into_iter()
         .map(|d| Finding {
@@ -526,7 +584,7 @@ fn check_source(
             end: pos(d.range.end()),
             rule: d.rule,
             severity: d.severity,
-            excerpt: excerpts.then(|| excerpt(d.range)),
+            excerpt: shown.excerpts.then(|| excerpt(d.range)),
             message: d.message,
             fix: d.fix.map(|f| JsonFix {
                 message: f.message,
@@ -542,5 +600,6 @@ fn check_source(
                     .collect(),
             }),
         })
-        .collect()
+        .collect();
+    (findings, quiet)
 }

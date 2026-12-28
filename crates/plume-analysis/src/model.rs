@@ -51,6 +51,11 @@ pub struct FileModel {
     /// `x` comes before the read that runs first. Rules that need run order
     /// (dominance) must allow for it.
     pub events: Vec<VarEvent>,
+    /// The events of names that start with `::`, which they keep: `$::x`,
+    /// `${::x}` and the names that commands plume can see into are given. Their
+    /// variables are in no scope of the file; [`VarEvent::scope`] is where the
+    /// command runs. In source order.
+    pub qualified_events: Vec<VarEvent>,
     /// The scripts parsed from braced words of commands plume can't see
     /// into, in the order they were parsed. `noqa` reads
     /// their comments.
@@ -317,10 +322,10 @@ pub struct Scope {
     pub body: SyntaxNode,
     /// `None`: unknown (e.g. `tcl::OptProc`); `Some(vec![])` for none.
     pub params: Option<Vec<Param>>,
-    /// Variables may be created that plume can't see.
-    pub dynamic_writes: bool,
-    /// Variables may be read that plume can't see.
-    pub dynamic_reads: bool,
+    /// Why variables may be created that plume can't see.
+    pub dynamic_writes: Option<Cause>,
+    /// Why variables may be read that plume can't see.
+    pub dynamic_reads: Option<Cause>,
     /// A method of a class this file doesn't create, or whose `variable`
     /// declarations it can't read: the class may declare any variable for
     /// it, which another file may show. Set instead of both
@@ -331,15 +336,28 @@ pub struct Scope {
     pub guarded: Vec<Guard>,
 }
 
+/// Why plume can't see every variable of a scope: what holds for all of it
+/// first, then its commands in source order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Cause {
+    /// The parameters are computed.
+    Params,
+    /// A method of a class that plume can't name.
+    NoClass,
+    /// This command may set or read any variable, or a script that it holds.
+    Command(CommandId),
+}
+
 /// A command whose expression calls `info exists` or `array exists`, so that
 /// what it reads may be there only on some paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Guard {
     /// The whole command.
     pub range: TextRange,
-    /// The variables it tests, an element as its array and without a leading
-    /// `::`; `None` when it computes a name, which may be any.
-    pub tested: Option<Vec<String>>,
+    /// The variable that each of those calls asks for, an element as its array
+    /// and without a leading `::`, and the call; `None` for a computed name,
+    /// which may be any. There is at least one.
+    pub asks: Vec<(Option<String>, TextRange)>,
 }
 
 impl Guard {
@@ -347,9 +365,27 @@ impl Guard {
     #[must_use]
     pub fn covers(&self, name: &str) -> bool {
         let name = name.strip_prefix("::").unwrap_or(name);
-        self.tested
-            .as_ref()
-            .is_none_or(|tested| tested.iter().any(|t| t == name))
+        let mut asked = self.asks.iter().map(|(asked, _)| asked.as_deref());
+        asked.any(|asked| asked.is_none_or(|asked| asked == name))
+    }
+
+    /// The variables it tests; `None` when it computes the name of one.
+    #[must_use]
+    pub fn tested(&self) -> Option<Vec<&str>> {
+        self.asks.iter().map(|(name, _)| name.as_deref()).collect()
+    }
+
+    /// The call that asks for `name`, else one that may, else the first.
+    #[must_use]
+    pub fn asks_for(&self, name: &str) -> TextRange {
+        let name = name.strip_prefix("::").unwrap_or(name);
+        let of = |wanted: Option<&str>| {
+            let mut asks = self.asks.iter();
+            asks.find(|(asked, _)| asked.as_deref() == wanted)
+        };
+        let ask = of(Some(name)).or_else(|| of(None));
+        ask.or(self.asks.first())
+            .map_or(self.range, |(_, range)| *range)
     }
 }
 

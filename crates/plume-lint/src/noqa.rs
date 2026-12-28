@@ -96,17 +96,17 @@ impl Directives {
         d
     }
 
-    /// Whether a directive suppresses `d`. `syntax-error` is never
-    /// suppressed.
-    pub(crate) fn suppresses(&self, d: &Diagnostic) -> bool {
-        if d.rule == SYNTAX_ERROR {
+    /// Whether a directive suppresses a finding of `rule` at `range`.
+    /// `syntax-error` is never suppressed.
+    pub(crate) fn suppresses(&self, rule: &str, range: TextRange) -> bool {
+        if rule == SYNTAX_ERROR {
             return false;
         }
-        if self.file.as_ref().is_some_and(|f| f.covers(d.rule)) {
+        if self.file.as_ref().is_some_and(|f| f.covers(rule)) {
             return true;
         }
-        let line = self.index.line_col(d.range.start()).line;
-        self.lines.get(&line).is_some_and(|c| c.covers(d.rule))
+        let line = self.index.line_col(range.start()).line;
+        self.lines.get(&line).is_some_and(|c| c.covers(rule))
     }
 }
 

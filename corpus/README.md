@@ -73,3 +73,17 @@ Another seed moves a figure by about three points. Some slips can't be told
 from a real name, so none of these can reach 100%: many of the missed built-in
 commands are short (`pts`), or end in another letter (`putsx`), as a helper's
 name may.
+
+## Comparing two builds
+
+A change that should find the same as before is compared on whole trees, in
+`standard` and `strict`:
+
+    python3 scripts/compare.py BASE HEAD TREE [PATH...]
+
+`BASE` and `HEAD` are two release binaries (keep a copy of the first, since a
+build overwrites it), and `TREE` is a directory such as `target/corpus/tcllib`
+or one that `scripts/large-tree.sh` writes. It prints the findings that only one
+of them has and exits 1 if there are any. `--config corpus/NAME.toml` checks
+with the settings of the corpus, and `--time N` measures CPU time, wall time and
+peak memory instead, beside those of `BASE` against itself.

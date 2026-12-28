@@ -1,7 +1,8 @@
 //! Any bytes, decoded and normalized as `plume check` does, and split into
 //! up to three files of a workspace at lines holding only `#--`: building the
 //! workspace and linting each file with every rule on returns, and every
-//! finding and fix has a line and column. A text a workspace build may leave
+//! finding and fix has a line and column. Asking why the rules stay quiet gives
+//! the same findings. A text a workspace build may leave
 //! without a summary has nothing that links.
 #![no_main]
 
@@ -13,7 +14,7 @@ use std::sync::{Arc, LazyLock};
 use libfuzzer_sys::fuzz_target;
 use plume_analysis::testing::{MemoryHost, may_link, summarize};
 use plume_analysis::{Workspace, WorkspaceOptions, analyze, parse_source};
-use plume_lint::{Diagnostic, LintOptions, Mode, RuleSet, lint, lint_in};
+use plume_lint::{Diagnostic, LintOptions, Mode, RuleSet, explain_in, lint, lint_in};
 use plume_signatures::Registry;
 use plume_syntax::{LineIndex, normalize_line_endings, split_bom};
 
@@ -90,7 +91,10 @@ fuzz_target!(|data: &[u8]| {
     for &(path, text) in &files {
         assert_unlinked(path, text);
         let context = workspace.context(Path::new(path));
-        locate(text, lint_in(text, &REGISTRY, &OPTIONS, &context));
+        let findings = lint_in(text, &REGISTRY, &OPTIONS, &context);
+        let explained = explain_in(text, &REGISTRY, &OPTIONS, &context);
+        assert_eq!(findings, explained.findings, "the reasons change a finding");
+        locate(text, findings);
     }
     // A text checked on its own, as stdin is, has a context of its own.
     if let &[(_, text)] = &files[..] {

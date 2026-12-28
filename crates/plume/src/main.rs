@@ -80,6 +80,10 @@ enum Command {
         /// `cache` says.
         #[arg(long)]
         no_cache: bool,
+        /// Print after the findings where a rule found something and why it
+        /// didn't report it (with `--format text` or `concise`).
+        #[arg(long, conflicts_with = "fix")]
+        explain_quiet: bool,
         #[command(flatten)]
         input: InputArgs,
     },
@@ -124,6 +128,7 @@ fn main() -> ExitCode {
             unsafe_fixes,
             diff,
             no_cache,
+            explain_quiet,
             input,
         } => match check::RuleArgs::new(mode.as_deref(), select, ignore) {
             Ok(rule_args) => {
@@ -132,6 +137,7 @@ fn main() -> ExitCode {
                     jobs,
                     no_cache,
                     fix,
+                    explain_quiet,
                 };
                 check::run_check(&paths, format, &rule_args, &input, how)
             }

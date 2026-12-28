@@ -11,7 +11,7 @@ use crate::context::Ctx;
 const RULE: &str = "package-not-found";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    for missing in &cx.context.missing_packages {
+    for missing in cx.missing_packages() {
         cx.report(RULE, missing.range, missing.message.clone(), None);
     }
 }

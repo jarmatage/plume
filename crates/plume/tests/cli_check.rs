@@ -675,3 +675,83 @@ fn jobs_is_a_positive_number_and_changes_no_output() {
     let o = run(dir.path(), &["format", "--jobs", "0"]);
     assert_eq!(o.status.code(), Some(2));
 }
+
+/// Two files with a mistake in each that plume isn't sure of, one with a
+/// finding too.
+fn unsure() -> tempfile::TempDir {
+    setup(&[
+        (
+            "flow/a.tcl",
+            b"proc p {s} {\n    puts a b c d\n    eval $s\n    puts $x\n}\n",
+        ),
+        ("flow/b.tcl", b"catch {incr n abc}\n"),
+    ])
+}
+
+#[test]
+fn explain_quiet_prints_why_a_rule_is_quiet() {
+    const A: &str = "flow/a.tcl:4:10: quiet: unknown-variable can't read \"x\": no such variable (line 3 runs a script that plume can't read)\n";
+    let dir = unsure();
+    let explain = |more: &[&str]| {
+        let args = [&["check", "--explain-quiet"], more].concat();
+        run(dir.path(), &args)
+    };
+    let plain = run(dir.path(), &["check", "flow/a.tcl"]);
+    let o = explain(&["flow/a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(stdout(&o), format!("{}{A}", stdout(&plain)));
+    // A file without a finding stays clean.
+    let o = explain(&["--format", "concise", "flow/b.tcl"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(
+        stdout(&o),
+        "All checks passed.\nflow/b.tcl:1:15: quiet: command-args expected integer but got \"abc\" (\"catch\" on line 1 catches the error)\n"
+    );
+    // The files in the order of the findings, however many threads there are.
+    let (one, four) = (explain(&["--jobs", "1"]), explain(&["--jobs", "4"]));
+    assert_eq!(stdout(&one), stdout(&four));
+    let files: Vec<String> = stdout(&one)
+        .lines()
+        .filter(|line| line.contains(": quiet: "))
+        .map(|line| line.split(':').next().unwrap().to_owned())
+        .collect();
+    assert_eq!(files.len(), 2, "{}", stdout(&one));
+    assert!(files[0].ends_with("a.tcl") && files[1].ends_with("b.tcl"));
+}
+
+#[test]
+fn explain_quiet_leaves_out_what_is_never_reported() {
+    let dir = setup(&[("a.tcl", b"")]);
+    let quiet = |src: &str, more: &[&str]| {
+        fs::write(dir.path().join("a.tcl"), src).unwrap();
+        let args = [&["check", "--explain-quiet", "a.tcl"], more].concat();
+        let o = run(dir.path(), &args);
+        assert_eq!(o.status.code(), Some(0), "{src}");
+        stdout(&o).lines().count() - 1
+    };
+    assert_eq!(quiet("catch {incr n abc}\n", &[]), 1);
+    assert_eq!(quiet("catch {incr n abc} ;# noqa: command-args\n", &[]), 0);
+    assert_eq!(quiet("if 0 {\n    catch {incr n abc}\n}\n", &[]), 0);
+    assert_eq!(
+        quiet("catch {incr n abc}\n", &["--ignore", "command-args"]),
+        0
+    );
+    assert_eq!(quiet("incr n 1\n", &[]), 0);
+}
+
+#[test]
+fn explain_quiet_is_for_the_line_formats() {
+    let dir = unsure();
+    for more in [
+        &["--format", "json"][..],
+        &["--format", "github"],
+        &["--fix"],
+        &["--fix", "--diff"],
+    ] {
+        let args = [&["check", "--explain-quiet"], more].concat();
+        let o = run(dir.path(), &args);
+        assert_eq!(o.status.code(), Some(2), "{more:?}");
+        assert_eq!(stdout(&o), "", "{more:?}");
+        assert!(stderr(&o).contains("--explain-quiet"), "{}", stderr(&o));
+    }
+}
