@@ -3,27 +3,21 @@
 
 use plume_syntax::{SyntaxElement, SyntaxErrorKind, SyntaxKind, SyntaxNode};
 
-use super::expr_nodes::{calls, in_known_command, is_expr_node};
+use super::expr_nodes::{calls, in_known_command};
 use crate::context::Ctx;
 use crate::{Applicability, Edit, Fix};
 
 const RULE: &str = "redundant-expr";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    let substs: Vec<SyntaxNode> = cx
-        .root
-        .descendants()
-        .filter(|n| n.kind() == SyntaxKind::CMD_SUBST)
-        .filter(|n| n.parent().is_some_and(|p| is_expr_node(p.kind())))
-        .collect();
-    for subst in substs {
-        if !in_known_command(cx, &subst) {
+    for subst in &cx.tokens().operands {
+        if !in_known_command(cx, subst) {
             continue;
         }
-        let Some(inner) = only_expr_call(cx, &subst) else {
+        let Some(inner) = only_expr_call(cx, subst) else {
             continue;
         };
-        let fix = fix(cx, &subst, &inner);
+        let fix = fix(cx, subst, &inner);
         cx.report(
             RULE,
             subst.text_range(),

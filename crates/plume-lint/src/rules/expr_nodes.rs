@@ -9,7 +9,7 @@ use crate::context::Ctx;
 
 /// Whether `kind` is a node of an expression, whose operands are its
 /// children.
-pub(super) fn is_expr_node(kind: SyntaxKind) -> bool {
+pub(crate) fn is_expr_node(kind: SyntaxKind) -> bool {
     matches!(
         kind,
         SyntaxKind::EXPR

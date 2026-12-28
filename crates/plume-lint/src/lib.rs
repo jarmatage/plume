@@ -20,6 +20,8 @@ mod fix;
 mod noqa;
 mod rules;
 
+use std::rc::Rc;
+
 use plume_analysis::{Analyzed, FileContext, cancelled_scripts};
 use plume_signatures::Registry;
 use plume_syntax::{SyntaxNode, TextRange};
@@ -28,8 +30,8 @@ pub use fix::{Fixed, fix_all, fix_all_analyzed};
 pub use noqa::noqa_fix;
 pub use rules::{Mode, RULES, RuleMeta, RuleSet, rule};
 
-use context::Ctx;
 pub use context::DOUBTS;
+use context::{Ctx, Tokens};
 
 /// How serious a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -249,12 +251,14 @@ fn run(
     }
     rules::run(&mut cx);
     let root = cx.root.clone();
+    let tokens = cx.tokens_found();
     let (mut findings, mut quiet) = cx.into_findings();
     // Rules that read the tree see the text that never runs too.
     findings.retain(|d| !model.never_runs(d.range));
     quiet.retain(|q| !model.never_runs(q.range));
     if !findings.is_empty() || !quiet.is_empty() {
-        let directives = noqa::Directives::new(&root, &model.possible_scripts, text);
+        let tokens = tokens.unwrap_or_else(|| Rc::new(Tokens::of(&root, false)));
+        let directives = noqa::Directives::new(&tokens.comments, &model.possible_scripts, text);
         findings.retain(|d| !directives.suppresses(d.rule, d.range));
         quiet.retain(|q| !directives.suppresses(q.rule, q.range));
     }

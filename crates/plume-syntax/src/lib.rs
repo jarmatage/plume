@@ -32,7 +32,7 @@ pub use parser::{MAX_DEPTH, Parse, SyntaxError, SyntaxErrorKind, parse};
 pub use rowan::{TextRange, TextSize, WalkEvent};
 pub use source::{first_line_ending, normalize_line_endings, split_bom};
 pub use syntax_kind::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TclLanguage};
-pub use words::{command_words, source_text, word_shape, word_shape_of};
+pub use words::{command_words, each_child, source_text, word_shape, word_shape_of};
 
 /// `n` as a `u32`, or `u32::MAX` when it does not fit: a text offset or
 /// length. rowan's offsets are `u32`, so a text of 4 GiB or more has no

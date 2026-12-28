@@ -1,10 +1,10 @@
 //! Helpers over the words of a `COMMAND` node.
 
 use crate::classify::WordShape;
-use rowan::NodeOrToken;
+use rowan::{Language, NodeOrToken};
 
 use crate::literal::{braced_literal, is_expanded, raw_word_literal};
-use crate::syntax_kind::{SyntaxKind, SyntaxNode};
+use crate::syntax_kind::{SyntaxKind, SyntaxNode, TclLanguage};
 
 /// The source text of a node: what `node.text().to_string()` gives, without a
 /// cursor for each node and token under it, which is most of the time that
@@ -24,6 +24,16 @@ pub fn source_text(node: &SyntaxNode) -> String {
         }
     }
     text
+}
+
+/// Calls `f` with the kind of each child of a node, in order, and with the text
+/// of those that are tokens. For a walk that looks for a few tokens among all:
+/// it makes no cursor for a child.
+pub fn each_child(node: &SyntaxNode, mut f: impl FnMut(SyntaxKind, Option<&str>)) {
+    for child in node.green().children() {
+        let kind = TclLanguage::kind_from_raw(child.kind());
+        f(kind, child.into_token().map(rowan::GreenTokenData::text));
+    }
 }
 
 /// The `BARE_WORD`, `BRACED_WORD` and `QUOTED_WORD` children of a `COMMAND`
