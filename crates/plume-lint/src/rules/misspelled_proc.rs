@@ -29,9 +29,10 @@ pub(crate) fn run(cx: &mut Ctx) {
     }
 }
 
-/// The name of a proc that a call of `name`, which nothing defines, misspells;
-/// `is_proc` tells whether a name is a proc's that it can mean.
-pub(super) fn meant(cx: &Ctx, name: &str, is_proc: impl Fn(&str) -> bool) -> Option<String> {
+/// The names that a call of `name`, which nothing defines, may misspell, in
+/// alphabetical order. `is_tail` tells quickly whether a proc that it can mean
+/// may have a name with that last part; the caller asks which of them is one's.
+pub(super) fn meant(cx: &Ctx, name: &str, is_tail: impl Fn(&str) -> bool) -> Vec<String> {
     let (namespace, last) = name.split_at(name.rfind("::").map_or(0, |at| at + 2));
     if last.len() > MAX_NAME
         || !last.chars().all(is_name_char)
@@ -40,13 +41,13 @@ pub(super) fn meant(cx: &Ctx, name: &str, is_proc: impl Fn(&str) -> bool) -> Opt
         // Most names are a tool's, and there more than once.
         || !cx.names().once(last)
     {
-        return None;
+        return Vec::new();
     }
-    near_names(last)
+    near_names(last, is_tail)
         .into_iter()
         .filter(|meant| {
             misspelled_part(last, meant).is_some_and(|part| cx.names().only_mention(last, part))
         })
         .map(|meant| format!("{namespace}{meant}"))
-        .find(|meant| is_proc(meant))
+        .collect()
 }

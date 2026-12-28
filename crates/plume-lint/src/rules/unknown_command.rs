@@ -11,7 +11,7 @@
 //! that ended on a line above, an error, and a misspelled Tcl command, which is
 //! only a warning there.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use plume_analysis::{
     Command, CommandId, FileModel, Target, ensembles_own, is_shadowed, qualify, tail,
@@ -165,7 +165,7 @@ pub(crate) fn unknown_names(cx: &Ctx) -> Vec<Unknown> {
             // A proc may wrap the command that it is named after.
             if let Some(meant) = facts
                 .misspelled_proc(cx, command, name)
-                .filter(|meant| !in_proc(model, command, meant))
+                .filter(|meant| !facts.in_proc(cx, command, meant))
             {
                 let unsure = cx.sure(&Claim::MisspelledCommand(id)).err();
                 found.add(range, name, What::Proc(meant), unsure);
@@ -196,18 +196,6 @@ impl Found {
             });
         }
     }
-}
-
-/// Whether `command` is in the body of a proc called `name`, whatever its
-/// namespace.
-fn in_proc(model: &FileModel, command: &Command, name: &str) -> bool {
-    let at = command.node.text_range().start();
-    model.procs.iter().any(|p| {
-        p.qualified
-            .as_deref()
-            .is_some_and(|q| tail(q) == tail(name))
-            && model.commands[p.command].node.text_range().contains(at)
-    })
 }
 
 /// Whether `command` starts with an `else` or `elseif` that belongs to an
@@ -310,19 +298,25 @@ fn misspelled_name<'c>(cx: &Ctx<'c>, name: &str) -> Option<&'c str> {
 struct Facts<'m> {
     /// The qualified names of the file's procs, without a leading `::`.
     procs: HashSet<&'m str>,
-    /// Their tails.
-    proc_tails: HashSet<&'m str>,
+    /// The `proc` commands that define them, by the tail of the name.
+    proc_tails: HashMap<&'m str, Vec<CommandId>>,
 }
 
 impl<'m> Facts<'m> {
     fn new(cx: &Ctx<'m>) -> Facts<'m> {
         let mut facts = Facts {
             procs: HashSet::new(),
-            proc_tails: HashSet::new(),
+            proc_tails: HashMap::new(),
         };
-        for q in cx.model.procs.iter().filter_map(|p| p.qualified.as_deref()) {
-            facts.procs.insert(strip_colons(q));
-            facts.proc_tails.insert(tail(q));
+        for proc in &cx.model.procs {
+            if let Some(q) = proc.qualified.as_deref() {
+                facts.procs.insert(strip_colons(q));
+                facts
+                    .proc_tails
+                    .entry(tail(q))
+                    .or_default()
+                    .push(proc.command);
+            }
         }
         facts
     }
@@ -335,14 +329,25 @@ impl<'m> Facts<'m> {
         if !cx.options.rules.contains(misspelled_proc::RULE) {
             return None;
         }
-        misspelled_proc::meant(cx, name, |meant| self.is_proc(cx, command, meant))
-            .or_else(|| misspelled_proc::meant(cx, name, |meant| cx.is_unseen_proc(meant, name)))
+        let is_tail = |last: &str| self.proc_tails.contains_key(last) || cx.may_be_proc_tail(last);
+        let near = misspelled_proc::meant(cx, name, is_tail);
+        let seen = near.iter().find(|meant| self.is_proc(cx, command, meant));
+        seen.or_else(|| near.iter().find(|meant| cx.is_unseen_proc(meant, name)))
+            .cloned()
+    }
+
+    /// Whether `command` is in the body of a proc called `name`, whatever its
+    /// namespace.
+    fn in_proc(&self, cx: &Ctx, command: &Command, name: &str) -> bool {
+        let at = command.node.text_range().start();
+        let mut procs = self.proc_tails.get(tail(name)).into_iter().flatten();
+        procs.any(|&p| cx.model.commands[p].node.text_range().contains(at))
     }
 
     /// Whether a call of `name` in the place of `command` would run a proc of
     /// the file or of one it sees.
     fn is_proc(&self, cx: &Ctx, command: &Command, name: &str) -> bool {
-        (self.proc_tails.contains(tail(name)) && self.is_known(cx, command, name))
+        (self.proc_tails.contains_key(tail(name)) && self.is_known(cx, command, name))
             || cx.is_proc_elsewhere(command, name)
     }
 
@@ -375,7 +380,7 @@ impl<'m> Facts<'m> {
         if name.starts_with("::") {
             self.procs.contains(written)
         } else if command.namespace.is_empty() {
-            self.proc_tails.contains(tail(written))
+            self.proc_tails.contains_key(tail(written))
         } else {
             let local = qualify(&command.namespace, name);
             self.procs.contains(written) || self.procs.contains(strip_colons(&local))

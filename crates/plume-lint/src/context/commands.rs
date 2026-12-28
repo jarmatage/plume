@@ -227,6 +227,12 @@ impl Ctx<'_> {
         self.context.has_proc(tail(name)) && self.workspace_knows(command, name)
     }
 
+    /// Whether [`Ctx::is_proc_elsewhere`] or [`Ctx::is_unseen_proc`] may say yes
+    /// of a name with the last part `tail`.
+    pub(crate) fn may_be_proc_tail(&self, tail: &str) -> bool {
+        self.context.has_proc(tail) || self.context.has_project_tail(tail)
+    }
+
     /// Whether a file of the project that this one may not see defines the
     /// proc `meant`, and none a command that `name` may stand for, whatever its
     /// namespace: a `code` of one namespace is no slip for the `core` of another.

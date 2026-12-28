@@ -300,10 +300,12 @@ fn spelled_two_ways(a: &str, b: &str) -> bool {
 }
 
 /// The names that `written` may misspell, as [`misspelled_part`] would have it,
-/// in ASCII letters: a name is looked up by them among names that no index is
-/// kept of.
-pub(super) fn near_names(written: &str) -> Vec<String> {
+/// in ASCII letters, among those that `known` tells: names that no index is
+/// kept of. `known` is asked first, of thousands of names, few of which there
+/// are: it should cost no more than a look into a table.
+pub(super) fn near_names(written: &str, known: impl Fn(&str) -> bool) -> Vec<String> {
     let mut names = Vec::new();
+    let mut name = String::with_capacity(written.len() + 1);
     let mut end = 0;
     for part in parts(written) {
         let start = end + written[end..].find(part).unwrap_or(0);
@@ -312,10 +314,13 @@ pub(super) fn near_names(written: &str) -> Vec<String> {
             continue;
         }
         let (before, after) = (&written[..start], &written[end..]);
-        let mut add = |head: &str, middle: &str, tail: &str| {
-            let name = format!("{before}{head}{middle}{tail}{after}");
-            if misspelled_part(written, &name).is_some() {
-                names.push(name);
+        let mut add = |pieces: [&str; 4]| {
+            name.clear();
+            name.push_str(before);
+            name.extend(pieces);
+            name.push_str(after);
+            if known(&name) && misspelled_part(written, &name).is_some() {
+                names.push(name.clone());
             }
         };
         let letters: Vec<String> = ('a'..='z')
@@ -326,14 +331,14 @@ pub(super) fn near_names(written: &str) -> Vec<String> {
         for at in 1..part.len() {
             let (head, tail) = part.split_at(at);
             let (first, rest) = tail.split_at(1);
-            add(head, "", rest);
+            add([head, rest, "", ""]);
             if !rest.is_empty() {
                 let (next, rest) = rest.split_at(1);
-                add(head, next, &format!("{first}{rest}"));
+                add([head, next, first, rest]);
             }
             for letter in &letters {
-                add(head, letter, tail);
-                add(head, letter, rest);
+                add([head, letter, tail, ""]);
+                add([head, letter, rest, ""]);
             }
         }
     }
@@ -580,15 +585,17 @@ mod tests {
             ("part_prat_part", "part_part_part"),
         ] {
             assert!(
-                near_names(written).iter().any(|n| n == meant),
+                near_names(written, |_| true).iter().any(|n| n == meant),
                 "{written}: {meant}"
             );
+            assert_eq!(near_names(written, |n| n == meant), [meant]);
+            assert_eq!(near_names(written, |_| false), Vec::<String>::new());
         }
         for written in ["", "_", "a__b", "get_x", "run_all", "corner_é"] {
-            for name in near_names(written) {
+            for name in near_names(written, |_| true) {
                 assert!(misspelled_part(written, &name).is_some(), "{written}");
             }
         }
-        assert_eq!(near_names("run_all"), Vec::<String>::new());
+        assert_eq!(near_names("run_all", |_| true), Vec::<String>::new());
     }
 }
