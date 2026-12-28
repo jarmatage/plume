@@ -1,10 +1,11 @@
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use plume_analysis::{FileContext, Workspace, normalize_path};
+use plume_analysis::{Analyzed, FileContext, Workspace, normalize_path};
 use plume_config::suggest;
 use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, Quiet, RULES, RuleSet, rule};
 use plume_signatures::Registry;
@@ -408,10 +409,10 @@ struct Shown {
     quiet: bool,
 }
 
-/// What `lint_in` found in one source, with what turns its offsets into
+/// What `lint_analyzed` found in one source, with what turns its offsets into
 /// positions.
 pub struct Linted {
-    /// The findings, in `lint_in`'s order.
+    /// The findings, in `lint_analyzed`'s order.
     pub diagnostics: Vec<Diagnostic>,
     /// The line index of the text the offsets are in: the source without
     /// its BOM, its line endings read as Tcl reads them.
@@ -462,11 +463,33 @@ pub fn prepare(session: &mut Session, rule_args: &RuleArgs, path: &Path) -> Resu
 
 /// Lints `text` with `setup` and what the file sees of the workspace.
 pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
-    lint(setup, text, context, false).0
+    let read = |text: &str| (Analyzed::new(text, &setup.registry), context);
+    lint(setup, text, read, false).0
 }
 
-/// [`lint_text`], and where a rule stayed quiet if `explain`.
-fn lint(setup: &Setup, text: &str, context: &FileContext, explain: bool) -> (Linted, Vec<Quiet>) {
+/// The analysis of the checked file at `path`, whose text is `text` (without a
+/// BOM, its line endings normalized), and what it sees of `workspace`. It is
+/// analyzed once if it stands alone there, since the build then left it.
+pub fn read_for_lint(
+    workspace: Option<&Workspace>,
+    path: &Path,
+    registry: &Registry,
+    text: &str,
+) -> (Analyzed, FileContext) {
+    let file = Analyzed::new(text, registry);
+    let context = workspace.map_or_else(FileContext::standalone, |w| w.context_of(path, &file));
+    (file, context)
+}
+
+/// Lints `text` with `setup`, and with the analysis and the context that
+/// `read` gives of the text as plume reads it; if `explain`, also where a rule
+/// stayed quiet.
+fn lint<C: Borrow<FileContext>>(
+    setup: &Setup,
+    text: &str,
+    read: impl FnOnce(&str) -> (Analyzed, C),
+    explain: bool,
+) -> (Linted, Vec<Quiet>) {
     let Setup { registry, options } = setup;
     // Tcl ignores a leading UTF-8 BOM, and editors don't count it as a column.
     let (bom, text) = split_bom(text);
@@ -476,11 +499,13 @@ fn lint(setup: &Setup, text: &str, context: &FileContext, explain: bool) -> (Lin
     // line ending.
     let text = normalize_line_endings(text);
     let index = LineIndex::new(&text);
+    let (file, context) = read(&text);
+    let context = context.borrow();
     let (diagnostics, quiet) = if explain {
-        let explained = plume_lint::explain_in(&text, registry, options, context);
+        let explained = plume_lint::explain_analyzed(&text, &file, registry, options, context);
         (explained.findings, explained.quiet)
     } else {
-        let findings = plume_lint::lint_in(&text, registry, options, context);
+        let findings = plume_lint::lint_analyzed(&text, &file, registry, options, context);
         (findings, Vec::new())
     };
     let linted = Linted {
@@ -540,8 +565,7 @@ fn check_sources(
     }
     let findings = workers::run(jobs, &weights, |at| {
         let (setup, display, path, bytes) = &files[at];
-        let context = workspace.map_or_else(FileContext::standalone, |w| w.context(path));
-        check_source(setup, display, bytes, &context, shown)
+        check_source(setup, display, path, bytes, workspace, shown)
     });
     let (findings, quiet): (Vec<_>, Vec<_>) = findings.into_iter().unzip();
     (
@@ -554,12 +578,14 @@ fn check_sources(
 fn check_source(
     setup: &Setup,
     display: &str,
+    path: &Path,
     bytes: &[u8],
-    context: &FileContext,
+    workspace: Option<&Workspace>,
     shown: Shown,
 ) -> (Vec<Finding>, Vec<QuietPlace>) {
     let text = String::from_utf8_lossy(bytes);
-    let (linted, quiet) = lint(setup, &text, context, shown.quiet);
+    let read = |text: &str| read_for_lint(workspace, path, &setup.registry, text);
+    let (linted, quiet) = lint(setup, &text, read, shown.quiet);
     let index = &linted.index;
     let pos = |offset| {
         let p = index.line_col(offset);

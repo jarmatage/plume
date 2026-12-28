@@ -498,6 +498,11 @@ pub(super) fn summary_from(path: &Path, text: &str, setting: &Setting) -> FileSu
     let registry = &setting.registry;
     let (_, text) = split_bom(text);
     let text = normalize_line_endings(text);
-    let Analyzed { parsed, model } = Analyzed::new(&text, registry);
-    summarize(path, &parsed, &model, registry, &setting.env)
+    summary_of(path, &Analyzed::new(&text, registry), setting)
+}
+
+/// The summary of the file at `path`, analyzed with the registry of `setting`.
+pub(super) fn summary_of(path: &Path, file: &Analyzed, setting: &Setting) -> FileSummary {
+    let Analyzed { parsed, model } = file;
+    summarize(path, parsed, model, &setting.registry, &setting.env)
 }

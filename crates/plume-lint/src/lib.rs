@@ -24,7 +24,7 @@ use plume_analysis::{Analyzed, FileContext, cancelled_scripts};
 use plume_signatures::Registry;
 use plume_syntax::{SyntaxNode, TextRange};
 
-pub use fix::{Fixed, fix_all};
+pub use fix::{Fixed, fix_all, fix_all_analyzed};
 pub use noqa::noqa_fix;
 pub use rules::{Mode, RULES, RuleMeta, RuleSet, rule};
 
@@ -181,7 +181,25 @@ pub fn lint_in(
     options: &LintOptions,
     context: &FileContext,
 ) -> Vec<Diagnostic> {
-    run(text, registry, options, context, false).findings
+    lint_analyzed(
+        text,
+        &Analyzed::new(text, registry),
+        registry,
+        options,
+        context,
+    )
+}
+
+/// [`lint_in`] of a text that is analyzed already, with the same registry.
+#[must_use]
+pub fn lint_analyzed(
+    text: &str,
+    file: &Analyzed,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+) -> Vec<Diagnostic> {
+    run(text, file, registry, options, context, false).findings
 }
 
 /// [`lint_in`], and the places where a rule in force found something and stayed
@@ -195,18 +213,37 @@ pub fn explain_in(
     options: &LintOptions,
     context: &FileContext,
 ) -> Explained {
-    run(text, registry, options, context, true)
+    explain_analyzed(
+        text,
+        &Analyzed::new(text, registry),
+        registry,
+        options,
+        context,
+    )
+}
+
+/// [`explain_in`] of a text that is analyzed already, with the same registry.
+#[must_use]
+pub fn explain_analyzed(
+    text: &str,
+    file: &Analyzed,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+) -> Explained {
+    run(text, file, registry, options, context, true)
 }
 
 fn run(
     text: &str,
+    file: &Analyzed,
     registry: &Registry,
     options: &LintOptions,
     context: &FileContext,
     explain: bool,
 ) -> Explained {
-    let Analyzed { parsed, model } = Analyzed::new(text, registry);
-    let mut cx = Ctx::new(text, &parsed, &model, registry, options, context);
+    let Analyzed { parsed, model } = file;
+    let mut cx = Ctx::new(text, parsed, model, registry, options, context);
     if explain {
         cx = cx.explaining();
     }

@@ -17,6 +17,7 @@ use std::thread;
 use plume_signatures::Registry;
 use plume_syntax::TextRange;
 
+use crate::build::Analyzed;
 use crate::model::ObjectMethods;
 use crate::names::{qualify, tail};
 use crate::paths::normalize_path;
@@ -24,7 +25,7 @@ use crate::summary::{FileSummary, ProcSummary, Require, SourceTarget};
 use graph::{EdgeKind, Graph};
 use packages::PackageSearch;
 
-use cache::Setting;
+use cache::{Setting, summary_of};
 pub use cache::{SummaryCache, may_provide};
 pub(crate) use context::{ClassAt, ClassTable, ProcAt, ProcTable, canonical};
 pub use context::{ClassView, Ctor, FileContext, Loads, Membership, MethodInfo, Resolved};
@@ -51,7 +52,8 @@ pub struct WorkspaceOptions {
     pub package_paths: Vec<PathBuf>,
     /// The files the caller will ask a context for, when it will ask for no
     /// others: the build may then leave a workspace file that none of them
-    /// sees without a summary. `None` summarizes every file.
+    /// sees without a summary, and one of them that neither links nor is
+    /// reached to [`Workspace::context_of`]. `None` summarizes every file.
     pub checked: Option<Vec<PathBuf>>,
     /// How many threads summarize files; one is the calling thread alone,
     /// `None` is every core.
@@ -94,6 +96,10 @@ pub struct Workspace {
     /// build with [`WorkspaceOptions::checked`], which may have left files
     /// without a summary and is never updated.
     inputs: Option<Inputs>,
+    /// The checked files that the build left without a summary, since they
+    /// stand alone: no file reaches them and they reach none. Whoever checks
+    /// one analyzes it anyway, and gives it to [`Workspace::context_of`].
+    alone: HashMap<FileId, Setting>,
 }
 
 /// The files and options of a build, normalized and without repeats.
@@ -111,7 +117,7 @@ impl Workspace {
     /// `ifneeded` and `package require` edges, reading external package
     /// roots only when a lookup needs them. With
     /// [`WorkspaceOptions::checked`], a file that can't link is summarized
-    /// only when a checked file sees it.
+    /// only when another file reaches it that a checked file sees.
     pub fn build(
         host: &mut dyn WorkspaceHost,
         files: &[PathBuf],
@@ -158,19 +164,15 @@ impl Workspace {
         checked: Option<&[PathBuf]>,
     ) -> Workspace {
         cache.begin();
-        let kept: Option<HashSet<&Path>> =
-            checked.map(|c| c.iter().map(PathBuf::as_path).collect());
         // Which names are bundled is the same in every registry.
-        let registry = match (&kept, inputs.files.first()) {
+        let registry = match (checked, inputs.files.first()) {
             (Some(_), Some(file)) => Some(host.registry(file)),
             _ => None,
         };
-        let summaries = cache.summarize_files(host, &inputs.files, &|path, text| {
-            kept.as_ref().is_some_and(|kept| !kept.contains(path))
-                && !may_link(text)
-                && !registry
-                    .as_ref()
-                    .is_some_and(|registry| may_redefine(text, registry))
+        let summaries = cache.summarize_files(host, &inputs.files, &|_, text| {
+            registry
+                .as_ref()
+                .is_some_and(|registry| !may_link(text) && !may_redefine(text, registry))
         });
         let summaries: Vec<(PathBuf, Option<FileSummary>)> =
             inputs.files.iter().cloned().zip(summaries).collect();
@@ -189,9 +191,11 @@ impl Workspace {
             }
         }
         let mut graph = Graph::build(host, cache, &inputs.roots, summaries, &mut packages);
-        if let Some(checked) = checked {
-            graph.summarize_seen(host, cache, checked);
-        }
+        let alone = checked.map(|checked| graph.summarize_seen(host, cache, checked));
+        let alone = alone.into_iter().flatten();
+        let alone = alone
+            .map(|id| (id, Setting::of(host, &graph.files[id].path)))
+            .collect();
         cache.finish();
         let package_names = packages.entries().map(|entry| entry.name.clone()).collect();
         let packages = graph.packages(&packages);
@@ -206,6 +210,7 @@ impl Workspace {
             package_names,
             loads,
             inputs: checked.is_none().then_some(inputs),
+            alone,
         }
     }
 
@@ -332,8 +337,9 @@ impl Workspace {
     /// What the file at `path` sees of the workspace: the procs, classes,
     /// objects, globals and packages of the files its roots reach. A file
     /// the workspace doesn't hold gets [`FileContext::standalone`], and so
-    /// does one that sees a file the build left without a summary (which is
-    /// none of [`WorkspaceOptions::checked`]).
+    /// does one that sees a file the build left without a summary: one that
+    /// is none of [`WorkspaceOptions::checked`], or that is and stands alone,
+    /// for which there is [`Workspace::context_of`].
     #[must_use]
     pub fn context(&self, path: &Path) -> FileContext {
         match self.graph.id(path) {
@@ -342,6 +348,22 @@ impl Workspace {
             }
             _ => FileContext::standalone(),
         }
+    }
+
+    /// [`Workspace::context`] of a file the caller has analyzed, which must be
+    /// `file`, as the build read it and with its registry: a checked file that
+    /// stands alone gets the context a build with its summary would give.
+    #[must_use]
+    pub fn context_of(&self, path: &Path, file: &Analyzed) -> FileContext {
+        let alone = self
+            .graph
+            .id(path)
+            .and_then(|id| Some((id, self.alone.get(&id)?)));
+        let Some((id, setting)) = alone else {
+            return self.context(path);
+        };
+        let summary = summary_of(&self.graph.files[id].path, file, setting);
+        context::context_of_one(&self.graph, &self.packages, &self.loads, id, summary)
     }
 }
 

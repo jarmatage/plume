@@ -156,7 +156,9 @@ cache = true
 
 To check one file, plume reads the files of its workspace and sums up what
 each defines, sources and provides. The cache keeps those summaries, never the
-findings, which are the same with and without it.
+findings, which are the same with and without it. A checked file that no other
+file reaches and that names none has no summary: checking it is all there is
+to do.
 
 - **When it helps:** checks of one or a few files, as commit hooks make them,
   in a project with many Tcl packages. In a tree with a copy of tcllib,

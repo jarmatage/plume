@@ -60,6 +60,31 @@ fn read(dir: &Path, name: &str) -> Vec<u8> {
 
 const MIXED: &[u8] = b"\xef\xbb\xbfset x 1  \r\nputs [expr $x + 1]\r\n";
 
+/// A file that another sources is analyzed for the workspace, one that stands
+/// alone only for its fixes: both get what they see, and are fixed the same.
+#[test]
+fn a_file_that_stands_alone_is_fixed_like_a_sourced_one() {
+    const TEXT: &[u8] = b"proc p {a} {expr $a + 1}\nset x 1 \np\n";
+    let d = setup(&[
+        ("alone.tcl", TEXT),
+        ("sourced.tcl", TEXT),
+        ("run.tcl", b"source sourced.tcl\n"),
+    ]);
+    let args = ["check", "--mode", "strict", "--format", "concise"];
+    let o = run(
+        d.path(),
+        &[&args[..], &["--fix", "--unsafe-fixes", "."]].concat(),
+    );
+    let fixed = b"proc p {a} {expr {$a + 1}}\nset x 1\np\n";
+    assert_eq!(read(d.path(), "alone.tcl"), fixed);
+    assert_eq!(read(d.path(), "sourced.tcl"), fixed);
+    let (code, out, err) = outcome(&o);
+    assert_eq!((code, err.as_str()), (1, "Fixed 4 problems in 2 files.\n"));
+    for file in ["alone", "sourced"] {
+        assert!(out.contains(&format!("./{file}.tcl:3:1: ")), "{out}");
+    }
+}
+
 #[test]
 fn files_are_fixed_in_place_and_what_is_left_is_reported() {
     let d = setup(&[("a.tcl", MIXED), ("b.tcl", b"set y 2 \n")]);

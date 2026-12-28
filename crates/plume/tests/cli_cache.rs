@@ -187,22 +187,36 @@ fn every_change_of_a_workspace_is_seen() {
     }
 }
 
+/// Adds a file that a check of `main.tcl` doesn't see and one of everything
+/// summarizes: another file sources it.
+fn apart(p: &Project) {
+    p.write("w/apart.tcl", "set x 1\n");
+    p.write("w/other.tcl", "source apart.tcl\n");
+}
+
+/// Whether `cached`, lines of a cache, has a summary of the file `name`.
+fn has(cached: &str, name: &str) -> bool {
+    cached.contains(&format!("/{name}\",\"signatures\""))
+}
+
 #[test]
 fn a_check_of_one_file_keeps_what_the_whole_check_stored() {
     let p = project();
+    apart(&p);
+    // A file that stands alone has no summary: the check analyzes it once.
     p.write("w/alone.tcl", "set x 1\n");
     p.check(&["."]);
     let (_, all) = p.cache();
-    assert!(all.contains("alone.tcl"));
+    assert!(has(&all, "apart.tcl") && !has(&all, "alone.tcl"));
     p.write("w/main.tcl", &format!("{MAIN}f 1 2\n"));
     p.check(&["main.tcl"]);
     let (_, now) = p.cache();
-    assert!(now != all && now.contains("alone.tcl"));
+    assert!(now != all && has(&now, "apart.tcl"));
     // A file that is gone goes with the next change.
-    fs::remove_file(p.at("w/alone.tcl")).unwrap();
+    fs::remove_file(p.at("w/apart.tcl")).unwrap();
     p.write("w/main.tcl", MAIN);
     p.check(&["main.tcl"]);
-    assert!(!p.cache().1.contains("alone.tcl"));
+    assert!(!has(&p.cache().1, "apart.tcl"));
 }
 
 #[test]
@@ -399,14 +413,15 @@ fn a_fix_leaves_the_fixed_texts_in_the_cache() {
 #[test]
 fn a_summary_that_was_not_used_for_long_is_evicted() {
     let p = project();
-    p.write("w/alone.tcl", "set x 1\n");
+    apart(&p);
     p.check(&["."]);
     let (path, text) = p.cache();
+    assert!(has(&text, "apart.tcl"));
     // `CHECKSUM DAY KEY<tab>SUMMARY`.
     let old: Vec<String> = text
         .lines()
         .map(|line| {
-            if line.contains("alone.tcl") {
+            if has(line, "apart.tcl") {
                 let mut parts: Vec<&str> = line.splitn(3, ' ').collect();
                 parts[1] = "100";
                 parts.join(" ")
@@ -419,5 +434,5 @@ fn a_summary_that_was_not_used_for_long_is_evicted() {
     // Though the run finds all it needs.
     p.check(&["main.tcl"]);
     let (_, now) = p.cache();
-    assert!(now.contains("main.tcl") && !now.contains("alone.tcl"));
+    assert!(has(&now, "main.tcl") && !has(&now, "apart.tcl"));
 }

@@ -31,7 +31,7 @@ use crate::commands::Stop;
 use crate::model::{FileModel, Param};
 use crate::names::{namespace_of, tail};
 use crate::shadow::Parsed;
-use crate::summary::{Require, SourceTarget, summarize_with};
+use crate::summary::{FileSummary, Require, SourceTarget, summarize_with};
 use crate::workspace::graph::{EdgeKind, FileId, Graph, MissingPackage, MissingSource};
 use crate::workspace::packages::Found;
 
@@ -566,6 +566,21 @@ impl FileContext {
     pub fn object_class(&self, namespace: &str, name: &str) -> Option<String> {
         self.tables.object_class(namespace, name)
     }
+}
+
+/// The context of file `id` of `graph`, which stands alone and has no summary
+/// there, given its summary: what [`file_context`] would give had the build
+/// made it.
+pub(crate) fn context_of_one(
+    graph: &Graph,
+    packages: &[BTreeSet<String>],
+    cache: &LoadCache,
+    id: FileId,
+    summary: FileSummary,
+) -> FileContext {
+    let alone = Graph::of_one(graph.files[id].path.clone(), summary);
+    let cache = cache.of_one(graph, &alone);
+    file_context(&alone, &packages[id..=id], &cache, 0)
 }
 
 /// The context of file `id` of `graph`; `packages` are each file's
