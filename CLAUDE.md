@@ -18,7 +18,7 @@ A Cargo workspace. Each crate depends only on crates listed before it:
 - `corpus/` - the expected findings on four pinned source trees that `just corpus` compares
 - `.github/workflows/` - `ci.yml` runs the full gate on every push to a branch (Dependabot's excepted) and every pull request; `release.yml` builds the binaries (`just dist`) on a `release/` branch, and publishes them on a `v*` tag
 - `fuzz/` - cargo-fuzz targets `parse`, `format` and `lint` (`just fuzz`)
-- `scripts/` - the gate (`gate.py`), the corpus run, the licences of a release (`licences.py`), and `tclsh` scripts that regenerate signature test data and cut the fuzz seeds
+- `scripts/` - the gate (`gate.py`), the corpus run, the licences of a release (`licences.py`), and `tclsh` scripts that regenerate signature test data and cut the fuzz seeds; `formatted-suite.py` runs tcllib's tests on formatted sources
 
 ## Commands
 
@@ -40,6 +40,7 @@ a check passed on, and runs it again only when a file it reads has changed.
 | At each commit, and when a turn or a worktree subagent that changed files ends | the quick gate, `just verify`: `fmt` (it rewrites), `lint`, and `test` for the changed crates and those that depend on them | hooks |
 | Once, before a branch is merged or pushed | the full gate, `just check`: the quick one, `doctest`, `docs`, `deny`, `fuzz-build`, `corpus` and `scaling` | the main agent |
 | At each push to a branch, and for each pull request | the full gate, from scratch | CI |
+| Before a release, and after a change to what `plume format` writes | `just formatted-suite` (about 4 minutes) | the main agent |
 | After a change to what the fuzz targets call | `just fuzz <target>`, `just fuzz-small <target>` | the main agent |
 
 - Don't run a gate or the whole suite to find out whether you are done. Commit
