@@ -53,10 +53,14 @@ The only setting is the line length ([`line-length`](configuration.md#line-lengt
 - spaces braced expressions: `{$a + $b * 2}`, `max($x, 1)`;
 - breaks a line longer than the line length (see [below](#long-lines));
 - keeps your line breaks: it never joins lines, and splits short ones only
-  where this list says so. There are three exceptions: an empty body `{⏎}` becomes `{}`, a one-line body holding
-  several `;`-separated commands is split one command per line, and a
-  continuation `\` left with nothing to continue (before a `;` that ends the
-  command, or at the end of the file) is dropped;
+  where this list says so. There are three exceptions: an empty command
+  substitution `[⏎]` becomes `[]`, a one-line body holding several
+  `;`-separated commands is split one command per line, and a continuation `\`
+  left with nothing to continue (before a `;` that ends the command, or at the
+  end of the file) is dropped;
+- keeps one space or one line break in a body that holds nothing else: to Tcl,
+  `destructor {}` deletes the destructor, and `destructor { }` is one that does
+  nothing;
 - writes every line ending in the style of the file's first one: CRLF if
   that is `\r\n`, LF otherwise, so a file with mixed line endings comes out
   with one style;
