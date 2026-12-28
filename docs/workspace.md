@@ -549,11 +549,12 @@ these hold:
 - that word isn't one that scripts use, nor another spelling (`analyze` and
   `analyse`), nor in another name of the file;
 - the right name, in its place, would run a proc that the file defines or sees, or
-  it is the name of a proc of any other file of the project. Of a file it doesn't
+  it is the name of a proc of any other file below the same
+  [project root](configuration.md#discovery). Of a file it doesn't
   see, plume knows only the names as they are written: `ns::lod` can mean
   `proc ns::load`, but no name can mean a `proc load` that comes after a
   `namespace eval`, unless it is `proc ::load`. And there the misspelled name must
-  not be a proc's own, in whatever namespace;
+  not be one that the project gives a proc, class or alias, in whatever namespace;
 - the call isn't in the body of that proc, which may wrap it, nor in a `catch`.
 
 ### Procs

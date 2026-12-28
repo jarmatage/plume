@@ -84,8 +84,8 @@ pub struct Updated {
     /// The bundled commands that the files redefine changed, which every
     /// context that sees code plume can't read depends on.
     pub redefined: bool,
-    /// The names of the procs that the workspace's own files define changed,
-    /// which every context depends on ([`FileContext::is_project_proc`]).
+    /// The names of the procs that a project's files define changed, which the
+    /// contexts of all its files depend on ([`FileContext::is_project_proc`]).
     pub procs: bool,
 }
 
@@ -165,7 +165,7 @@ impl Workspace {
             .checked
             .as_ref()
             .map(|files| files.iter().map(|file| normalize_path(file)).collect());
-        let names = ProcNames::default();
+        let names = ProcNames::below(&inputs.roots);
         Workspace::assemble(host, cache, inputs, checked.as_deref(), names)
     }
 
@@ -377,7 +377,7 @@ impl Workspace {
         match self.graph.id(path) {
             Some(id) if !self.graph.sees_deferred(id) => {
                 let context = context::file_context(&self.graph, &self.packages, &self.loads, id);
-                context.with_project_procs(self.proc_names.all())
+                context.with_project_procs(self.proc_names.around(&self.graph.files[id].path))
             }
             _ => FileContext::standalone(),
         }
@@ -415,7 +415,7 @@ impl Workspace {
         let summary = summary_of(&self.graph.files[id].path, file, setting);
         let context =
             context::context_of_one(&self.graph, &self.packages, &self.loads, id, summary);
-        context.with_project_procs(self.proc_names.all())
+        context.with_project_procs(self.proc_names.around(&self.graph.files[id].path))
     }
 }
 

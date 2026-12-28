@@ -212,7 +212,7 @@ pub struct FileContext {
     retyped: BTreeSet<String>,
     /// [`FileContext::computes_command_names`].
     computes_command_names: bool,
-    /// The procs of the workspace's own files, seen or not.
+    /// The procs of the files of its project, seen or not.
     project_procs: Arc<ProjectProcs>,
 }
 
@@ -291,13 +291,13 @@ impl FileContext {
         }
     }
 
-    /// This context in a workspace whose own files define `procs`.
-    pub(super) fn with_project_procs(mut self, procs: &Arc<ProjectProcs>) -> FileContext {
-        self.project_procs = Arc::clone(procs);
+    /// This context in a project whose files define `procs`.
+    pub(super) fn with_project_procs(mut self, procs: Arc<ProjectProcs>) -> FileContext {
+        self.project_procs = procs;
         self
     }
 
-    /// Whether some file of the workspace, seen or not, defines a proc under
+    /// Whether some file of the project, seen or not, defines a proc under
     /// the name `name`, as a call from the global namespace writes it: a
     /// relative name after a `namespace eval` doesn't count.
     #[must_use]
@@ -305,7 +305,7 @@ impl FileContext {
         self.project_procs.has(name)
     }
 
-    /// Whether some file of the workspace, seen or not, defines a proc whose
+    /// Whether some file of the project, seen or not, may define a command whose
     /// name ends in `tail`, in any namespace.
     #[must_use]
     pub fn has_project_tail(&self, tail: &str) -> bool {

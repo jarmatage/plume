@@ -3174,6 +3174,19 @@ fn misspelled_procs_of_files_that_are_not_seen() {
             "proc $n {} {report_summary}\nset n report_summary\n",
         ),
         ("report_sumary\n", "# proc report_summary {} {}\n"),
+        // The project makes the command by other means.
+        (
+            "report_sumary\n",
+            "proc report_summary {} {}\ninterp alias {} report_sumary {} puts\n",
+        ),
+        (
+            "report_sumary new\n",
+            "proc report_summary {} {}\noo::class create report_sumary\n",
+        ),
+        (
+            "report_sumary\n",
+            "proc report_summary {} {}\nproc {report_sumary} {} {}\n",
+        ),
         ("get_cell x\n", "proc get_cells {} {}\n"),
         ("catch {report_sumary}\n", "proc report_summary {} {}\n"),
         (
