@@ -29,3 +29,8 @@ paths:
   `choice`) is data too.
 - A scan of all commands made for each finding is quadratic: gather it once, at
   its first use (`method_facts` in `context.rs`).
+- Equal findings on the corpora and the generated trees don't show that a rule
+  about names is unchanged: also compare the two builds (`scripts/compare.py`) on
+  generated scripts, such as `set ::A 1; puts $::B` for names one slip apart.
+- A `HashMap`'s order differs from run to run: never let it choose a finding or
+  the words of a message. Use a `BTreeMap`, or sort.
