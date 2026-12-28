@@ -31,7 +31,12 @@ version may change the rules, the formatting or the configuration.
 - `unknown-variable` compares `$::name`, and a `::name` that a command reads, with
   the globals that the file sets, and reports a local that is read after its
   `unset`.
-- `misspelled-proc` also warns after a `source` that plume can't follow.
+- `misspelled-proc` also warns after a `source` that plume can't follow, and of a
+  call that is one slip away from a proc of any file of the project, whether or not
+  plume can tell that the calling file loads it.
+- The language server uses the cache of `cache = true`, and starts sooner with it.
+- The unsafe fix of `unbraced-expr` leaves an expression alone that Tcl rejects with
+  the braces too.
 - `plume format` works on every core; `--jobs N` limits it.
 - A proc with a computed body (`proc w {} $body`) may set variables of its
   caller, so its callers' variables are no longer reported.

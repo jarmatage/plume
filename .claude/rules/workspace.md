@@ -19,7 +19,7 @@ paths:
   (`Graph::patch`, `moves()`), or the graph goes stale after an edit; only the
   proptest in `crates/plume-lint/tests/update.rs` catches it.
 - A fact of a `FileContext` that depends on files the checked one doesn't see
-  must be flagged in `Updated`, as `redefined` is, or the server keeps stale
+  must be flagged in `Updated`, as `redefined` and `procs` are, or the server keeps stale
   findings in the other open documents until its idle pass.
 - Commands inside an unknown command's braced argument are in
   `FileModel::possible_commands`, not `commands`. A new fact that makes plume
@@ -36,3 +36,7 @@ paths:
 - What counts as a redefined command (`summary/redefines.rs`) decides whether
   its arguments are read as code: too much, and true findings vanish with every
   test green. Run `just corpus` before trusting a change there.
+- `check` has two ways to a context: `Workspace::context`, and `context_of` for a
+  checked file that stands alone, which has no summary in the graph. A new fact of a
+  `FileContext` has to be right in both; `ws_findings` in `plume-lint`'s tests builds
+  each workspace both ways.
