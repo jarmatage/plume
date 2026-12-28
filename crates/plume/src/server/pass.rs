@@ -137,6 +137,7 @@ impl Server<'_> {
             found.refresh = updated.as_ref().is_none_or(|u| {
                 u.rebuilt
                     || u.redefined
+                    || u.procs
                     || u.changed.iter().any(|changed| {
                         self.documents
                             .iter()
@@ -259,7 +260,7 @@ impl Server<'_> {
         found: &mut Outcome,
     ) {
         let changed: HashSet<&PathBuf> = updated.iter().flat_map(|u| &u.changed).collect();
-        let every = updated.is_none_or(|u| u.rebuilt || u.redefined);
+        let every = updated.is_none_or(|u| u.rebuilt || u.redefined || u.procs);
         let rule_args = RuleArgs {
             mode: None,
             select: None,

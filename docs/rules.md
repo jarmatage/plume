@@ -435,7 +435,7 @@ the run directory).
 **Severity:** warning. **Mode:** standard.
 
 Reports a call of a command that nothing defines and whose name is one slip away
-from a proc of the file, or of a file it sees:
+from a proc of the project, whether or not plume can tell that the file loads it:
 
 ```tcl
 proc report_summary {design} {...}

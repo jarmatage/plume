@@ -130,7 +130,7 @@ impl Graph {
         ids: &[FileId],
     ) {
         let paths: Vec<PathBuf> = ids.iter().map(|&id| self.files[id].path.clone()).collect();
-        let summaries = cache.summarize_files(host, &paths, &|_, _| false);
+        let summaries = cache.summarize_files(host, &paths, &mut |_, _| false);
         for (&id, summary) in ids.iter().zip(summaries) {
             let file = &mut self.files[id];
             file.summary = summary.unwrap_or_default();

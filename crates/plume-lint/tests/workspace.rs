@@ -3124,6 +3124,71 @@ fn stray_else_in_a_workspace() {
     }
 }
 
+/// A misspelled proc of a file that nothing links to this one: a proc counts by
+/// the name that a call from the global namespace gives it.
+#[test]
+fn misspelled_procs_of_files_that_are_not_seen() {
+    const R: &str = "misspelled-proc";
+    let main = |a: &str, b: &str| ws_findings(&[("/w/a.tcl", a), ("/w/b.tcl", b)], "/w/a.tcl", R);
+    let found = ["1:1 unknown command \"report_sumary\"; did you mean \"report_summary\"?"];
+    for b in [
+        "proc report_summary {} {}\n",
+        "proc ::report_summary {} {}\nsource $f\n",
+        "set x 1\nif {$x} {\n    proc report_summary {} {}\n}\n",
+        // Before the namespace, it is a global one.
+        "proc report_summary {} {}\nnamespace eval lib {}\n",
+    ] {
+        assert_eq!(main("report_sumary\n", b), found, "{b}");
+        assert_eq!(main("report_sumary\nsource $f\n", b), found, "{b}");
+    }
+    assert_eq!(
+        main("lib::report_sumary\n", "proc lib::report_summary {} {}\n"),
+        ["1:1 unknown command \"lib::report_sumary\"; did you mean \"lib::report_summary\"?"]
+    );
+    for (a, b) in [
+        // Another namespace, or one that plume doesn't know.
+        ("critcl::ccode\n", "proc x::code {} {}\n"),
+        ("critcl::ccode x\n", "proc code {} {}\n"),
+        ("report_sumary\n", "proc lib::report_summary {} {}\n"),
+        (
+            "report_sumary\n",
+            "namespace eval lib {proc report_summary {} {}}\n",
+        ),
+        (
+            "lib::report_sumary\n",
+            "namespace eval lib {proc report_summary {} {}}\n",
+        ),
+        ("lib::report_sumary\n", "proc report_summary {} {}\n"),
+        // The name is the tool's, or one of the project too.
+        (
+            "report_sumary\nreport_sumary\n",
+            "proc report_summary {} {}\n",
+        ),
+        (
+            "report_sumary\n",
+            "proc report_summary {} {}\nnamespace eval lib {proc report_sumary {} {}}\n",
+        ),
+        // No proc, or none that plume can name.
+        (
+            "report_sumary\n",
+            "proc $n {} {report_summary}\nset n report_summary\n",
+        ),
+        ("report_sumary\n", "# proc report_summary {} {}\n"),
+        ("get_cell x\n", "proc get_cells {} {}\n"),
+        ("catch {report_sumary}\n", "proc report_summary {} {}\n"),
+        (
+            "proc unknown args {}\nreport_sumary\n",
+            "proc report_summary {} {}\n",
+        ),
+    ] {
+        assert_eq!(main(a, b), [] as [&str; 0], "{a}{b}");
+    }
+    // A file outside the workspace has no project.
+    let files = [("/w/b.tcl", "proc report_summary {} {}\n")];
+    let outside = [files[0], ("/ext/a.tcl", "report_sumary\n")];
+    assert_eq!(ws_findings(&outside, "/ext/a.tcl", R), [] as [&str; 0]);
+}
+
 /// A misspelled proc of another file; a name that a second file calls is a
 /// command of the tool.
 #[test]

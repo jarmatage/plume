@@ -23,7 +23,8 @@ and it makes other rules see further: [`command-args`](rules.md#command-args)
 checks calls of procs defined in other files and of methods and
 constructors, and [`unknown-command`](rules.md#unknown-command) and
 [`misspelled-proc`](rules.md#misspelled-proc) know the commands of the files and
-packages a file loads.
+packages a file loads. `misspelled-proc` also knows the names of the procs in every
+other file of the project.
 
 plume never runs the code it checks. Where it can't know a fact (a path
 built at run time, code it can't read, a class it can't see whole), the
@@ -547,7 +548,12 @@ these hold:
   `write_sdf`, are two names);
 - that word isn't one that scripts use, nor another spelling (`analyze` and
   `analyse`), nor in another name of the file;
-- the right name, in its place, would run the proc;
+- the right name, in its place, would run a proc that the file defines or sees, or
+  it is the name of a proc of any other file of the project. Of a file it doesn't
+  see, plume knows only the names as they are written: `ns::lod` can mean
+  `proc ns::load`, but no name can mean a `proc load` that comes after a
+  `namespace eval`, unless it is `proc ::load`. And there the misspelled name must
+  not be a proc's own, in whatever namespace;
 - the call isn't in the body of that proc, which may wrap it, nor in a `catch`.
 
 ### Procs

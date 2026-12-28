@@ -280,13 +280,13 @@ impl SummaryCache {
     /// The summaries of the files at `paths`, in that order, read through
     /// `host` in that order too and computed on `jobs` threads; an
     /// unreadable file is empty. A file whose text `skip` takes is read
-    /// and left without a summary. While the cache is trusted, a file it
+    /// and left without a summary; `skip` is asked about each that is read. While the cache is trusted, a file it
     /// holds isn't read.
     pub(crate) fn summarize_files(
         &mut self,
         host: &mut dyn WorkspaceHost,
         paths: &[PathBuf],
-        skip: &dyn Fn(&Path, &str) -> bool,
+        skip: &mut dyn FnMut(&Path, &str) -> bool,
     ) -> Vec<Option<FileSummary>> {
         let mut summaries = vec![None; paths.len()];
         let jobs_allowed = self

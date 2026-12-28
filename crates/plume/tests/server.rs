@@ -4789,6 +4789,31 @@ fn redefined_unseen(text: &str) {
     assert_eq!(client.shutdown(), Some(0));
 }
 
+/// The name of a proc counts for a document that doesn't see its file: an edit
+/// of the name checks the document again at once.
+#[test]
+fn a_renamed_proc_reaches_a_document_that_does_not_see_its_file() {
+    let main = "load_desing\n";
+    let lib = "proc load_designs {} {}\n";
+    let dir = setup(&[("plume.toml", ""), ("main.tcl", main), ("lib.tcl", lib)]);
+    let (path, other) = (dir.path().join("main.tcl"), dir.path().join("lib.tcl"));
+    let mut client = Client::start(Some(dir.path()));
+    client.open(&path, main);
+    assert_eq!(client.diagnostics(&path), []);
+    client.open(&other, lib);
+    client.diagnostics(&other);
+    for (text, found) in [
+        ("proc load_design {} {}\n", &["misspelled-proc"][..]),
+        (lib, &[]),
+    ] {
+        client.change(&other, text);
+        client.run_owed_pass(&other);
+        assert!(published_within(&mut client, &path, Duration::ZERO));
+        assert_eq!(rules(&client.diagnostics(&path)), found);
+    }
+    assert_eq!(client.shutdown(), Some(0));
+}
+
 /// A reported `.gitignore` change is a change of config: what it ignores
 /// now is out of the workspace at the next pass, with no edit.
 #[test]

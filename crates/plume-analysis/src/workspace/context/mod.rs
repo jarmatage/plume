@@ -32,6 +32,7 @@ use crate::model::{FileModel, Param};
 use crate::names::{namespace_of, tail};
 use crate::shadow::Parsed;
 use crate::summary::{FileSummary, Require, SourceTarget, summarize_with};
+use crate::workspace::ProjectProcs;
 use crate::workspace::graph::{EdgeKind, FileId, Graph, MissingPackage, MissingSource};
 use crate::workspace::packages::Found;
 
@@ -211,6 +212,8 @@ pub struct FileContext {
     retyped: BTreeSet<String>,
     /// [`FileContext::computes_command_names`].
     computes_command_names: bool,
+    /// The procs of the workspace's own files, seen or not.
+    project_procs: Arc<ProjectProcs>,
 }
 
 /// What is known of the global and namespace variables.
@@ -258,6 +261,7 @@ impl FileContext {
             readers: Arc::default(),
             retyped: BTreeSet::new(),
             computes_command_names: false,
+            project_procs: Arc::default(),
         }
     }
 
@@ -285,6 +289,27 @@ impl FileContext {
             tables: Arc::new(tables),
             ..FileContext::standalone()
         }
+    }
+
+    /// This context in a workspace whose own files define `procs`.
+    pub(super) fn with_project_procs(mut self, procs: &Arc<ProjectProcs>) -> FileContext {
+        self.project_procs = Arc::clone(procs);
+        self
+    }
+
+    /// Whether some file of the workspace, seen or not, defines a proc under
+    /// the name `name`, as a call from the global namespace writes it: a
+    /// relative name after a `namespace eval` doesn't count.
+    #[must_use]
+    pub fn is_project_proc(&self, name: &str) -> bool {
+        self.project_procs.has(name)
+    }
+
+    /// Whether some file of the workspace, seen or not, defines a proc whose
+    /// name ends in `tail`, in any namespace.
+    #[must_use]
+    pub fn has_project_tail(&self, tail: &str) -> bool {
+        self.project_procs.has_tail(tail)
     }
 
     /// Whether the bundled command `name` (without a leading `::`) may be a
@@ -669,6 +694,7 @@ pub(crate) fn file_context(
         readers: Arc::clone(&seen.readers),
         retyped,
         computes_command_names: another(&seen.computing),
+        project_procs: Arc::default(),
     }
 }
 

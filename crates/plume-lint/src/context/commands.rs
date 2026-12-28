@@ -227,6 +227,13 @@ impl Ctx<'_> {
         self.context.has_proc(tail(name)) && self.workspace_knows(command, name)
     }
 
+    /// Whether a file of the workspace that this one doesn't see defines the
+    /// proc `meant`, and none a proc that `name` may stand for, whatever its
+    /// namespace: a `code` of one namespace is no slip for the `core` of another.
+    pub(crate) fn is_unseen_proc(&self, meant: &str, name: &str) -> bool {
+        self.context.is_project_proc(meant) && !self.context.has_project_tail(tail(name))
+    }
+
     /// Whether a call of `name` by `command` may run a command that
     /// another visible file defines
     /// ([`FileContext::knows_command`](plume_analysis::FileContext::knows_command)).

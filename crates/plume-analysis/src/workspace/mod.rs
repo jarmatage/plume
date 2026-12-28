@@ -8,6 +8,7 @@ mod graph;
 mod host;
 mod packages;
 mod parses;
+mod proc_names;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::num::NonZeroUsize;
@@ -26,6 +27,8 @@ use crate::summary::{FileSummary, ProcSummary, Require, SourceTarget};
 use graph::{EdgeKind, Graph};
 use packages::PackageSearch;
 use parses::Parses;
+use proc_names::ProcNames;
+pub(crate) use proc_names::ProjectProcs;
 
 use cache::{Setting, summary_of};
 pub use cache::{SummaryCache, may_provide};
@@ -81,6 +84,9 @@ pub struct Updated {
     /// The bundled commands that the files redefine changed, which every
     /// context that sees code plume can't read depends on.
     pub redefined: bool,
+    /// The names of the procs that the workspace's own files define changed,
+    /// which every context depends on ([`FileContext::is_project_proc`]).
+    pub procs: bool,
 }
 
 /// The workspace files, what they reach, and the packages they can find.
@@ -105,6 +111,8 @@ pub struct Workspace {
     /// The parses of checked files that the build made, for whoever checks
     /// them.
     parses: Option<Arc<Parses>>,
+    /// The names of the procs that the workspace's own files define.
+    proc_names: ProcNames,
 }
 
 /// The files and options of a build, normalized and without repeats.
@@ -157,16 +165,19 @@ impl Workspace {
             .checked
             .as_ref()
             .map(|files| files.iter().map(|file| normalize_path(file)).collect());
-        Workspace::assemble(host, cache, inputs, checked.as_deref())
+        let names = ProcNames::default();
+        Workspace::assemble(host, cache, inputs, checked.as_deref(), names)
     }
 
     /// The build of `inputs`, for the `checked` files only when there are
-    /// some (normalized).
+    /// some (normalized). `proc_names` are those of the files that the cache
+    /// is trusted for.
     fn assemble(
         host: &mut dyn WorkspaceHost,
         cache: &mut SummaryCache,
         inputs: Inputs,
         checked: Option<&[PathBuf]>,
+        mut proc_names: ProcNames,
     ) -> Workspace {
         cache.begin();
         cache.parses = checked.map(|checked| Arc::new(Parses::of(checked)));
@@ -175,7 +186,8 @@ impl Workspace {
             (Some(_), Some(file)) => Some(host.registry(file)),
             _ => None,
         };
-        let summaries = cache.summarize_files(host, &inputs.files, &|_, text| {
+        let summaries = cache.summarize_files(host, &inputs.files, &mut |path, text| {
+            proc_names.note(path, text);
             registry
                 .as_ref()
                 .is_some_and(|registry| !may_link(text) && !may_redefine(text, registry))
@@ -218,6 +230,7 @@ impl Workspace {
             inputs: checked.is_none().then_some(inputs),
             alone,
             parses: cache.parses.take(),
+            proc_names,
         }
     }
 
@@ -261,8 +274,18 @@ impl Workspace {
                 changed.push(path);
             }
         }
+        let mut procs = false;
+        for (&id, path) in ids.iter().zip(&changed) {
+            if !self.graph.files[id].external
+                && let Some(text) = texts.get(path)
+            {
+                procs |= self.proc_names.note(path, text);
+            }
+        }
         let summaries =
-            cache.summarize_files(&mut AlreadyRead { host, texts }, &changed, &|_, _| false);
+            cache.summarize_files(&mut AlreadyRead { host, texts }, &changed, &mut |_, _| {
+                false
+            });
         let (mut rebuilt, mut redefined) = (false, false);
         for ((&id, summary), path) in ids.iter().zip(summaries).zip(&changed) {
             let summary = summary.unwrap_or_default();
@@ -282,7 +305,8 @@ impl Workspace {
                 held.remove(path);
             }
             cache.trust(held);
-            *self = Workspace::assemble(host, cache, inputs, None);
+            let names = std::mem::take(&mut self.proc_names);
+            *self = Workspace::assemble(host, cache, inputs, None, names);
             cache.distrust();
         } else if !ids.is_empty() {
             self.loads.patch(&self.graph, &ids.into_iter().collect());
@@ -291,6 +315,7 @@ impl Workspace {
             changed,
             rebuilt,
             redefined,
+            procs,
         })
     }
 
@@ -351,7 +376,8 @@ impl Workspace {
     pub fn context(&self, path: &Path) -> FileContext {
         match self.graph.id(path) {
             Some(id) if !self.graph.sees_deferred(id) => {
-                context::file_context(&self.graph, &self.packages, &self.loads, id)
+                let context = context::file_context(&self.graph, &self.packages, &self.loads, id);
+                context.with_project_procs(self.proc_names.all())
             }
             _ => FileContext::standalone(),
         }
@@ -387,7 +413,9 @@ impl Workspace {
             return self.context(path);
         };
         let summary = summary_of(&self.graph.files[id].path, file, setting);
-        context::context_of_one(&self.graph, &self.packages, &self.loads, id, summary)
+        let context =
+            context::context_of_one(&self.graph, &self.packages, &self.loads, id, summary);
+        context.with_project_procs(self.proc_names.all())
     }
 }
 

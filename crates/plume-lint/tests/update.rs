@@ -242,6 +242,34 @@ fn an_update_follows_what_methods_call_and_files_rename() {
     }
 }
 
+/// The names of the procs of every file count for the others.
+#[test]
+fn an_update_follows_the_names_of_procs() {
+    let main = "load_desing\n";
+    let with = |lib: &str| -> Texts {
+        [("/w/main.tcl", main), ("/w/lib.tcl", lib)]
+            .into_iter()
+            .map(|(path, text)| (path.to_owned(), text.to_owned()))
+            .collect()
+    };
+    let mut kept = Kept::new(with(""), Arc::new(Registry::bundled()));
+    for (lib, procs, found) in [
+        ("proc load_design {} {}\n", true, 1),
+        ("proc load_design {x} {}\n", false, 1),
+        // What links is new: the graph is built again.
+        ("proc load_design {} {}\nsource /w/gone.tcl\n", false, 1),
+        ("proc load_designs {} {}\nsource /w/gone.tcl\n", true, 0),
+        ("proc load_design {} {}\n", true, 1),
+        ("# proc load_design {} {}\n", true, 0),
+    ] {
+        let updated = kept.change(with(lib), lib).unwrap();
+        assert_eq!(updated.procs, procs, "{lib}");
+        let context = kept.workspace.context(Path::new("/w/main.tcl"));
+        let findings = lint_in(main, &kept.registry, &LintOptions::default(), &context);
+        assert_eq!(findings.len(), found, "{lib}: {findings:?}");
+    }
+}
+
 /// The files of the random workspaces; each workspace holds the first four
 /// to six.
 const PATHS: [&str; 6] = [
@@ -312,6 +340,10 @@ const PLAIN: &[&str] = &[
     "proc top {k} {$k create nm; puts $v}",
     "oo::class create R {method g {} {return $x}}",
     "mystery {oo::define $c variable x}",
+    // A proc of the project whose name a call misspells, seen or not.
+    "proc load_design {} {}",
+    "namespace eval ns {proc load_design {} {}}",
+    "load_desing",
 ];
 
 fn line() -> impl Strategy<Value = &'static str> {
