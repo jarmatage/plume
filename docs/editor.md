@@ -381,6 +381,9 @@ see them, so an edit costs little however large the project is.
 file or the workspace folders change, and when a file appears or goes that the last
 one didn't know, or an open document needs other signature files, package paths or
 projects. Most requests that arrive during it wait, and a rename does one first.
+With [`cache = true`](configuration.md#cache) in the project's config, the server
+takes from disk what an earlier one, or a `plume check`, learned about the files, and
+starts sooner in a project with many packages.
 
 **An editor that watches files** tells the server what changed on disk. A change to
 a file that is open is ignored, since the editor's text counts, and so is one to a
