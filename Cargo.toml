@@ -30,7 +30,9 @@ ignore = "0.4.34"
 globset = "0.4.21"
 lsp-server = "0.10"
 lsp-types = "0.97"
-mimalloc = { version = "0.1.52", default-features = false }
+# Without `no_thp`, memory that is free again stays in huge pages: a third more at
+# the peak of a check, for a few percent less CPU time.
+mimalloc = { version = "0.1.52", default-features = false, features = ["no_thp"] }
 plume-syntax = { path = "crates/plume-syntax" }
 plume-lint = { path = "crates/plume-lint" }
 plume-signatures = { path = "crates/plume-signatures" }
