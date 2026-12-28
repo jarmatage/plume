@@ -5,6 +5,10 @@ use plume_analysis::{CommandId, FileModel, VarEvent, VarEventKind};
 use plume_signatures::{ArgType, Role};
 use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxNode, TextSize, split_list};
 
+/// The commands that run a script, or compute an expression, at most once each
+/// time they run. Any other may be a loop, a tool's too.
+const RUN_ONCE: &[&str] = &["catch", "eval", "expr", "if", "switch", "try"];
+
 /// The order commands run in, as far as it decides whether a definer runs
 /// before a read.
 pub(crate) struct Flow<'a> {
@@ -44,6 +48,27 @@ impl Flow<'_> {
                     | Role::OptionValue(ArgType::Script(_))
             )
         )
+    }
+
+    /// Whether `offset` is in a script or an expression that command `id` may
+    /// run again and again: the body or the condition of a loop, not the start
+    /// script of a `for`.
+    pub(crate) fn repeats(&self, id: CommandId, offset: TextSize) -> bool {
+        let Some(word) = self.word_at(id, offset) else {
+            return false;
+        };
+        let runs = matches!(
+            self.role(id, word),
+            Some(
+                Role::Arg(ArgType::Script(_) | ArgType::Expr)
+                    | Role::OptionValue(ArgType::Script(_) | ArgType::Expr)
+            )
+        );
+        let once = match self.path(id) {
+            [name] => RUN_ONCE.contains(&name.as_str()) || (name == "for" && word == 1),
+            _ => false,
+        };
+        runs && !once
     }
 
     /// The command path of command `id`.

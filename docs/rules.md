@@ -730,6 +730,8 @@ loads. One that only a sourced file reads is reported: list it in
 [`known-globals`](configuration.md#project-known-globals).
 
 **Stays quiet** about any name:
+- read after an `unset`, when a command plume doesn't know may run in between: it
+  may set the variable again;
 - that is one of Tcl's own globals (`env`, `argv`, `auto_path`, `tcl_platform`,
   `errorInfo`, ...), Tk's (`tk_version`, ...) or the `known-globals`, or a
   variable of another namespace (`$::other::v`);
@@ -757,8 +759,8 @@ It reports **misspelled names only**:
   frame](workspace.md#procs), by itself or through what it calls;
 - for the other variables read in a command that asks `info exists`, since a
   tool may set several together. In a body this holds only when nothing in it
-  sets the variable that is asked for and it called a command plume doesn't know
-  before.
+  sets the variable that is asked for and a command plume doesn't know may have
+  run before the test: it is above it, or anywhere in a loop around it.
 
 The global code of a file sourced inside `namespace eval` gets warnings of
 misspelled names only, and that of a file sourced from a proc body none, except

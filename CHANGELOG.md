@@ -30,7 +30,7 @@ version may change the rules, the formatting or the configuration.
   misnomers of encodings (`utf8`) and misspelled options of `fconfigure`.
 - `unknown-variable` compares `$::name`, and a `::name` that a command reads, with
   the globals that the file sets, and reports a local that is read after its
-  `unset`.
+  `unset`, unless a command plume doesn't know may set it in between.
 - `misspelled-proc` also warns after a `source` that plume can't follow, and of a
   call that is one slip away from a proc of any file of the project, whether or not
   plume can tell that the calling file loads it.

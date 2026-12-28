@@ -76,6 +76,7 @@ impl<'a> Ctx<'a> {
     pub(super) fn unset_above(&self, unset: &VarEvent, read: &VarEvent) -> Result<(), Doubt> {
         self.sees_locals(read.scope)?;
         self.stays_unset(unset)?;
+        self.left_alone(unset, read)?;
         self.may_fail(unset)?;
         self.may_fail(read)?;
         self.unguarded(read)
@@ -212,11 +213,11 @@ impl<'a> Ctx<'a> {
         guard.map_or(Ok(()), |g| Err(Doubt::Tested(g.asks_for(&event.name))))
     }
 
-    /// Whether no test around `read` shows that a command before it sets
-    /// variables: one of a variable that nothing in the body sets does, and
+    /// Whether no test around `read` shows that a command that has run by then
+    /// sets variables: one of a variable that nothing in the body sets does, and
     /// the command may set others.
     fn set_alone(&self, read: &VarEvent) -> Result<(), Doubt> {
-        let Some(&call) = self.first_unknown_calls().get(&read.scope) else {
+        let Some(&call) = self.unknown_calls_of(read.scope).first() else {
             return Ok(());
         };
         let start = self.start_of(call);
@@ -229,13 +230,43 @@ impl<'a> Ctx<'a> {
                 && !self.provided(name)
                 && !name.contains("::")
         };
-        let mut guards = self.guards(read);
-        let together =
-            guards.any(|g| start < g.range.start() && g.tested().into_iter().flatten().any(unseen));
+        let mut asks = self.guards(read).flat_map(|g| &g.asks);
+        let together = asks.any(|(name, ask)| {
+            name.as_deref().is_some_and(unseen)
+                && start < self.last_before(read.command, ask.start(), None)
+        });
         if together {
             return Err(Doubt::SetTogether(call));
         }
         Ok(())
+    }
+
+    /// Whether no command that plume knows nothing about may run between
+    /// `unset` and `read`: it may set the variable again.
+    fn left_alone(&self, unset: &VarEvent, read: &VarEvent) -> Result<(), Doubt> {
+        let calls = self.unknown_calls_of(read.scope);
+        let from = unset.range.start();
+        let next = calls.partition_point(|&call| self.start_of(call) < from);
+        let Some(&call) = calls.get(next) else {
+            return Ok(());
+        };
+        if self.start_of(call) < self.last_before(read.command, read.range.start(), Some(from)) {
+            let range = self.model.commands[call].node.text_range();
+            return Err(Doubt::SetAgain(range));
+        }
+        Ok(())
+    }
+
+    /// Where the code ends that may have run when `at`, a place in command `id`
+    /// or in one around it, is reached: at `at`, or at the end of the outermost
+    /// loop that comes back to it. A loop that comes back to `since` too doesn't
+    /// count: what is asked is what runs after that.
+    fn last_before(&self, id: CommandId, at: TextSize, since: Option<TextSize>) -> TextSize {
+        let flow = Flow { model: self.model };
+        let mut chain = self.model.commands[id].chain.iter();
+        let outermost = chain
+            .find(|&&c| flow.repeats(c, at) && since.is_none_or(|since| !flow.repeats(c, since)));
+        outermost.map_or(at, |&c| self.model.commands[c].node.text_range().end())
     }
 
     /// The commands around `event` whose expression calls `info exists`.
@@ -247,11 +278,10 @@ impl<'a> Ctx<'a> {
             .filter(move |g| g.range.start() <= start && start < g.range.end())
     }
 
-    /// The first command that plume knows nothing about in each scope that
-    /// asks `info exists`.
-    fn first_unknown_calls(&self) -> &HashMap<ScopeId, CommandId> {
-        self.unknown_calls.get_or_init(|| {
-            let mut first: HashMap<ScopeId, CommandId> = HashMap::new();
+    /// The commands in body `s` that plume knows nothing about, in source order.
+    fn unknown_calls_of(&self, s: ScopeId) -> &[CommandId] {
+        let calls = self.unknown_calls.get_or_init(|| {
+            let mut calls: HashMap<ScopeId, Vec<CommandId>> = HashMap::new();
             for (id, command) in self.model.commands.iter().enumerate() {
                 let unknown = match command.target {
                     Target::Dynamic => true,
@@ -261,15 +291,16 @@ impl<'a> Ctx<'a> {
                         .is_none_or(|name| !self.workspace_knows(command, name)),
                     Target::Signature | Target::Proc(_) => false,
                 };
-                if !self.model.scopes[command.scope].guarded.is_empty() && unknown {
-                    let at = first.entry(command.scope).or_insert(id);
-                    if self.start_of(id) < self.start_of(*at) {
-                        *at = id;
-                    }
+                if self.model.is_proc_like(command.scope) && unknown {
+                    calls.entry(command.scope).or_default().push(id);
                 }
             }
-            first
-        })
+            for calls in calls.values_mut() {
+                calls.sort_by_key(|&id| self.start_of(id));
+            }
+            calls
+        });
+        calls.get(&s).map_or(&[], Vec::as_slice)
     }
 
     /// The first call in each body of a command that plume can't name.

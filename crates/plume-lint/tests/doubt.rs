@@ -940,6 +940,19 @@ const VARIABLES: &[Row] = &[
         )],
     ),
     row(
+        "set-again",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x 1\n    unset x\n    frob\n    puts $x\n}\n",
+        )],
+        "5:10 can't read \"x\": no such variable; it is unset above (line 4 may set it after that)",
+        &[(
+            "/w/a.tcl",
+            "proc p {} {\n    set x 1\n    frob\n    unset x\n    puts $x\n}\n",
+        )],
+    ),
+    row(
         "caught",
         "unknown-variable",
         &[(

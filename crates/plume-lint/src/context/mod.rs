@@ -89,8 +89,9 @@ pub(crate) struct Ctx<'a> {
     scopes: OnceCell<Rc<[ScopeNames<'a>]>>,
     /// What [`Ctx::declared`] found.
     declared: RefCell<HashMap<ScopeId, Rc<Declared<'a>>>>,
-    /// [`Ctx::first_unknown_calls`], found at their first use.
-    unknown_calls: OnceCell<HashMap<ScopeId, CommandId>>,
+    /// The commands of each body that plume knows nothing about, in source
+    /// order, found at their first use.
+    unknown_calls: OnceCell<HashMap<ScopeId, Vec<CommandId>>>,
     /// [`Ctx::computed_calls`], found at their first use.
     computed_calls: OnceCell<HashMap<ScopeId, CommandId>>,
     /// The `unset` that [`Ctx::stays_unset`] was last asked about, and its

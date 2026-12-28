@@ -1630,6 +1630,72 @@ fn misspelled_globals_are_named_in_one_order() {
     }
 }
 
+/// A command plume doesn't know may set variables of its caller. Each of the
+/// first rows runs in `tclsh8.6` where it does; in the others the read fails
+/// whatever it does, or nothing it sets is read.
+#[test]
+fn an_unknown_command_may_have_run() {
+    const R: &str = "unknown-variable";
+    clean(
+        R,
+        &[
+            // In the condition, before the test.
+            "proc p {argv} {while {[cmdline_next argv] && [info exists opt]} {puts $opt=$val}}\n",
+            "proc p {} {if {[my_tool] && [info exists x]} {puts $y}}\n",
+            "proc p {c} {if {[$c] && [info exists x]} {puts $y}}\n",
+            // Further down in a loop, in an earlier round.
+            "proc p {l} {foreach i $l {if {[info exists x]} {puts $y}; my_tool $i}}\n",
+            "proc p {l} {foreach i $l {if {1} {if {[info exists x]} {puts $y}}; if {$i} {my_tool}}}\n",
+            "proc p {} {for {set i 0} {$i < 2} {incr i; my_tool} {if {[info exists x]} {puts $y}}}\n",
+            "proc p {} {while {![info exists x] || $y} {my_tool}}\n",
+            "proc p {} {time {if {[info exists x]} {puts $y}; my_tool} 2}\n",
+            // Between the `unset` and the read.
+            "proc p {fd} {set a 1; unset a; next_line $fd; puts $a}\n",
+            "proc p {fd} {set a 1; while {1} {unset -nocomplain a; next_line $fd; puts $a}}\n",
+            "proc p {c} {set a 1; unset a; $c; puts $a}\n",
+            "proc p {} {set a 1; unset a; if {[my_tool]} {puts $a}}\n",
+            "proc p {} {set a 1; unset a; puts [my_tool]$a}\n",
+            // After the read, in an earlier round.
+            "proc p {} {set a 1; unset a; foreach i {0 1} {if {$i} {puts $a}; my_tool}}\n",
+            "proc p {} {set a 1; for {set i 0; unset a} {$i < 2} {incr i} {if {$i} {puts $a}; my_tool}}\n",
+        ],
+    );
+    let unset = "can't read \"a\": no such variable; it is unset above";
+    let unknown = "can't read \"y\": no such variable";
+    for (src, finding) in [
+        (
+            "proc p {} {if {[info exists x] && [my_tool]} {puts $y}}\n",
+            unknown,
+        ),
+        // The list of a loop is computed once.
+        (
+            "proc p {} {foreach i [expr {[info exists x] ? $y : 0}] {my_tool}}\n",
+            unknown,
+        ),
+        // The loop is over, or is another one.
+        (
+            "proc p {l} {foreach i $l {if {[info exists x]} {puts $y}}; my_tool}\n",
+            unknown,
+        ),
+        ("proc p {} {set a 1; my_tool; unset a; puts $a}\n", unset),
+        ("proc p {} {set a 1; unset a; puts $a; my_tool}\n", unset),
+        // Each round unsets it again.
+        (
+            "proc p {l} {set a 1; foreach i $l {unset -nocomplain a; puts $a; my_tool}}\n",
+            unset,
+        ),
+        // A proc of the file that sets nothing in its caller.
+        (
+            "proc q {} {}\nproc p {} {set a 1; unset a; q; puts $a}\n",
+            unset,
+        ),
+    ] {
+        let read = if finding == unset { "$a" } else { "$y" };
+        let at = common::position(src, src.find(read).unwrap().try_into().unwrap());
+        check(R, src, &[&format!("{at} {finding}")]);
+    }
+}
+
 /// Each of the first rows fails in `tclsh8.6`, and each of the others runs.
 #[test]
 fn reads_after_an_unset() {
