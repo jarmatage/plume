@@ -15,6 +15,7 @@ mod server;
 mod settings;
 mod workers;
 mod workspace;
+mod write;
 
 use std::io::Write;
 use std::num::NonZeroUsize;

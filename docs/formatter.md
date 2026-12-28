@@ -13,6 +13,14 @@ recursively for `.tcl`, `.tm`, `.sdc` and `.upf` files (the config's
 named is always read, unless `--force-exclude` is given: see
 [named paths](configuration.md#named-paths).
 
+A link to a file is formatted only if you name it, and then the file it leads to
+is: a link found in a directory may lead out of the project.
+
+A file is replaced by a whole new one, with its mode and owner, so a full disk or a
+quota never leaves half of it. Where that can't be done (the file has hard links, or
+its directory isn't writable) it is written over, and gets its old text back if that
+fails.
+
 | Mode | Writes files | Output | Exit code |
 | --- | --- | --- | --- |
 | `plume format PATHS` | yes, in place | summary on stderr | `0` |
@@ -53,10 +61,14 @@ The only setting is the line length ([`line-length`](configuration.md#line-lengt
 - spaces braced expressions: `{$a + $b * 2}`, `max($x, 1)`;
 - breaks a line longer than the line length (see [below](#long-lines));
 - keeps your line breaks: it never joins lines, and splits short ones only
-  where this list says so. There are three exceptions: an empty body `{⏎}` becomes `{}`, a one-line body holding
-  several `;`-separated commands is split one command per line, and a
-  continuation `\` left with nothing to continue (before a `;` that ends the
-  command, or at the end of the file) is dropped;
+  where this list says so. There are three exceptions: an empty command
+  substitution `[⏎]` becomes `[]`, a one-line body holding several
+  `;`-separated commands is split one command per line, and a continuation `\`
+  left with nothing to continue (before a `;` that ends the command, or at the
+  end of the file) is dropped;
+- keeps one space or one line break in a body that holds nothing else: to Tcl,
+  `destructor {}` deletes the destructor, and `destructor { }` is one that does
+  nothing;
 - writes every line ending in the style of the file's first one: CRLF if
   that is `\r\n`, LF otherwise, so a file with mixed line endings comes out
   with one style;

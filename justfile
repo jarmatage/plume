@@ -85,6 +85,13 @@ typos *args: build
     @sh scripts/corpus.sh orfs openlane >&2 || true
     @python3 scripts/typos.py "$@"
 
+# By hand before a release, after a change to the formatter (needs tclsh8.6).
+# Run tcllib's tests on formatted sources (just formatted-suite math)
+[positional-arguments]
+formatted-suite *args: build
+    @sh scripts/corpus.sh tcllib >&2 || true
+    @python3 scripts/formatted-suite.py "$@"
+
 # Compile the fuzz targets (needs a C++ compiler for libFuzzer)
 fuzz-build:
     cargo check --locked --manifest-path fuzz/Cargo.toml

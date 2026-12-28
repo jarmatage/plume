@@ -440,7 +440,7 @@ from a proc of the project, whether or not plume can tell that the file loads it
 ```tcl
 proc report_summary {design} {...}
 
-report_sumary $top    ;# unknown command "report_sumary"; did you mean "report_summary"?
+report_sumary $top    ;# is one letter short of "report_summary"
 ```
 
 A tool has commands that plume doesn't know, and a wrapper is often named almost

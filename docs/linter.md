@@ -46,7 +46,9 @@ error (a missing file, a bad config or signature file, invalid usage).
   whitespace is left to `plume format`, unless `trailing-whitespace` is on.
   With `-`, the fixed text goes to stdout and the findings to stderr. A
   file with a syntax error, or that isn't UTF-8, isn't fixed, and neither is
-  a finding that a `noqa` comment silences.
+  a finding that a `noqa` comment silences. A link to a file that plume finds in
+  a directory is checked but not fixed, since it may lead out of the project;
+  name it to fix the file it leads to.
 
 - **Configuration:** a `plume.toml` in the project (the nearest one to each
   file wins) and an optional user config set the line length, the files to

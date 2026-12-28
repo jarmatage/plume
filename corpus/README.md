@@ -74,6 +74,16 @@ from a real name, so none of these can reach 100%: many of the missed built-in
 commands are short (`pts`), or end in another letter (`putsx`), as a helper's
 name may.
 
+## Running formatted code
+
+    just formatted-suite
+
+formats a copy of tcllib and runs its tests on it and on the original, which takes
+about four minutes (`just formatted-suite math` tests one module). It exits 1 if a
+test file gives other results on the formatted sources. This is the only check that
+runs what `plume format` writes, so run it before a release and after a change to the
+formatter.
+
 ## Comparing two builds
 
 A change that should find the same as before is compared on whole trees, in

@@ -4,6 +4,7 @@ use std::path::Path;
 use clap::ValueEnum;
 use plume_analysis::normalize_path;
 use plume_lint::{Applicability, Severity};
+use plume_syntax::{LineIndex, TextRange};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -57,14 +58,14 @@ pub struct Excerpt {
 }
 
 impl Excerpt {
-    /// The line of `text` that the range from byte `start` to `end` starts on,
-    /// with a `^` under each of its characters on that line, and at least one.
-    /// A long line is cut around the range, and only what is near it is read.
-    pub fn new(text: &str, start: usize, end: usize) -> Excerpt {
-        let from = text[..start].rfind('\n').map_or(0, |at| at + 1);
-        let to = text[start..].find('\n').map_or(text.len(), |at| start + at);
-        let line = &text[from..to];
-        let (start, end) = (start - from, end.min(to) - from);
+    /// The line of `text` that `range` starts on, with a `^` under each of its
+    /// characters on that line, and at least one. A long line is cut around the
+    /// range, and only what is near it is read.
+    pub fn new(text: &LineIndex, range: TextRange) -> Excerpt {
+        let line = text.line(range.start());
+        let from = text.line_start(range.start());
+        let start = usize::from(range.start() - from);
+        let end = usize::from(range.end() - from).min(line.len());
         let (from, to) = shown(line, start, end);
         let mut text = String::new();
         let mut marker = String::new();
@@ -410,9 +411,15 @@ mod tests {
         assert_eq!(got, want);
     }
 
+    fn excerpt_of(text: &str, start: usize, end: usize) -> Excerpt {
+        use plume_syntax::TextSize;
+        let at = |offset| TextSize::try_from(offset).unwrap();
+        Excerpt::new(&LineIndex::new(text), TextRange::new(at(start), at(end)))
+    }
+
     #[track_caller]
     fn excerpt(text: &str, range: (usize, usize), want: &str, marker: &str) {
-        let got = Excerpt::new(text, range.0, range.1);
+        let got = excerpt_of(text, range.0, range.1);
         assert_eq!((got.line.as_str(), got.marker.as_str()), (want, marker));
     }
 
@@ -435,7 +442,7 @@ mod tests {
     fn long_lines_are_cut_around_the_range() {
         let line = |n: usize| "0123456789".repeat(n);
         let shown = |line: &str, start, end| {
-            let Excerpt { line, marker } = Excerpt::new(line, start, end);
+            let Excerpt { line, marker } = excerpt_of(line, start, end);
             assert!(line.chars().count() <= MAX_LINE, "{line}");
             let marked: String = line
                 .chars()
@@ -452,7 +459,7 @@ mod tests {
         assert_eq!(shown(&line(17), 168, 170), of(true, false, "89"));
         assert_eq!(shown(&"é".repeat(500), 500, 504), of(true, true, "éé"));
         // The end of the line, and a range longer than what is shown.
-        assert_eq!(Excerpt::new(&line(17), 170, 170).marker.len(), 158);
+        assert_eq!(excerpt_of(&line(17), 170, 170).marker.len(), 158);
         let (before, after, marked) = shown(&line(50), 100, 400);
         assert!(before && after);
         assert_eq!(marked, line(16)[..154]);

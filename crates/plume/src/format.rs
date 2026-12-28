@@ -13,6 +13,7 @@ use crate::files::{Walk, collect_named};
 use crate::input::{InputArgs, Inputs, read_stdin, resolve_inputs, stdin_left_out};
 use crate::settings::Session;
 use crate::workers;
+use crate::write::write_source;
 use crate::{report, report_error};
 
 /// `1 file`, `0 files`, `2 files`.
@@ -45,10 +46,14 @@ fn read_sources(
         },
         Inputs::Paths(paths) => {
             let Walk {
-                files, mut errors, ..
+                files,
+                links,
+                mut errors,
+                ..
             } = collect_named(&paths, force_exclude, session);
             let mut sources = Vec::new();
-            for file in files {
+            // A link may lead out of the project.
+            for file in files.into_iter().filter(|f| !links.contains(f)) {
                 match std::fs::read(&file) {
                     Ok(b) => {
                         sources.push((file.display().to_string(), Some(file.clone()), file, b));
@@ -230,7 +235,7 @@ pub fn run_format(
             }
             if !dry_run
                 && let Some(path) = file
-                && let Err(e) = std::fs::write(path, &formatted)
+                && let Err(e) = write_source(path, &formatted)
             {
                 errors.push(format!("{display}: {e}"));
                 changed -= 1;

@@ -40,6 +40,14 @@ version may change the rules, the formatting or the configuration.
 - The unsafe fix of `unbraced-expr` leaves an expression alone that Tcl rejects with
   the braces too.
 - `plume format` works on every core; `--jobs N` limits it.
+- **`plume format` no longer makes a blank body empty.** It wrote `{}` for a
+  constructor, a destructor or a `fileevent` script that held only a line break or
+  spaces, which to Tcl deletes it. Such a body now keeps one space or line break.
+- `plume format` and `plume check --fix` replace a file by a whole new one, so a
+  full disk, a quota or a killed run no longer leaves half of it.
+- `plume format` and `plume check --fix` no longer write through a link that they
+  find in a directory, which may lead out of the project.
+- A long line with many findings no longer takes a time that grows with its square.
 - A proc with a computed body (`proc w {} $body`) may set variables of its
   caller, so its callers' variables are no longer reported.
 - An `else` or `elseif` that starts a command is an error in `standard`.

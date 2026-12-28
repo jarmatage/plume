@@ -37,7 +37,8 @@ pub enum Violation {
     Skeleton {
         /// The position of the first element that differs.
         index: usize,
-        /// The input's element there: a node with an empty text, or a token.
+        /// The input's element there: a token, or a node, whose text is left
+        /// out but for a space that stands for that of a braced script.
         input: Option<(SyntaxKind, String)>,
         /// The output's element there.
         output: Option<(SyntaxKind, String)>,
@@ -188,11 +189,22 @@ fn elements<'a>(
         })
 }
 
-/// What of `element` is compared: a node's kind, and a token's kind and
-/// text, a comment's without its trailing spaces and tabs (by the
-/// formatter's rule, see [`trim_comment`]).
+/// What of `element` is compared: a node's kind, for a braced script also
+/// whether it is empty, and a token's kind and text, a comment's without its
+/// trailing spaces and tabs (by the formatter's rule, see [`trim_comment`]).
+///
+/// An empty script and a blank one differ to Tcl: the first deletes a
+/// constructor or a handler.
 fn shown(element: &SyntaxElement) -> (SyntaxKind, &str) {
     match element {
+        SyntaxElement::Node(n)
+            if n.kind() == SyntaxKind::SCRIPT
+                && !n.text_range().is_empty()
+                && n.parent()
+                    .is_some_and(|word| word.kind() == SyntaxKind::BRACED_WORD) =>
+        {
+            (n.kind(), " ")
+        }
         SyntaxElement::Node(n) => (n.kind(), ""),
         SyntaxElement::Token(t) => match t.kind() {
             SyntaxKind::COMMENT => (t.kind(), trim_comment(t.text())),
@@ -262,7 +274,7 @@ fn line_breaks(text: &str, registry: &Registry) -> Vec<(SyntaxKind, Break)> {
 ///
 /// Every other line break the formatter may drop is sanctioned elsewhere
 /// and exempt here:
-/// - between an opener and its closer: an empty body is `{}` or `[]`;
+/// - between `[` and `]`: an empty command substitution is `[]`;
 /// - a continuation (with no `\n`) before a comment: rule 6 makes that
 ///   comment `cmd ;# comment` on the command's line.
 ///
@@ -280,8 +292,7 @@ fn check_line_breaks(input: &str, output: &str, registry: &Registry) -> Result<(
             continue;
         }
         let prev = before[i - 1].0;
-        let empty = matches!(prev, SyntaxKind::L_BRACE | SyntaxKind::L_BRACKET)
-            && matches!(kind, SyntaxKind::R_BRACE | SyntaxKind::R_BRACKET);
+        let empty = prev == SyntaxKind::L_BRACKET && kind == SyntaxKind::R_BRACKET;
         let comment = was == Break::Continuation && kind == SyntaxKind::COMMENT;
         if !empty && !comment {
             return Err(Violation::LineBreak { index: i, kind });

@@ -1,5 +1,5 @@
 use std::borrow::Borrow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use plume_analysis::{Analyzed, FileContext, Workspace, normalize_path};
 use plume_config::suggest;
 use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, Quiet, RULES, RuleSet, rule};
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, TextRange, first_line_ending, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, first_line_ending, normalize_line_endings, split_bom};
 
 use crate::cache::Store;
 use crate::files::collect_named;
@@ -22,6 +22,7 @@ use crate::output::{
 use crate::settings::Session;
 use crate::workers;
 use crate::workspace::{Building, Layout, build_workspace};
+use crate::write::write_source;
 use crate::{report, report_error, report_warning};
 
 /// `--mode`, `--select` and `--ignore`: when given, they replace the
@@ -175,6 +176,7 @@ pub fn run_check(
         mut overlays,
         standalone,
         stdin,
+        links,
     } = read_sources(inputs, input.force_exclude, &mut session);
     // Stdin that is left out has nothing to find, and `--fix` copies it.
     let copied = if left_out {
@@ -188,7 +190,7 @@ pub fn run_check(
     let mut workspace = build(&sources, &mut session, &overlays);
     let mut fixed = Applied::default();
     if let Some(args) = fix {
-        let changes = fix_sources(
+        let mut changes = fix_sources(
             &mut session,
             rule_args,
             &sources,
@@ -197,6 +199,8 @@ pub fn run_check(
             &mut errors,
             jobs,
         );
+        // A link may lead out of the project.
+        changes.retain(|(at, _)| !links.contains(&sources[*at].1));
         if args.diff {
             return finish(&diff_of(&sources, &changes), &errors, 0);
         }
@@ -278,6 +282,8 @@ struct Read {
     standalone: bool,
     /// The source is stdin.
     stdin: bool,
+    /// The sources that are links a walk found, which aren't fixed.
+    links: HashSet<PathBuf>,
 }
 
 /// Reads the sources of `inputs`.
@@ -310,6 +316,7 @@ fn read_sources(inputs: Inputs, force_exclude: bool, session: &mut Session) -> R
         Inputs::Paths(paths) => {
             let walk = collect_named(&paths, force_exclude, session);
             read.errors = walk.errors;
+            read.links = walk.links;
             for file in &walk.files {
                 match std::fs::read(file) {
                     Ok(b) => read
@@ -389,7 +396,7 @@ fn apply(
     let mut applied = Applied::default();
     for (at, fixed) in changes {
         let (display, path, bytes) = &mut sources[at];
-        if !stdin && let Err(e) = std::fs::write(path, &fixed.text) {
+        if !stdin && let Err(e) = write_source(path, &fixed.text) {
             errors.push(format!("{display}: {e}"));
             continue;
         }
@@ -595,8 +602,6 @@ fn check_source(
         let p = index.line_col(offset);
         (p.line + 1, p.col + 1)
     };
-    let text = linted.text.as_str();
-    let excerpt = |range: TextRange| Excerpt::new(text, range.start().into(), range.end().into());
     let quiet = quiet.into_iter().map(|q| QuietPlace {
         path: display.to_owned(),
         start: pos(q.range.start()),
@@ -614,7 +619,7 @@ fn check_source(
             end: pos(d.range.end()),
             rule: d.rule,
             severity: d.severity,
-            excerpt: shown.excerpts.then(|| excerpt(d.range)),
+            excerpt: shown.excerpts.then(|| Excerpt::new(index, d.range)),
             message: d.message,
             fix: d.fix.map(|f| JsonFix {
                 message: f.message,
