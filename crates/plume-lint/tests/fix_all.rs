@@ -133,6 +133,14 @@ fn an_error_in_an_expression_does_not_stop_the_others() {
 }
 
 #[test]
+fn an_expression_that_tcl_rejects_gets_no_braces() {
+    for source in ["expr if  + $a\n", "expr $a + 08\n", "if $a==b {}\n"] {
+        fixes(source, true, source, 0);
+    }
+    fixes("expr $a + 07\n", true, "expr {$a + 07}\n", 1);
+}
+
+#[test]
 fn a_silenced_finding_is_not_fixed() {
     let source = "set x 1  ;# noqa \nstring le abc ;# noqa: abbreviated-name\n";
     fixes(source, true, source, 0);

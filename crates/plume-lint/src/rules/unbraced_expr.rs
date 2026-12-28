@@ -7,6 +7,7 @@ use plume_signatures::{ArgType, Role};
 use plume_syntax::{SyntaxKind, SyntaxNode, TextRange};
 
 use super::expr_nodes::{calls, is_expr_node, outer_substitutions, parse_braced};
+use super::expr_syntax::has_bad_operand;
 use crate::context::Ctx;
 use crate::{Applicability, Edit, Fix};
 
@@ -80,8 +81,8 @@ fn is_unbraced(words: &[&SyntaxNode]) -> bool {
 }
 
 /// Brace the words, when the braced expression is provably the same
-/// computation: the text has nothing the braces would change, it parses as
-/// an expression, and each substitution in it is a whole operand there.
+/// computation: the text has nothing the braces would change, it is an
+/// expression that Tcl accepts, and each substitution in it is a whole operand there.
 /// A lone substitution (`expr $e`, `if [cond]`) gets no fix: it may hold or
 /// make expression text on purpose, which braces would stop evaluating.
 fn fix(cx: &Ctx, words: &[&SyntaxNode]) -> Option<Fix> {
@@ -104,7 +105,8 @@ fn fix(cx: &Ctx, words: &[&SyntaxNode]) -> Option<Fix> {
         && before.iter().zip(&after).all(|(b, a)| {
             b.text() == a.text() && a.parent().is_some_and(|p| is_expr_node(p.kind()))
         });
-    if !same {
+    // An error now hidden in the words would only move into the braces.
+    if !same || has_bad_operand(expr) {
         return None;
     }
     let range = TextRange::new(
