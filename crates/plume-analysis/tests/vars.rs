@@ -191,8 +191,7 @@ fn guards_name_what_they_test() {
         let [guard] = m.scopes[1].guarded.as_slice() else {
             panic!("{condition}: {:?}", m.scopes[1].guarded);
         };
-        let tested = guard.tested.as_ref();
-        let tested = tested.map(|names| names.iter().map(String::as_str).collect::<Vec<_>>());
+        let tested = guard.tested();
         assert_eq!(tested, expected, "{condition}");
         assert_eq!(guard.covers("other"), expected.is_none(), "{condition}");
         assert!(guard.covers("::x") || !tested.is_some_and(|t| t.contains(&"x")));

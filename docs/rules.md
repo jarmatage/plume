@@ -718,7 +718,9 @@ create_clock -period $clock_perod clk
 ```
 
 `$::clock_perod` is compared in the same way with the globals that the file
-sets, in a body too.
+sets, in a body too, and so is a global that a command reads (`set
+::clock_perod`). Short words are left alone there: another file may set
+`::data` next to this one's `::date`.
 
 **Configure:** EDA tools set globals of their own (`synopsys_program_name`,
 `search_path`, the variables your launch script sets). A global that the flow's

@@ -354,9 +354,10 @@ pub enum Cause {
 pub struct Guard {
     /// The whole command.
     pub range: TextRange,
-    /// The variables it tests, an element as its array and without a leading
-    /// `::`; `None` when it computes a name, which may be any.
-    pub tested: Option<Vec<String>>,
+    /// The variable that each of those calls asks for, an element as its array
+    /// and without a leading `::`, and the call; `None` for a computed name,
+    /// which may be any. There is at least one.
+    pub asks: Vec<(Option<String>, TextRange)>,
 }
 
 impl Guard {
@@ -364,9 +365,27 @@ impl Guard {
     #[must_use]
     pub fn covers(&self, name: &str) -> bool {
         let name = name.strip_prefix("::").unwrap_or(name);
-        self.tested
-            .as_ref()
-            .is_none_or(|tested| tested.iter().any(|t| t == name))
+        let mut asked = self.asks.iter().map(|(asked, _)| asked.as_deref());
+        asked.any(|asked| asked.is_none_or(|asked| asked == name))
+    }
+
+    /// The variables it tests; `None` when it computes the name of one.
+    #[must_use]
+    pub fn tested(&self) -> Option<Vec<&str>> {
+        self.asks.iter().map(|(name, _)| name.as_deref()).collect()
+    }
+
+    /// The call that asks for `name`, else one that may, else the first.
+    #[must_use]
+    pub fn asks_for(&self, name: &str) -> TextRange {
+        let name = name.strip_prefix("::").unwrap_or(name);
+        let of = |wanted: Option<&str>| {
+            let mut asks = self.asks.iter();
+            asks.find(|(asked, _)| asked.as_deref() == wanted)
+        };
+        let ask = of(Some(name)).or_else(|| of(None));
+        ask.or(self.asks.first())
+            .map_or(self.range, |(_, range)| *range)
     }
 }
 

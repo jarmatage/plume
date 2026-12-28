@@ -125,9 +125,9 @@ doubts! {
     GlobalsUnknown = "globals-unknown",
     /// This code may set the variable.
     PossiblySet(TextRange) = "possibly-set",
-    /// This command asks `info exists` for the variable.
+    /// This call of `info exists` asks for the variable.
     Tested(TextRange) = "tested",
-    /// This command asks `info exists`, maybe for one that is set with it.
+    /// This call of `info exists` asks for one that may be set with it.
     Guarded(TextRange) = "guarded",
     /// This command may set the variable together with one that is tested.
     SetTogether(CommandId) = "set-together",

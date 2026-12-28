@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use plume_analysis::{Cause, CommandId, Guard, ScopeId, ScopeKind, Target, VarEvent, VarEventKind};
-use plume_signatures::{ArgType, Role};
+use plume_signatures::{ArgType, BindStatus, Role};
 use plume_syntax::TextSize;
 
 use super::scopes::{Declared, SetBy, Variable};
@@ -203,13 +203,13 @@ impl<'a> Ctx<'a> {
     /// a tool may set several variables together.
     fn unguarded(&self, event: &VarEvent) -> Result<(), Doubt> {
         let guard = self.guards(event).next();
-        guard.map_or(Ok(()), |g| Err(Doubt::Guarded(g.range)))
+        guard.map_or(Ok(()), |g| Err(Doubt::Guarded(g.asks_for(&event.name))))
     }
 
     /// Whether none of those calls may ask for the variable of `event`.
     fn untested(&self, event: &VarEvent) -> Result<(), Doubt> {
         let guard = self.guards(event).find(|g| g.covers(&event.name));
-        guard.map_or(Ok(()), |g| Err(Doubt::Tested(g.range)))
+        guard.map_or(Ok(()), |g| Err(Doubt::Tested(g.asks_for(&event.name))))
     }
 
     /// Whether no test around `read` shows that a command before it sets
@@ -222,7 +222,7 @@ impl<'a> Ctx<'a> {
         let start = self.start_of(call);
         let scopes = self.scopes();
         let declared = self.declared(read.scope);
-        let unseen = |name: &String| {
+        let unseen = |name: &str| {
             let names = &scopes[read.scope];
             matches!(names.set_by(name), SetBy::Nothing)
                 && !declared.may_declare(name)
@@ -231,7 +231,7 @@ impl<'a> Ctx<'a> {
         };
         let mut guards = self.guards(read);
         let together =
-            guards.any(|g| start < g.range.start() && g.tested.iter().flatten().any(unseen));
+            guards.any(|g| start < g.range.start() && g.tested().into_iter().flatten().any(unseen));
         if together {
             return Err(Doubt::SetTogether(call));
         }
@@ -326,6 +326,24 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Whether plume sees a file set the variable that a read of `name` in
+    /// the global or namespace scope `s` finds, though it may not see all that
+    /// do: then nothing is wrong with the read.
+    pub(crate) fn global_seen(&self, s: ScopeId, name: &str) -> bool {
+        // The file's globals are then variables of the proc.
+        if self.sourced_in_proc() {
+            return false;
+        }
+        let plain = name.strip_prefix("::").unwrap_or(name);
+        let of_namespace = || match &self.model.scopes[s].kind {
+            ScopeKind::Namespace(ns) if plain.len() == name.len() => {
+                self.context.global_seen(&format!("{ns}::{plain}"))
+            }
+            _ => false,
+        };
+        self.context.global_seen(&format!("::{plain}")) || of_namespace()
+    }
+
     /// Whether a proc sources the file, whose global code then sets variables of
     /// the proc.
     pub(crate) fn sourced_in_proc(&self) -> bool {
@@ -375,13 +393,23 @@ impl<'a> Ctx<'a> {
             };
             matches!(arg, ArgType::Var(_) | ArgType::VarList(_)) && shape.literal.is_none()
         });
+        let stopped = || {
+            let binding = command.binding.as_ref();
+            binding.is_some_and(|b| b.status == BindStatus::Dynamic)
+        };
         let does = match path.as_slice() {
+            ["eval" | "uplevel"] => "runs a script that plume can't read",
             ["source"] => "sources a file here",
             ["dict", "with"] => "sets a variable for each key of a dictionary",
             ["info", _] => "asks for the names of the variables",
             ["array", "set"] => "sets an array to a list that plume can't read",
             ["subst"] => "substitutes a text that plume can't read",
             _ if computed_name => "names a variable that plume can't read",
+            // Any of them may be a variable's name or a script.
+            _ if stopped() => {
+                let called = self.called(id);
+                return format!("line {line} gives {called} words that plume can't read");
+            }
             _ => "runs a script that plume can't read",
         };
         format!("line {line} {does}")

@@ -100,8 +100,10 @@ fn global_scope<'n>(cx: &mut Ctx<'n>, names: &ScopeNames<'n>) {
         {
             continue;
         }
+        // A command that may set it doesn't show that anything does.
+        let seen = !matches!(variable.set_by, SetBy::Maybe(_)) && cx.global_seen(s, name);
         for read in reads(&variable.events) {
-            let sure = report(cx, &Claim::UnsetGlobal(read), read);
+            let sure = !seen && report(cx, &Claim::UnsetGlobal(read), read);
             if !sure && matches!(variable.set_by, SetBy::Nothing) {
                 misspelled(cx, &mut near, |cx| Near::of_scope(cx, names), read);
             }

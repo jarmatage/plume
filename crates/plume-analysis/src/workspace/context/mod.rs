@@ -196,6 +196,11 @@ pub struct FileContext {
     own: Option<FileId>,
     tables: Arc<Tables>,
     globals: GlobalView,
+    /// What the visible files define, whether or not that is all there is.
+    defined: Arc<BTreeSet<String>>,
+    /// The global that Tcl sets before it runs the file: `dir` for a
+    /// `pkgIndex.tcl`.
+    provided: Option<&'static str>,
     /// The visible files that define each global or namespace variable, by
     /// tail.
     definers: Arc<HashMap<String, Vec<FileId>>>,
@@ -247,6 +252,8 @@ impl FileContext {
             own: None,
             tables: Arc::default(),
             globals: GlobalView::Unasked,
+            defined: Arc::default(),
+            provided: None,
             definers: Arc::default(),
             readers: Arc::default(),
             retyped: BTreeSet::new(),
@@ -409,6 +416,14 @@ impl FileContext {
                 || globals.defined.contains(&format!("?::{tail}"))
                 || (namespace_of(qualified) == "::" && globals.env_reads.contains(tail)),
         )
+    }
+
+    /// Whether a visible file, or Tcl for a `pkgIndex.tcl`, defines the
+    /// global or namespace variable `qualified`. It holds whether or not
+    /// [`FileContext::global_defined`] can be known.
+    #[must_use]
+    pub fn global_seen(&self, qualified: &str) -> bool {
+        self.defined.contains(qualified) || self.provided == Some(qualified)
     }
 
     /// The visible class a command word `name` in `namespace` names, with
@@ -630,6 +645,11 @@ pub(crate) fn file_context(
         own: Some(id),
         tables: Arc::clone(&seen.tables),
         globals,
+        defined: Arc::clone(&seen.defined),
+        provided: path
+            .file_name()
+            .is_some_and(|n| n == "pkgIndex.tcl")
+            .then_some("::dir"),
         definers: Arc::clone(&seen.definers),
         readers: Arc::clone(&seen.readers),
         retyped,

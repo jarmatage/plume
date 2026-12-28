@@ -7,13 +7,13 @@
 //! reads is certain to fail. A finding needs a name that nobody can have meant: one
 //! that is nowhere else, next to a name that the file sets.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use plume_analysis::{CommandId, VarEvent, VarEventKind, VarShape};
 use plume_syntax::TextSize;
 
 use super::flow::Flow;
-use super::near_miss::{MAX_NAME, is_name_char, misspelled_name};
+use super::near_miss::{MAX_NAME, is_name_char, misspelled_name, misspelled_part};
 use crate::context::{Claim, Ctx, ScopeNames};
 
 /// The variable that is set before `read`, and that `read` misspells: one of
@@ -33,9 +33,13 @@ pub(super) fn meant<'n>(
     {
         return None;
     }
+    // Another file may set any global, so that two short words may be two names
+    // (`::date` and `::data`).
+    let global = read.name.starts_with("::");
     let near = near.get_or_insert_with(sets);
     let (meant, part) = near
         .candidates(name)
+        .filter(|set| !global || misspelled_part(name, set.name).is_some())
         .filter(|set| set.above(cx, read))
         .find_map(|set| Some((set.name, misspelled_name(name, set.name)?)))?;
     cx.names().only_mention(name, part).then_some(meant)
@@ -119,7 +123,7 @@ impl<'n> Near<'n> {
     /// The globals that the file sets: `set x` in global code, `set ::x`
     /// anywhere.
     pub(super) fn of_globals(cx: &Ctx<'n>) -> Near<'n> {
-        let mut globals: HashMap<&str, Vec<&VarEvent>> = HashMap::new();
+        let mut globals: BTreeMap<&str, Vec<&VarEvent>> = BTreeMap::new();
         // Global code of a file sourced in a proc sets the proc's variables.
         if !cx.sourced_in_proc() {
             for (&name, variable) in &cx.scopes()[0].names {

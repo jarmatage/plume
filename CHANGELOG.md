@@ -28,8 +28,9 @@ version may change the rules, the formatting or the configuration.
   operator needs a number (`"a" + 1`).
 - `command-args` checks regular expressions, the list of `lsort -integer`,
   misnomers of encodings (`utf8`) and misspelled options of `fconfigure`.
-- `unknown-variable` compares `$::name` with the globals that the file sets, and
-  reports a local that is read after its `unset`.
+- `unknown-variable` compares `$::name`, and a `::name` that a command reads, with
+  the globals that the file sets, and reports a local that is read after its
+  `unset`.
 - `misspelled-proc` also warns after a `source` that plume can't follow.
 - `plume format` works on every core; `--jobs N` limits it.
 - A proc with a computed body (`proc w {} $body`) may set variables of its

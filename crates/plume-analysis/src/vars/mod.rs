@@ -487,7 +487,7 @@ impl Events<'_> {
         };
         let (writes, reads) = self.abstains(&call, &path, model.is_proc_like(c.scope));
         self.dynamic(c.scope, writes, reads, Cause::Command(id));
-        let tests: Vec<Option<String>> = binding
+        let asks: Vec<(Option<String>, TextRange)> = binding
             .roles
             .iter()
             .zip(&c.words)
@@ -499,10 +499,10 @@ impl Events<'_> {
             })
             .flat_map(|(_, word)| self.tested_names(word))
             .collect();
-        if !tests.is_empty() {
+        if !asks.is_empty() {
             self.flags[c.scope].guarded.push(Guard {
                 range: c.node.text_range(),
-                tested: tests.into_iter().collect(),
+                asks,
             });
         }
     }
@@ -666,7 +666,7 @@ impl Events<'_> {
 
     /// The variables that the `info exists` and `array exists` calls in the
     /// command substitutions of a word test; `None` for a computed name.
-    fn tested_names(&self, word: &SyntaxNode) -> Vec<Option<String>> {
+    fn tested_names(&self, word: &SyntaxNode) -> Vec<(Option<String>, TextRange)> {
         word.descendants()
             .filter(|n| n.kind() == SyntaxKind::CMD_SUBST)
             .flat_map(|s| {
@@ -686,12 +686,15 @@ impl Events<'_> {
                     && (c.path == ["info", "exists"] || c.path == ["array", "exists"])
             })
             .map(|c| {
-                let (word, shape) = (c.words.get(2)?, c.shapes.get(2)?);
-                let Some(name) = shape.value() else {
-                    return keyed_base(word);
+                let name = || {
+                    let (word, shape) = (c.words.get(2)?, c.shapes.get(2)?);
+                    let Some(name) = shape.value() else {
+                        return keyed_base(word);
+                    };
+                    let name = name.strip_prefix("::").unwrap_or(name);
+                    Some(name.split('(').next().unwrap_or(name).to_owned())
                 };
-                let name = name.strip_prefix("::").unwrap_or(name);
-                Some(name.split('(').next().unwrap_or(name).to_owned())
+                (name(), c.node.text_range())
             })
             .collect()
     }

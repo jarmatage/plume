@@ -720,6 +720,33 @@ const VARIABLES: &[Row] = &[
         &[("/w/a.tcl", "proc p {x} {\n    list\n}\n")],
     ),
     row(
+        "unseen-variables",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {s v} {\n    lassign $s {*}$v\n    puts $x\n}\n",
+        )],
+        "3:10 can't read \"x\": no such variable (line 2 gives \"lassign\" words that plume can't read)",
+        &[("/w/a.tcl", "proc p {s v} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "unseen-variables",
+        "unknown-variable",
+        &[("/w/a.tcl", "proc p {v} {\n    eval {*}$v\n    puts $x\n}\n")],
+        "3:10 can't read \"x\": no such variable (line 2 runs a script that plume can't read)",
+        &[("/w/a.tcl", "proc p {v} {\n    puts $x\n}\n")],
+    ),
+    row(
+        "tested",
+        "unknown-variable",
+        &[(
+            "/w/a.tcl",
+            "proc p {m} {\n    if {$m} {\n        list\n    } elseif {[info exists x]} {\n        puts $x\n    }\n}\n",
+        )],
+        "5:14 can't read \"x\": no such variable (line 4 asks whether it exists)",
+        &[("/w/a.tcl", "proc p {m} {\n    puts $x\n}\n")],
+    ),
+    row(
         "class-unknown",
         "unknown-variable",
         &[("/w/a.tcl", "oo::define C {\n    method m {} {puts $x}\n}\n")],
@@ -1096,6 +1123,39 @@ fn what_is_known_gives_no_reason() {
             "redefined-builtin",
             &[("/w/a.tcl", "if {$x} {proc f {} {}}\n")],
         ),
+        // A global that a visible file sets, though others may set more.
+        (
+            "unknown-variable",
+            &[(
+                "/w/a.tcl",
+                "source [exec x]\nproc init {} {global v; set v 1}\ninit\nputs $v\n",
+            )],
+        ),
+        (
+            "unknown-variable",
+            &[("/w/a.tcl", "source [exec x]\nset ::v 1\nputs $v\n")],
+        ),
+        (
+            "unknown-variable",
+            &[(
+                "/w/a.tcl",
+                "source [exec x]\nnamespace eval n {variable v 1}\nnamespace eval n {puts $v}\n",
+            )],
+        ),
+        (
+            "unknown-variable",
+            &[
+                ("/w/a.tcl", "source [exec x]\nsource b.tcl\nputs $v\n"),
+                ("/w/b.tcl", "set v 1\n"),
+            ],
+        ),
+        (
+            "unknown-variable",
+            &[(
+                "/w/pkgIndex.tcl",
+                "source [exec x]\npackage ifneeded foo 1 [list source $dir/foo.tcl]\n",
+            )],
+        ),
     ] {
         assert_eq!(explained(files, rule).quiet, [], "{rule}");
     }
@@ -1133,7 +1193,7 @@ fn every_reason_has_a_row() {
 #[test]
 fn no_rule_doubts_by_itself() {
     const ASKED_BY_THE_CONTEXT: [&str; 8] = [
-        "placement.foreign",
+        ".foreign",
         ".guarded",
         ".dynamic_writes",
         ".dynamic_reads",
