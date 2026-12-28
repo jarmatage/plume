@@ -9,7 +9,7 @@ use plume_analysis::{Analyzed, FileContext, Workspace, normalize_path};
 use plume_config::suggest;
 use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, Quiet, RULES, RuleSet, rule};
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, TextRange, first_line_ending, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, first_line_ending, normalize_line_endings, split_bom};
 
 use crate::cache::Store;
 use crate::files::collect_named;
@@ -595,8 +595,6 @@ fn check_source(
         let p = index.line_col(offset);
         (p.line + 1, p.col + 1)
     };
-    let text = linted.text.as_str();
-    let excerpt = |range: TextRange| Excerpt::new(text, range.start().into(), range.end().into());
     let quiet = quiet.into_iter().map(|q| QuietPlace {
         path: display.to_owned(),
         start: pos(q.range.start()),
@@ -614,7 +612,7 @@ fn check_source(
             end: pos(d.range.end()),
             rule: d.rule,
             severity: d.severity,
-            excerpt: shown.excerpts.then(|| excerpt(d.range)),
+            excerpt: shown.excerpts.then(|| Excerpt::new(index, d.range)),
             message: d.message,
             fix: d.fix.map(|f| JsonFix {
                 message: f.message,

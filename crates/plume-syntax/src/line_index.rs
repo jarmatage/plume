@@ -11,10 +11,43 @@ pub struct LineCol {
     pub col: u32,
 }
 
-/// Maps byte offsets to line/column. Lines are split on `\n` only.
+/// Every how many bytes [`LineIndex`] notes how far its columns are.
+const STEP: usize = 1024;
+
+/// How many chars and how many UTF-16 code units some text has.
+#[derive(Debug, Clone, Copy, Default)]
+struct Widths {
+    chars: usize,
+    utf16: usize,
+}
+
+impl Widths {
+    /// Those of the chars that start in `bytes`, a part of a UTF-8 text.
+    fn of(bytes: &[u8]) -> Widths {
+        let starts = bytes.iter().filter(|&&b| b & 0xC0 != 0x80).count();
+        // Four bytes are a char outside the Basic Multilingual Plane.
+        let astral = bytes.iter().filter(|&&b| b >= 0xF0).count();
+        Widths {
+            chars: starts,
+            utf16: starts + astral,
+        }
+    }
+
+    fn plus(self, other: Widths) -> Widths {
+        Widths {
+            chars: self.chars + other.chars,
+            utf16: self.utf16 + other.utf16,
+        }
+    }
+}
+
+/// Maps byte offsets to line/column. Lines are split on `\n` only. A position
+/// takes the same time to find however long its line is.
 #[derive(Debug, Clone)]
 pub struct LineIndex {
     line_starts: Vec<u32>,
+    /// The widths of the text before each multiple of [`STEP`] bytes.
+    steps: Vec<Widths>,
     text: String,
 }
 
@@ -28,8 +61,15 @@ impl LineIndex {
                 line_starts.push(saturate(i + 1));
             }
         }
+        let mut steps = vec![Widths::default()];
+        let mut before = Widths::default();
+        for step in text.as_bytes().chunks(STEP) {
+            before = before.plus(Widths::of(step));
+            steps.push(before);
+        }
         LineIndex {
             line_starts,
+            steps,
             text: text.to_owned(),
         }
     }
@@ -38,19 +78,42 @@ impl LineIndex {
     /// text is taken as the end, and an offset inside a char counts that char.
     #[must_use]
     pub fn line_col(&self, offset: TextSize) -> LineCol {
-        let off = u32::from(offset);
-        let line = self.line_starts.partition_point(|&s| s <= off) - 1;
-        let start = self.line_starts[line] as usize;
-        let end = (off as usize).min(self.text.len());
-        // Counts chars starting before `end`; never slices mid-char.
-        let col = self.text[start..]
-            .char_indices()
-            .take_while(|&(i, _)| start + i < end)
-            .count();
+        let line = self.line_of(offset);
         LineCol {
             line: saturate(line),
-            col: saturate(col),
+            col: saturate(self.column(line, offset).chars),
         }
+    }
+
+    /// The 0-based line of byte `offset`.
+    fn line_of(&self, offset: TextSize) -> usize {
+        let off = u32::from(offset);
+        self.line_starts.partition_point(|&s| s <= off) - 1
+    }
+
+    /// The widths of what `line` has before byte `offset`, which is on it.
+    fn column(&self, line: usize, offset: TextSize) -> Widths {
+        let start = self.line_starts[line] as usize;
+        let end = usize::from(offset).min(self.text.len());
+        let bytes = self.text.as_bytes();
+        if end - start <= STEP {
+            return Widths::of(&bytes[start..end]);
+        }
+        let before = |at: usize| {
+            let step = at / STEP;
+            self.steps[step].plus(Widths::of(&bytes[step * STEP..at]))
+        };
+        let (start, end) = (before(start), before(end));
+        Widths {
+            chars: end.chars - start.chars,
+            utf16: end.utf16 - start.utf16,
+        }
+    }
+
+    /// The start of the line holding byte `offset`.
+    #[must_use]
+    pub fn line_start(&self, offset: TextSize) -> TextSize {
+        TextSize::from(self.line_starts[self.line_of(offset)])
     }
 
     /// The line holding byte `offset`, without its `\n`. An offset past the
@@ -58,8 +121,7 @@ impl LineIndex {
     /// char's line.
     #[must_use]
     pub fn line(&self, offset: TextSize) -> &str {
-        let off = u32::from(offset);
-        let line = self.line_starts.partition_point(|&s| s <= off) - 1;
+        let line = self.line_of(offset);
         let start = self.line_starts[line] as usize;
         let end = self
             .line_starts
@@ -73,18 +135,10 @@ impl LineIndex {
     /// Multilingual Plane is two.
     #[must_use]
     pub fn line_col_utf16(&self, offset: TextSize) -> LineCol {
-        let off = u32::from(offset);
-        let line = self.line_starts.partition_point(|&s| s <= off) - 1;
-        let start = self.line_starts[line] as usize;
-        let end = (off as usize).min(self.text.len());
-        let col: usize = self.text[start..]
-            .char_indices()
-            .take_while(|&(i, _)| start + i < end)
-            .map(|(_, c)| c.len_utf16())
-            .sum();
+        let line = self.line_of(offset);
         LineCol {
             line: saturate(line),
-            col: saturate(col),
+            col: saturate(self.column(line, offset).utf16),
         }
     }
 
@@ -199,6 +253,31 @@ mod tests {
         assert_eq!(at(500), "last");
         assert_eq!(LineIndex::new("").line(TextSize::from(0)), "");
         assert_eq!(LineIndex::new("a\n").line(TextSize::from(2)), "");
+    }
+
+    /// Long lines, whose columns come from the noted widths, give what
+    /// counting every char gives, also inside a char and across the steps.
+    #[test]
+    fn columns_of_long_lines_are_those_of_counting() {
+        let text = format!("{}\n{}\nx", "aé😀b".repeat(500), "ß".repeat(3 * STEP));
+        let index = LineIndex::new(&text);
+        for offset in 0..=text.len() {
+            let start = text.as_bytes()[..offset]
+                .iter()
+                .rposition(|&b| b == b'\n')
+                .map_or(0, |at| at + 1);
+            let before = || {
+                text.char_indices()
+                    .filter(|&(i, _)| (start..offset).contains(&i))
+                    .map(|(_, c)| c)
+            };
+            let offset = TextSize::from(saturate(offset));
+            let chars = saturate(before().count());
+            let utf16 = saturate(before().map(char::len_utf16).sum());
+            assert_eq!(index.line_col(offset).col, chars, "{offset:?}");
+            assert_eq!(index.line_col_utf16(offset).col, utf16, "{offset:?}");
+            assert_eq!(usize::from(index.line_start(offset)), start);
+        }
     }
 
     #[test]

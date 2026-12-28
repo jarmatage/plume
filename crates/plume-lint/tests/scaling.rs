@@ -16,6 +16,7 @@ use common::{REGISTRY, options_with};
 use plume_analysis::testing::MemoryHost;
 use plume_analysis::{FileContext, Workspace, WorkspaceOptions};
 use plume_lint::{LintOptions, RULES, RuleSet, fix_all, lint, lint_in};
+use plume_syntax::LineIndex;
 
 /// The growth from n to 4n at which an input fails.
 const LIMIT: f64 = 8.0;
@@ -72,6 +73,20 @@ fn long_flat_script() {
             writeln!(src, "set x{i} {i}").unwrap();
         }
         src
+    });
+}
+
+/// The column of a finding doesn't take a walk from the start of its line.
+#[test]
+fn many_findings_on_one_line() {
+    let options = all_rules();
+    let sources = [40_000, 160_000].map(|n| "\"".repeat(n));
+    assert_growth("quotes on one line", 40_000, |size| {
+        let index = LineIndex::new(&sources[size]);
+        let found = lint(&sources[size], &REGISTRY, &options);
+        let ends = found.iter().map(|d| index.line_col(d.range.end()).col);
+        assert!(ends.max() > Some(1));
+        found.len()
     });
 }
 
