@@ -141,6 +141,9 @@ fn all_kinds_parse() {
         ),
         ("format-string", ArgType::Literal(LiteralKind::FormatString)),
         ("scan-format", ArgType::Literal(LiteralKind::ScanFormat)),
+        ("regexp", ArgType::Literal(LiteralKind::Regexp)),
+        ("encoding", ArgType::Literal(LiteralKind::Encoding)),
+        ("sort-list", ArgType::Literal(LiteralKind::SortList)),
     ] {
         let s = one(&format!(
             "[[command]]\nname = \"x\"\nargs = [{{ name = \"a\", kind = \"{k}\" }}]\n"

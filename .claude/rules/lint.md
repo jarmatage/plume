@@ -9,8 +9,9 @@ paths:
 - Commands inside an unknown command's braced argument are in
   `FileModel::possible_commands`, not `commands`. A new fact that makes plume
   stay quiet has to read both.
-- A name with `::` (`set ::o 1`, `unset ::y`) makes no `VarEvent`, so code built
-  on `FileModel::events` misses it: read the commands' binding roles too.
+- `FileModel::events` has no name with `::`. Those that start with one
+  (`set ::o 1`) are in `FileModel::qualified_events`; a relative `ns::x`, or a
+  `::x` given to a command plume can't see into, makes no event at all.
 - The corpus runs in `standard` only. A new case where plume leaves a command
   unresolved on purpose also needs an `unknown-command` test, or `strict` may
   report it.
@@ -28,3 +29,8 @@ paths:
   `choice`) is data too.
 - A scan of all commands made for each finding is quadratic: gather it once, at
   its first use (`method_facts` in `context.rs`).
+- Equal findings on the corpora and the generated trees don't show that a rule
+  about names is unchanged: also compare the two builds (`scripts/compare.py`) on
+  generated scripts, such as `set ::A 1; puts $::B` for names one slip apart.
+- A `HashMap`'s order differs from run to run: never let it choose a finding or
+  the words of a message. Use a `BTreeMap`, or sort.

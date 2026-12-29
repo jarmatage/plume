@@ -46,8 +46,9 @@ pub struct CommandFacts {
     /// A `proc unknown` or `namespace unknown` makes every call valid, and
     /// what makes a command under a computed name (`proc`, `rename`, `interp
     /// alias`, `C create $n`, `oo::copy`, ...) defines commands at a time and
-    /// place plume can't see. Those of possible scripts count too.
-    pub unknown_handler: bool,
+    /// place plume can't see. Those of possible scripts count too, as the
+    /// command that holds the script. The first such command.
+    pub unknown_handler: Option<CommandId>,
 }
 
 /// The command-set facts of a file.
@@ -68,7 +69,9 @@ pub(crate) fn command_facts_of(
         unknown_handler: model
             .procs
             .iter()
-            .any(|p| include(p.command) && p.name.as_deref().is_some_and(|n| tail(n) == "unknown")),
+            .filter(|p| p.name.as_deref().is_some_and(|n| tail(n) == "unknown"))
+            .map(|p| p.command)
+            .find(|&id| include(id)),
     };
     for def in model.procs.iter().filter(|def| include(def.command)) {
         // A proc in a namespace plume can't name is known by its tail.
@@ -83,10 +86,10 @@ pub(crate) fn command_facts_of(
             facts.scan(id, command);
         }
     }
-    facts.unknown_handler |= model
-        .possible_commands
-        .iter()
-        .any(|c| include(c.holder) && may_handle_unknown(c));
+    let possible = model.possible_commands.iter();
+    for c in possible.filter(|c| include(c.holder) && may_handle_unknown(c)) {
+        facts.handle_unknown(c.holder);
+    }
     facts
 }
 
@@ -126,7 +129,7 @@ impl CommandFacts {
             if name.value().is_some() {
                 self.create(Some(name));
             } else {
-                self.unknown_handler = true;
+                self.handle_unknown(id);
             }
         }
         match path.as_slice() {
@@ -140,10 +143,10 @@ impl CommandFacts {
             ["interp"] => self.stop(id, Stop::Alias),
             ["proc"] => {
                 if command.shapes.get(1).is_none_or(|s| s.value().is_none()) {
-                    self.unknown_handler = true;
+                    self.handle_unknown(id);
                 }
             }
-            ["namespace", "unknown"] => self.unknown_handler = true,
+            ["namespace", "unknown"] => self.handle_unknown(id),
             // Inside `namespace eval NS` it makes `NS` a command.
             ["namespace", "ensemble", "create"]
                 if !command.namespace.is_empty() && command.namespace != "::" =>
@@ -152,7 +155,7 @@ impl CommandFacts {
             }
             ["rename"] => match command.shapes.get(2) {
                 Some(new) if new.value().is_some() => self.create(Some(new)),
-                _ => self.unknown_handler = true,
+                _ => self.handle_unknown(id),
             },
             ["interp", "alias"] => match command.shapes.get(3) {
                 Some(alias) if alias.value().is_some() => {
@@ -162,7 +165,7 @@ impl CommandFacts {
                         self.stop(id, Stop::Alias);
                     }
                 }
-                _ => self.unknown_handler = true,
+                _ => self.handle_unknown(id),
             },
             ["package", "require"] => {
                 let name = required_package(command);
@@ -175,6 +178,11 @@ impl CommandFacts {
             }
             _ => {}
         }
+    }
+
+    fn handle_unknown(&mut self, id: CommandId) {
+        let first = self.unknown_handler.map_or(id, |first| first.min(id));
+        self.unknown_handler = Some(first);
     }
 
     fn stop(&mut self, id: CommandId, stop: Stop) {

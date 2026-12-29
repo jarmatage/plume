@@ -27,6 +27,8 @@ pub enum Violation {
     /// The output's line endings aren't all of the input's first one's
     /// style: `\r\n` if that is one, else `\n`.
     LineEndings,
+    /// What follows a Ctrl-Z, where Tcl stops reading, differs.
+    Tail,
     /// Formatting the output again changes it.
     NotIdempotent {
         /// The 1-based first line where the second formatting differs.
@@ -37,7 +39,8 @@ pub enum Violation {
     Skeleton {
         /// The position of the first element that differs.
         index: usize,
-        /// The input's element there: a node with an empty text, or a token.
+        /// The input's element there: a token, or a node, whose text is left
+        /// out but for a space that stands for that of a braced script.
         input: Option<(SyntaxKind, String)>,
         /// The output's element there.
         output: Option<(SyntaxKind, String)>,
@@ -58,6 +61,7 @@ impl fmt::Display for Violation {
             Violation::Refused(e) => write!(f, "the output is refused: {e}"),
             Violation::Bom => write!(f, "the byte order mark is lost or new"),
             Violation::LineEndings => write!(f, "the line endings have another style"),
+            Violation::Tail => write!(f, "the text after a Ctrl-Z differs"),
             Violation::NotIdempotent { line } => {
                 write!(
                     f,
@@ -116,7 +120,8 @@ pub fn check(
 ///
 /// The first [`Violation`] found.
 pub fn meaning(input: &str, output: &str, registry: &Registry) -> Result<(), Violation> {
-    let ((bom, body), (output_bom, output_body)) = (split_bom(input), split_bom(output));
+    let (body, output_body) = (script(input).0, script(output).0);
+    let ((bom, body), (output_bom, output_body)) = (split_bom(body), split_bom(output_body));
     let crlf = body
         .find(['\r', '\n'])
         .is_some_and(|i| body[i..].starts_with("\r\n"));
@@ -126,8 +131,8 @@ pub fn meaning(input: &str, output: &str, registry: &Registry) -> Result<(), Vio
     content(input, output, registry)
 }
 
-/// Check that `output` has the BOM of `input`, and that its parse tree holds
-/// `input`'s, leaving out the trivia the formatter owns. This is what
+/// Check that `output` has the BOM of `input` and the same text after a
+/// Ctrl-Z, and that its parse tree holds `input`'s, leaving out the trivia the formatter owns. This is what
 /// [`format_lines`](crate::format_lines) keeps, which leaves line endings
 /// alone outside its lines.
 ///
@@ -137,6 +142,9 @@ pub fn meaning(input: &str, output: &str, registry: &Registry) -> Result<(), Vio
 pub fn content(input: &str, output: &str, registry: &Registry) -> Result<(), Violation> {
     if split_bom(input).0 != split_bom(output).0 {
         return Err(Violation::Bom);
+    }
+    if script(input).1 != script(output).1 {
+        return Err(Violation::Tail);
     }
     let ((before, verbatim), (after, output_verbatim)) =
         (tree(input, registry), tree(output, registry));
@@ -188,11 +196,22 @@ fn elements<'a>(
         })
 }
 
-/// What of `element` is compared: a node's kind, and a token's kind and
-/// text, a comment's without its trailing spaces and tabs (by the
-/// formatter's rule, see [`trim_comment`]).
+/// What of `element` is compared: a node's kind, for a braced script also
+/// whether it is empty, and a token's kind and text, a comment's without its
+/// trailing spaces and tabs (by the formatter's rule, see [`trim_comment`]).
+///
+/// An empty script and a blank one differ to Tcl: the first deletes a
+/// constructor or a handler.
 fn shown(element: &SyntaxElement) -> (SyntaxKind, &str) {
     match element {
+        SyntaxElement::Node(n)
+            if n.kind() == SyntaxKind::SCRIPT
+                && !n.text_range().is_empty()
+                && n.parent()
+                    .is_some_and(|word| word.kind() == SyntaxKind::BRACED_WORD) =>
+        {
+            (n.kind(), " ")
+        }
         SyntaxElement::Node(n) => (n.kind(), ""),
         SyntaxElement::Token(t) => match t.kind() {
             SyntaxKind::COMMENT => (t.kind(), trim_comment(t.text())),
@@ -262,7 +281,7 @@ fn line_breaks(text: &str, registry: &Registry) -> Vec<(SyntaxKind, Break)> {
 ///
 /// Every other line break the formatter may drop is sanctioned elsewhere
 /// and exempt here:
-/// - between an opener and its closer: an empty body is `{}` or `[]`;
+/// - between `[` and `]`: an empty command substitution is `[]`;
 /// - a continuation (with no `\n`) before a comment: rule 6 makes that
 ///   comment `cmd ;# comment` on the command's line.
 ///
@@ -280,8 +299,7 @@ fn check_line_breaks(input: &str, output: &str, registry: &Registry) -> Result<(
             continue;
         }
         let prev = before[i - 1].0;
-        let empty = matches!(prev, SyntaxKind::L_BRACE | SyntaxKind::L_BRACKET)
-            && matches!(kind, SyntaxKind::R_BRACE | SyntaxKind::R_BRACKET);
+        let empty = prev == SyntaxKind::L_BRACKET && kind == SyntaxKind::R_BRACKET;
         let comment = was == Break::Continuation && kind == SyntaxKind::COMMENT;
         if !empty && !comment {
             return Err(Violation::LineBreak { index: i, kind });
@@ -318,14 +336,22 @@ fn is_owned_trivia(token: &SyntaxToken, verbatim: &Verbatim) -> bool {
     }
 }
 
-/// `text` with its line endings read like Tcl's `source -translation auto`
-/// (the same as `format`): every `\r\n`, then every remaining `\r`, becomes
-/// `\n`.
+/// `text` up to the first Ctrl-Z, where Tcl's `source` stops, and the rest.
+fn script(text: &str) -> (&str, Option<&str>) {
+    match text.split_once('\u{1a}') {
+        Some((script, rest)) => (script, Some(rest)),
+        None => (text, None),
+    }
+}
+
+/// `text` read like Tcl's `source` (the same as `format`): up to a Ctrl-Z, and
+/// every `\r\n`, then every remaining `\r`, becomes `\n`.
 ///
-/// This deliberately does not call `plume_syntax::normalize_line_endings`,
+/// This deliberately does not call `plume_syntax::as_sourced`,
 /// which `format` uses: it is an independent oracle, so a bug there shows
 /// up as a skeleton mismatch here.
 fn normalize(text: &str) -> String {
+    let (text, _) = script(text);
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
 

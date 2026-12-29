@@ -103,6 +103,42 @@ fn unchanged_file() {
     assert_eq!(stderr(&o), "0 files reformatted, 1 file left unchanged.\n");
 }
 
+/// The output, the files and the errors are those of one thread, in order.
+#[test]
+fn any_number_of_threads_formats_the_same() {
+    let names: Vec<String> = (0..40).map(|i| format!("f{i:02}.tcl")).collect();
+    let files: Vec<(&str, &[u8])> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let text: &[u8] = match i % 4 {
+                0 => b"set  x   1\n",
+                1 => b"set x 1\n",
+                2 => b"set x {\n",
+                _ => b"set x \xff\n",
+            };
+            (name.as_str(), text)
+        })
+        .collect();
+    let of = |jobs: &str| {
+        let dir = setup(&files);
+        let diff = run(dir.path(), &["format", "--check", "--diff", "--jobs", jobs]);
+        let write = run(dir.path(), &["format", "--jobs", jobs]);
+        let texts: Vec<Vec<u8>> = names
+            .iter()
+            .map(|name| fs::read(dir.path().join(name)).unwrap())
+            .collect();
+        (stdout(&diff), stderr(&diff), stderr(&write), texts)
+    };
+    let one = of("1");
+    assert_eq!(one.0.matches("would reformat").count(), 10);
+    assert!(
+        one.2
+            .contains("10 files reformatted, 10 files left unchanged, 20 files failed.")
+    );
+    assert_eq!(of("8"), one);
+}
+
 #[test]
 fn check_mode() {
     let d = setup(&[("a.tcl", b"set  x 1\n"), ("b.tcl", b"set x 1\n")]);
@@ -241,4 +277,123 @@ fn walks_directories() {
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     assert_eq!(read(d.path(), "d/a.tcl"), b"set x 1\n");
     assert_eq!(read(d.path(), "d/b.txt"), b"set  x 1\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_that_a_walk_found_is_left_out() {
+    use std::os::unix::fs::symlink;
+    let d = setup(&[
+        ("out/victim.tcl", b"set  x 1\n"),
+        ("proj/own.tcl", b"set  y 2\n"),
+    ]);
+    let proj = d.path().join("proj");
+    symlink("../out/victim.tcl", proj.join("link.tcl")).unwrap();
+    symlink("own.tcl", proj.join("a.tcl")).unwrap();
+
+    let o = run(&proj, &["format", "--check", "."]);
+    assert_eq!(stdout(&o), "would reformat ./own.tcl\n");
+    let o = run(&proj, &["format", "."]);
+    assert_eq!(stderr(&o), "1 file reformatted, 0 files left unchanged.\n");
+    assert_eq!(read(d.path(), "out/victim.tcl"), b"set  x 1\n");
+    assert_eq!(read(&proj, "own.tcl"), b"set y 2\n");
+
+    // One that is named is written through, and stays a link.
+    let o = run(&proj, &["format", "link.tcl"]);
+    assert_eq!(stderr(&o), "1 file reformatted, 0 files left unchanged.\n");
+    assert_eq!(read(d.path(), "out/victim.tcl"), b"set x 1\n");
+    assert!(proj.join("link.tcl").is_symlink());
+}
+
+/// `plume format big.tcl` in `dir`, where no file may grow over 32 or 64 KiB
+/// (the unit is the shell's), which stands for a full disk or a quota. The
+/// write is an error, or kills plume if `killed`.
+#[cfg(unix)]
+fn format_with_little_room(dir: &Path, killed: bool) -> Output {
+    let home = tempfile::tempdir().unwrap();
+    let trap = if killed { "" } else { "trap '' XFSZ; " };
+    Command::new("/bin/sh")
+        .arg("-c")
+        .arg(format!("{trap}ulimit -f 64; exec \"$0\" format big.tcl"))
+        .arg(env!("CARGO_BIN_EXE_plume"))
+        .current_dir(dir)
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("HOME", home.path())
+        .env("PATH", "")
+        .output()
+        .unwrap()
+}
+
+/// A file that can't be written whole keeps its text, and after an error
+/// nothing is left beside it.
+#[cfg(unix)]
+#[test]
+fn an_interrupted_write_keeps_the_source() {
+    let source = "set  x 1\n".repeat(20_000);
+    let d = setup(&[("d/big.tcl", source.as_bytes())]);
+    let dir = d.path().join("d");
+    let is_whole = || read(&dir, "big.tcl") == source.as_bytes();
+
+    let o = format_with_little_room(&dir, false);
+    assert_eq!(o.status.code(), Some(2), "{o:?}");
+    assert!(stderr(&o).contains("big.tcl: "), "{o:?}");
+    assert!(is_whole());
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+    // Written over, since it has another name.
+    fs::hard_link(dir.join("big.tcl"), d.path().join("other.tcl")).unwrap();
+    let o = format_with_little_room(&dir, false);
+    assert_eq!(o.status.code(), Some(2), "{o:?}");
+    assert!(is_whole());
+    fs::remove_file(d.path().join("other.tcl")).unwrap();
+
+    let o = format_with_little_room(&dir, true);
+    assert_eq!(o.status.code(), None, "{o:?}");
+    assert!(is_whole());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_formatted_file_keeps_its_mode_and_its_names() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let d = setup(&[("a.tcl", b"set  x 1\n"), ("b.tcl", b"set  x 1\n")]);
+    let at = |name: &str| d.path().join(name);
+    let meta = |name: &str| fs::metadata(at(name)).unwrap();
+    fs::set_permissions(at("a.tcl"), fs::Permissions::from_mode(0o750)).unwrap();
+    fs::hard_link(at("b.tcl"), at("other")).unwrap();
+    let o = run(d.path(), &["format", "."]);
+    assert_eq!(o.status.code(), Some(0), "{o:?}");
+    assert_eq!(meta("a.tcl").mode() & 0o7777, 0o750);
+    assert_eq!(read(d.path(), "a.tcl"), b"set x 1\n");
+    assert_eq!(read(d.path(), "other"), b"set x 1\n");
+    assert_eq!(meta("b.tcl").ino(), meta("other").ino());
+}
+
+/// A directory that takes no new file: the file in it is written over. One
+/// that can't be written itself is an error, as it always was.
+#[cfg(unix)]
+#[test]
+fn what_the_modes_allow_is_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let d = setup(&[("d/a.tcl", b"set  x 1\n"), ("read-only.tcl", b"set  x 1\n")]);
+    let dir = d.path().join("d");
+    mode(&dir, 0o555);
+    let o = run(d.path(), &["format", "d"]);
+    mode(&dir, 0o755);
+    assert_eq!(o.status.code(), Some(0), "{o:?}");
+    assert_eq!(read(&dir, "a.tcl"), b"set x 1\n");
+
+    let file = d.path().join("read-only.tcl");
+    mode(&file, 0o444);
+    // Root writes to it all the same.
+    if fs::File::options().write(true).open(&file).is_ok() {
+        return;
+    }
+    let o = run(d.path(), &["format", "read-only.tcl"]);
+    assert_eq!(o.status.code(), Some(2), "{o:?}");
+    assert!(stderr(&o).contains("read-only.tcl: "), "{o:?}");
+    assert_eq!(read(d.path(), "read-only.tcl"), b"set  x 1\n");
 }

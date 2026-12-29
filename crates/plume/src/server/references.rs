@@ -18,7 +18,7 @@ use plume_analysis::{
     analyze, parse_source,
 };
 use plume_signatures::Registry;
-use plume_syntax::{TextRange, TextSize, normalize_line_endings, split_bom};
+use plume_syntax::{TextRange, TextSize, as_sourced, split_bom};
 
 use super::diagnostics::{offset, position};
 use super::navigation::Indexed;
@@ -169,7 +169,7 @@ impl Server<'_> {
         let path = file_path(uri.as_str())?;
         let raw = self.cache.text(&path)?;
         let registry = Arc::clone(self.cache.registry(&path)?);
-        let text = normalize_line_endings(split_bom(raw).1).into_owned();
+        let text = as_sourced(split_bom(raw).1).into_owned();
         Some(Source {
             uri: uri.clone(),
             path: Some(path),

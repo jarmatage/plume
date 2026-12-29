@@ -13,17 +13,8 @@ use crate::context::Ctx;
 const RULE: &str = "brace-in-comment";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    let bodies: Vec<SyntaxNode> = cx
-        .root
-        .descendants()
-        .filter(|n| {
-            n.kind() == SyntaxKind::SCRIPT
-                && n.parent()
-                    .is_some_and(|w| w.kind() == SyntaxKind::BRACED_WORD)
-        })
-        .collect();
-    for body in bodies {
-        for block in comment_blocks(&body) {
+    for body in &cx.tokens().commented {
+        for block in comment_blocks(body) {
             if block.iter().map(|c| balance(c.text())).sum::<i64>() == 0 {
                 continue;
             }

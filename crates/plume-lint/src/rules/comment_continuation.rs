@@ -7,25 +7,20 @@
 //! neither is reported. Nor is the way a script run by `sh` starts `tclsh`: a
 //! comment of the file's leading comment block that swallows an `exec` line.
 
-use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxToken, TextRange, TextSize};
+use plume_syntax::{SyntaxKind, SyntaxNode, TextRange, TextSize};
 
 use crate::context::Ctx;
 
 const RULE: &str = "comment-continuation";
 
 pub(crate) fn run(cx: &mut Ctx) {
-    let comments: Vec<_> = cx
-        .root
-        .descendants_with_tokens()
-        .filter_map(SyntaxElement::into_token)
-        .filter(|t| t.kind() == SyntaxKind::COMMENT)
-        .collect();
-    for comment in comments {
+    let leading_end = leading_block_end(&cx.root);
+    for comment in &cx.tokens().comments {
         let text = comment.text();
         let start = usize::from(comment.text_range().start());
         let line_start = cx.text[..start].rfind('\n').map_or(0, |n| n + 1);
         let column = width(&cx.text[line_start..start]);
-        let leading = in_leading_block(&comment);
+        let leading = comment.text_range().start() < leading_end;
         for (i, _) in text.match_indices('\n') {
             let before = &text[..i];
             let backslashes = before.len() - before.trim_end_matches('\\').len();
@@ -52,18 +47,16 @@ pub(crate) fn run(cx: &mut Ctx) {
     }
 }
 
-/// Whether only comments and blank lines come before `comment` in the file.
-fn in_leading_block(comment: &SyntaxToken) -> bool {
-    comment.parent().is_some_and(|p| p.parent().is_none())
-        && std::iter::successors(comment.prev_sibling_or_token(), |e| {
-            e.prev_sibling_or_token()
-        })
-        .all(|e| {
-            matches!(
+/// Where the file's leading comment block ends: at its first command or `;`.
+fn leading_block_end(root: &SyntaxNode) -> TextSize {
+    root.children_with_tokens()
+        .find(|e| {
+            !matches!(
                 e.kind(),
                 SyntaxKind::COMMENT | SyntaxKind::WHITESPACE | SyntaxKind::NEWLINE
             )
         })
+        .map_or(root.text_range().end(), |e| e.text_range().start())
 }
 
 /// Whether the line `content` is a command `exec`.

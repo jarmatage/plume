@@ -15,7 +15,7 @@ fn rejects_broken_outputs() {
     type Expected = fn(&Violation) -> bool;
     let skeleton: Expected = |v| matches!(v, Violation::Skeleton { .. });
     let line_break: Expected = |v| matches!(v, Violation::LineBreak { .. });
-    let rows: [(&str, &str, Expected); 9] = [
+    let rows: [(&str, &str, Expected); 10] = [
         ("set x {a  b}\n", "set x {a b}\n", skeleton),
         ("puts \"a  b\"\n", "puts \"a b\"\n", skeleton),
         // The braced word of a shadowed command is data, not an expression.
@@ -29,6 +29,7 @@ fn rejects_broken_outputs() {
         ("expr {max(1,  a  b)}\n", "expr {max(1, a b)}\n", skeleton),
         ("cmd a \\\n b\n", "cmd a b\n", line_break),
         ("set x 1\nset y 2\n", "set x 1; set y 2\n", line_break),
+        ("if 1 {\n}\n", "if 1 { }\n", line_break),
         ("set  x 1\n", "set  x 1\n", |v| {
             *v == Violation::NotIdempotent { line: 1 }
         }),
@@ -91,8 +92,15 @@ fn meaning_reports_what_an_output_changed() {
     let skeleton: Expected = |v| matches!(v, Violation::Skeleton { .. });
     let bom: Expected = |v| *v == Violation::Bom;
     let endings: Expected = |v| *v == Violation::LineEndings;
-    let rows: [(&str, &str, Expected); 10] = [
+    let rows: [(&str, &str, Expected); 13] = [
         ("set x {a  b}\n", "set x {a b}\n", skeleton),
+        ("while 1 { }\n", "while 1 {}\n", skeleton),
+        ("while 1 {}\n", "while 1 {\n}\n", skeleton),
+        (
+            "oo::define C destructor {\n}\n",
+            "oo::define C destructor {}\n",
+            skeleton,
+        ),
         ("set x 1\n", "set x {\n", skeleton),
         ("set x 1\n", "set x 1\nset y 2\n", skeleton),
         ("# a  b\n", "# a b\n", skeleton),
@@ -116,6 +124,8 @@ fn meaning_reports_what_an_output_changed() {
         ("set  x 1\n", "set  x 1\n"),
         ("a\r\nb\n", "a\r\nb\r\n"),
         ("a\rb", "a\nb\n"),
+        ("if 1 {\n}\n", "if 1 { }\n"),
+        ("set x [ ]\n", "set x []\n"),
     ] {
         assert_eq!(meaning(input, output, &REGISTRY), Ok(()), "{input:?}");
     }

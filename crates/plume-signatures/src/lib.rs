@@ -29,4 +29,4 @@ pub use model::{
 pub use next::NextWord;
 pub use registry::Registry;
 pub use usage::Usage;
-pub use values::{LiteralError, literal_errors, math_arity};
+pub use values::{LiteralError, is_word, literal_errors, math_arity};

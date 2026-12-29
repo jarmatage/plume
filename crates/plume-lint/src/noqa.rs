@@ -13,6 +13,7 @@ use plume_syntax::{
     LineIndex, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize,
 };
 
+use crate::context::Tokens;
 use crate::rules::SYNTAX_ERROR;
 use crate::{Applicability, Diagnostic, Edit, Fix, LintOptions, lint_in};
 
@@ -36,7 +37,10 @@ impl Cover {
     fn covers(&self, rule: &str) -> bool {
         match self {
             Cover::All => true,
-            Cover::Rules(rules) => rules.iter().any(|r| r == rule),
+            // `misspelled-proc` was `unknown-command` in 0.1.0.
+            Cover::Rules(rules) => rules
+                .iter()
+                .any(|r| r == rule || (r == "unknown-command" && rule == "misspelled-proc")),
         }
     }
 }
@@ -50,24 +54,27 @@ pub(crate) struct Directives {
 }
 
 impl Directives {
-    /// The directives of the file `root` parses, and of the possible
+    /// The directives of a file with these `comments`, and of the possible
     /// scripts in it.
-    pub(crate) fn new(root: &SyntaxNode, possible: &[PossibleScript], text: &str) -> Directives {
+    pub(crate) fn new(
+        comments: &[SyntaxToken],
+        possible: &[PossibleScript],
+        text: &str,
+    ) -> Directives {
         let mut d = Directives {
             index: LineIndex::new(text),
             lines: HashMap::new(),
             file: None,
         };
-        // Each tree with where its text starts in the file.
-        let trees = std::iter::once((root, TextSize::from(0)))
-            .chain(possible.iter().map(|p| (&p.node, p.offset)));
-        let comments = trees.flat_map(|(tree, offset)| {
-            tree.descendants_with_tokens()
-                .filter_map(SyntaxElement::into_token)
-                .filter(|t| t.kind() == SyntaxKind::COMMENT)
-                .map(move |t| (t, offset))
+        // Each comment with where the text of its tree starts in the file.
+        let own = comments
+            .iter()
+            .map(|comment| (comment.clone(), TextSize::from(0)));
+        let of_possible = possible.iter().flat_map(|p| {
+            let comments = Tokens::of(&p.node, false).comments;
+            comments.into_iter().map(|comment| (comment, p.offset))
         });
-        for (comment, offset) in comments {
+        for (comment, offset) in own.chain(of_possible) {
             let text = comment.text();
             if let Some(cover) = file_directive(text) {
                 match &mut d.file {
@@ -93,17 +100,17 @@ impl Directives {
         d
     }
 
-    /// Whether a directive suppresses `d`. `syntax-error` is never
-    /// suppressed.
-    pub(crate) fn suppresses(&self, d: &Diagnostic) -> bool {
-        if d.rule == SYNTAX_ERROR {
+    /// Whether a directive suppresses a finding of `rule` at `range`.
+    /// `syntax-error` is never suppressed.
+    pub(crate) fn suppresses(&self, rule: &str, range: TextRange) -> bool {
+        if rule == SYNTAX_ERROR {
             return false;
         }
-        if self.file.as_ref().is_some_and(|f| f.covers(d.rule)) {
+        if self.file.as_ref().is_some_and(|f| f.covers(rule)) {
             return true;
         }
-        let line = self.index.line_col(d.range.start()).line;
-        self.lines.get(&line).is_some_and(|c| c.covers(d.rule))
+        let line = self.index.line_col(range.start()).line;
+        self.lines.get(&line).is_some_and(|c| c.covers(rule))
     }
 }
 

@@ -3053,3 +3053,175 @@ fn misspelled_globals() {
     let files = [("/w/a.tcl", run), ("/w/b.tcl", sub)];
     assert_eq!(ws_findings(&files, "/w/b.tcl", R), [] as [&str; 0]);
 }
+
+/// A misspelled variable in a proc that calls one of another file which
+/// reaches its caller: no visible file may set the name there.
+#[test]
+fn misspelled_variables_after_calls_that_reach() {
+    const R: &str = "unknown-variable";
+    const MAIN: &str = "source [file join [file dirname [info script]] b.tcl]\nproc p {clock_period} {set_up; puts $clock_perod}\n";
+    let main = |b: &str| ws_findings(&[("/w/a.tcl", MAIN), ("/w/b.tcl", b)], "/w/a.tcl", R);
+    for b in [
+        "proc set_up {} {uplevel 1 {set other 1}}\n",
+        "proc set_up {} {upvar 1 other x; set x 1}\n",
+        "proc set_up {} {uplevel 1 $::code}\n",
+        "proc set_up {} {uplevel 1 {set clock_perod2 1}}\n",
+    ] {
+        assert_eq!(
+            main(b),
+            ["2:37 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"],
+            "{b}"
+        );
+    }
+    for b in [
+        "proc set_up {} {uplevel 1 {set clock_perod 1}}\n",
+        "proc set_up {} {uplevel 1 set clock_perod 1}\n",
+        "proc set_up {} {uplevel 1 [list set clock_perod 1]}\n",
+        "proc set_up {} {uplevel 1 \"set clock_perod $::x\"}\n",
+        "proc set_up {} {uplevel 1 {foreach {x clock_perod} {1 2} {}}}\n",
+        "proc set_up {} {upvar 1 clock_perod x; set x 1}\n",
+        "proc set_up {} {upvar 1 clock_perod(a) x; set x 1}\n",
+        "proc set_up {} {::uplevel 1 {set clock_perod 1}}\n",
+        "proc set_up {} {tailcall set clock_perod 1}\n",
+        "proc set_up {} {my_loop x {uplevel 1 {set clock_perod 1}}}\n",
+        "proc set_up {} \"uplevel 1 {set clock_perod 1}\"\n",
+        "proc set_up {} {set_up2}\nproc set_up2 {} {uplevel 2 {set clock_perod 1}}\n",
+        "oo::class create C {method m {} {uplevel 1 {set clock_perod 1}}}\nproc set_up {} {uplevel 1 {}}\n",
+        // A global that the callee may link there.
+        "set clock_perod 1\nproc set_up {} {uplevel 1 $::code}\n",
+    ] {
+        assert_eq!(main(b), [] as [&str; 0], "{b}");
+    }
+}
+
+/// A stray `else` beside a file that may define commands, or defines it.
+#[test]
+fn stray_else_in_a_workspace() {
+    const MAIN: &str =
+        "source [file join [file dirname [info script]] b.tcl]\nif {$x} {puts a}\nelse {puts b}\n";
+    let main = |b: &str| {
+        ws_findings(
+            &[("/w/a.tcl", MAIN), ("/w/b.tcl", b)],
+            "/w/a.tcl",
+            "unknown-command",
+        )
+    };
+    for b in ["source $f\n", "load libx.so\n"] {
+        assert_eq!(
+            main(b),
+            [
+                "3:1 unknown command \"else\"; it must be on the line of the \"}\" that ends the \"if\" body"
+            ],
+            "{b}"
+        );
+    }
+    for b in [
+        "proc else {body} {}\n",
+        "proc unknown args {}\n",
+        "proc $name {} {}\n",
+    ] {
+        assert_eq!(main(b), [] as [&str; 0], "{b}");
+    }
+}
+
+/// A misspelled proc of a file that nothing links to this one: a proc counts by
+/// the name that a call from the global namespace gives it.
+#[test]
+fn misspelled_procs_of_files_that_are_not_seen() {
+    const R: &str = "misspelled-proc";
+    let main = |a: &str, b: &str| ws_findings(&[("/w/a.tcl", a), ("/w/b.tcl", b)], "/w/a.tcl", R);
+    let found = ["1:1 unknown command \"report_sumary\"; did you mean \"report_summary\"?"];
+    for b in [
+        "proc report_summary {} {}\n",
+        "proc ::report_summary {} {}\nsource $f\n",
+        "set x 1\nif {$x} {\n    proc report_summary {} {}\n}\n",
+        // Before the namespace, it is a global one.
+        "proc report_summary {} {}\nnamespace eval lib {}\n",
+    ] {
+        assert_eq!(main("report_sumary\n", b), found, "{b}");
+        assert_eq!(main("report_sumary\nsource $f\n", b), found, "{b}");
+    }
+    assert_eq!(
+        main("lib::report_sumary\n", "proc lib::report_summary {} {}\n"),
+        ["1:1 unknown command \"lib::report_sumary\"; did you mean \"lib::report_summary\"?"]
+    );
+    for (a, b) in [
+        // Another namespace, or one that plume doesn't know.
+        ("critcl::ccode\n", "proc x::code {} {}\n"),
+        ("critcl::ccode x\n", "proc code {} {}\n"),
+        ("report_sumary\n", "proc lib::report_summary {} {}\n"),
+        (
+            "report_sumary\n",
+            "namespace eval lib {proc report_summary {} {}}\n",
+        ),
+        (
+            "lib::report_sumary\n",
+            "namespace eval lib {proc report_summary {} {}}\n",
+        ),
+        ("lib::report_sumary\n", "proc report_summary {} {}\n"),
+        // The name is the tool's, or one of the project too.
+        (
+            "report_sumary\nreport_sumary\n",
+            "proc report_summary {} {}\n",
+        ),
+        (
+            "report_sumary\n",
+            "proc report_summary {} {}\nnamespace eval lib {proc report_sumary {} {}}\n",
+        ),
+        // No proc, or none that plume can name.
+        (
+            "report_sumary\n",
+            "proc $n {} {report_summary}\nset n report_summary\n",
+        ),
+        ("report_sumary\n", "# proc report_summary {} {}\n"),
+        // The project makes the command by other means.
+        (
+            "report_sumary\n",
+            "proc report_summary {} {}\ninterp alias {} report_sumary {} puts\n",
+        ),
+        (
+            "report_sumary new\n",
+            "proc report_summary {} {}\noo::class create report_sumary\n",
+        ),
+        (
+            "report_sumary\n",
+            "proc report_summary {} {}\nproc {report_sumary} {} {}\n",
+        ),
+        ("get_cell x\n", "proc get_cells {} {}\n"),
+        ("catch {report_sumary}\n", "proc report_summary {} {}\n"),
+        (
+            "proc unknown args {}\nreport_sumary\n",
+            "proc report_summary {} {}\n",
+        ),
+    ] {
+        assert_eq!(main(a, b), [] as [&str; 0], "{a}{b}");
+    }
+    // A file outside the workspace has no project.
+    let files = [("/w/b.tcl", "proc report_summary {} {}\n")];
+    let outside = [files[0], ("/ext/a.tcl", "report_sumary\n")];
+    assert_eq!(ws_findings(&outside, "/ext/a.tcl", R), [] as [&str; 0]);
+}
+
+/// A misspelled proc of another file; a name that a second file calls is a
+/// command of the tool.
+#[test]
+fn misspelled_procs_of_other_files() {
+    const R: &str = "misspelled-proc";
+    const LIB: &str = "proc report_summary {} {}\n";
+    const MAIN: &str =
+        "source [file join [file dirname [info script]] b.tcl]\nproc p {} {report_sumary}\n";
+    let main = |b: &str| ws_findings(&[("/w/a.tcl", MAIN), ("/w/b.tcl", b)], "/w/a.tcl", R);
+    let found = ["2:12 unknown command \"report_sumary\"; did you mean \"report_summary\"?"];
+    assert_eq!(main(LIB), found);
+    assert_eq!(main(&format!("{LIB}report_timing\n")), found);
+    assert_eq!(main(&format!("{LIB}source $f\n")), found);
+    for b in [
+        "proc report_other {} {}\n",
+        "proc report_summary {} {}\nreport_sumary\n",
+        "proc report_summary {} {report_sumary}\n",
+        "proc report_summary {} {}\nproc report_sumary {} {}\n",
+        "namespace eval lib {proc report_summary {} {}}\n",
+    ] {
+        assert_eq!(main(b), [] as [&str; 0], "{b}");
+    }
+}

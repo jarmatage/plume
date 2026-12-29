@@ -1,24 +1,28 @@
-use std::collections::BTreeMap;
+use std::borrow::Borrow;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use plume_analysis::{FileContext, Workspace, normalize_path};
+use plume_analysis::{Analyzed, FileContext, Workspace, normalize_path};
 use plume_config::suggest;
-use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, RULES, RuleSet, rule};
+use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, Quiet, RULES, RuleSet, rule};
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, first_line_ending, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, as_sourced, first_line_ending, split_bom};
 
 use crate::cache::Store;
 use crate::files::collect_named;
 use crate::fix::{FixArgs, fix_sources};
 use crate::format::unified_diff;
 use crate::input::{InputArgs, Inputs, read_stdin, resolve_inputs, stdin_left_out};
-use crate::output::{Finding, FixEdit, JsonFix, OutputFormat, render_json, render_text};
+use crate::output::{
+    Excerpt, Finding, FixEdit, JsonFix, OutputFormat, QuietPlace, render, render_quiet,
+};
 use crate::settings::Session;
 use crate::workers;
 use crate::workspace::{Building, Layout, build_workspace};
+use crate::write::write_source;
 use crate::{report, report_error, report_warning};
 
 /// `--mode`, `--select` and `--ignore`: when given, they replace the
@@ -127,6 +131,8 @@ pub struct How {
     /// Neither read nor write the cache of summaries.
     pub no_cache: bool,
     pub fix: Option<FixArgs>,
+    /// Print where a rule stayed quiet, and why.
+    pub explain_quiet: bool,
 }
 
 /// Run `plume check`; returns the process exit code.
@@ -147,6 +153,10 @@ pub fn run_check(
         )
     });
     let read = || {
+        let lines = matches!(format, OutputFormat::Text | OutputFormat::Concise);
+        if how.explain_quiet && !lines {
+            return Err("--explain-quiet needs --format text or concise".to_owned());
+        }
         cli_rules?;
         let inputs = resolve_inputs(paths, input)?;
         let mut session = Session::new(input)?;
@@ -166,6 +176,7 @@ pub fn run_check(
         mut overlays,
         standalone,
         stdin,
+        links,
     } = read_sources(inputs, input.force_exclude, &mut session);
     // Stdin that is left out has nothing to find, and `--fix` copies it.
     let copied = if left_out {
@@ -179,7 +190,7 @@ pub fn run_check(
     let mut workspace = build(&sources, &mut session, &overlays);
     let mut fixed = Applied::default();
     if let Some(args) = fix {
-        let changes = fix_sources(
+        let mut changes = fix_sources(
             &mut session,
             rule_args,
             &sources,
@@ -188,6 +199,8 @@ pub fn run_check(
             &mut errors,
             jobs,
         );
+        // A link may lead out of the project.
+        changes.retain(|(at, _)| !links.contains(&sources[*at].1));
         if args.diff {
             return finish(&diff_of(&sources, &changes), &errors, 0);
         }
@@ -203,14 +216,19 @@ pub fn run_check(
             workspace = build(&sources, &mut session, &overlays);
         }
     }
-    let mut findings = check_sources(
+    let (mut findings, mut quiet) = check_sources(
         &mut session,
         rule_args,
         &sources,
         workspace.as_ref(),
         &mut errors,
         jobs,
+        Shown {
+            excerpts: format == OutputFormat::Text,
+            quiet: how.explain_quiet,
+        },
     );
+    quiet.sort_by(|a, b| (&a.path, a.start).cmp(&(&b.path, b.start)));
     findings.sort_by(|a, b| (&a.path, a.start, a.end).cmp(&(&b.path, b.start, b.end)));
     // 2 for an error, which wins; else 1 for findings; else 0.
     let code = if errors.is_empty() {
@@ -218,12 +236,7 @@ pub fn run_check(
     } else {
         2
     };
-    let out = match format {
-        OutputFormat::Json => render_json(&findings),
-        // Don't claim success when a file could not be read.
-        OutputFormat::Text if findings.is_empty() && !errors.is_empty() => String::new(),
-        OutputFormat::Text => render_text(&findings),
-    };
+    let out = printed(format, &findings, &quiet, code, session.cwd());
     // With `--fix -`, stdout is the fixed text, whatever it is.
     let text = sources.first().map(|(_, _, bytes)| bytes);
     let code = match text.or(copied.as_ref()) {
@@ -233,16 +246,27 @@ pub fn run_check(
         }
         _ => finish(out.as_bytes(), &errors, code),
     };
-    if fixed.problems > 0 {
-        report(&format!(
-            "Fixed {} problem{} in {} file{}.",
-            fixed.problems,
-            if fixed.problems == 1 { "" } else { "s" },
-            fixed.files,
-            if fixed.files == 1 { "" } else { "s" }
-        ));
-    }
+    fixed.report();
     code
+}
+
+/// What a run that ends with `code` prints.
+fn printed(
+    format: OutputFormat,
+    findings: &[Finding],
+    quiet: &[QuietPlace],
+    code: i32,
+    cwd: &Path,
+) -> String {
+    let mut out = match format {
+        // Don't claim success when a file could not be read.
+        OutputFormat::Text | OutputFormat::Concise if findings.is_empty() && code == 2 => {
+            String::new()
+        }
+        _ => render(format, findings, cwd),
+    };
+    out.push_str(&render_quiet(quiet));
+    out
 }
 
 /// What a run reads before it checks anything.
@@ -258,6 +282,8 @@ struct Read {
     standalone: bool,
     /// The source is stdin.
     stdin: bool,
+    /// The sources that are links a walk found, which aren't fixed.
+    links: HashSet<PathBuf>,
 }
 
 /// Reads the sources of `inputs`.
@@ -290,6 +316,7 @@ fn read_sources(inputs: Inputs, force_exclude: bool, session: &mut Session) -> R
         Inputs::Paths(paths) => {
             let walk = collect_named(&paths, force_exclude, session);
             read.errors = walk.errors;
+            read.links = walk.links;
             for file in &walk.files {
                 match std::fs::read(file) {
                     Ok(b) => read
@@ -342,6 +369,21 @@ struct Applied {
     files: usize,
 }
 
+impl Applied {
+    /// Says on stderr what was fixed, if anything was.
+    fn report(&self) {
+        if self.problems > 0 {
+            report(&format!(
+                "Fixed {} problem{} in {} file{}.",
+                self.problems,
+                if self.problems == 1 { "" } else { "s" },
+                self.files,
+                if self.files == 1 { "" } else { "s" }
+            ));
+        }
+    }
+}
+
 /// Puts the new texts in place: into `sources`, and into their files unless
 /// stdin is the source. A file that can't be written keeps its text, and the
 /// error is added to `errors`.
@@ -354,7 +396,7 @@ fn apply(
     let mut applied = Applied::default();
     for (at, fixed) in changes {
         let (display, path, bytes) = &mut sources[at];
-        if !stdin && let Err(e) = std::fs::write(path, &fixed.text) {
+        if !stdin && let Err(e) = write_source(path, &fixed.text) {
             errors.push(format!("{display}: {e}"));
             continue;
         }
@@ -365,10 +407,19 @@ fn apply(
     applied
 }
 
-/// What `lint_in` found in one source, with what turns its offsets into
+/// What of each source is printed besides its findings.
+#[derive(Clone, Copy)]
+struct Shown {
+    /// The source lines of the findings.
+    excerpts: bool,
+    /// Where a rule stayed quiet.
+    quiet: bool,
+}
+
+/// What `lint_analyzed` found in one source, with what turns its offsets into
 /// positions.
 pub struct Linted {
-    /// The findings, in `lint_in`'s order.
+    /// The findings, in `lint_analyzed`'s order.
     pub diagnostics: Vec<Diagnostic>,
     /// The line index of the text the offsets are in: the source without
     /// its BOM, its line endings read as Tcl reads them.
@@ -419,6 +470,37 @@ pub fn prepare(session: &mut Session, rule_args: &RuleArgs, path: &Path) -> Resu
 
 /// Lints `text` with `setup` and what the file sees of the workspace.
 pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
+    let read = |text: &str| (Analyzed::new(text, &setup.registry), context);
+    lint(setup, text, read, false).0
+}
+
+/// The analysis of the checked file at `path`, whose text is `text` (without a
+/// BOM, its line endings normalized), and what it sees of `workspace`. It is
+/// analyzed once if it stands alone there, since the build then left it, and
+/// parsed once if the build kept its parse.
+pub fn read_for_lint(
+    workspace: Option<&Workspace>,
+    path: &Path,
+    registry: &Registry,
+    text: &str,
+) -> (Analyzed, FileContext) {
+    let Some(workspace) = workspace else {
+        return (Analyzed::new(text, registry), FileContext::standalone());
+    };
+    let file = workspace.analyzed(path, text, registry);
+    let context = workspace.context_of(path, &file);
+    (file, context)
+}
+
+/// Lints `text` with `setup`, and with the analysis and the context that
+/// `read` gives of the text as plume reads it; if `explain`, also where a rule
+/// stayed quiet.
+fn lint<C: Borrow<FileContext>>(
+    setup: &Setup,
+    text: &str,
+    read: impl FnOnce(&str) -> (Analyzed, C),
+    explain: bool,
+) -> (Linted, Vec<Quiet>) {
     let Setup { registry, options } = setup;
     // Tcl ignores a leading UTF-8 BOM, and editors don't count it as a column.
     let (bom, text) = split_bom(text);
@@ -426,10 +508,18 @@ pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
     // Line endings are read like Tcl's `source` and `plume format` read
     // them, so a lone `\r` ends a command and positions count it as a
     // line ending.
-    let text = normalize_line_endings(text);
+    let text = as_sourced(text);
     let index = LineIndex::new(&text);
-    let diagnostics = plume_lint::lint_in(&text, registry, options, context);
-    Linted {
+    let (file, context) = read(&text);
+    let context = context.borrow();
+    let (diagnostics, quiet) = if explain {
+        let explained = plume_lint::explain_analyzed(&text, &file, registry, options, context);
+        (explained.findings, explained.quiet)
+    } else {
+        let findings = plume_lint::lint_analyzed(&text, &file, registry, options, context);
+        (findings, Vec::new())
+    };
+    let linted = Linted {
         diagnostics,
         index,
         bom,
@@ -437,7 +527,8 @@ pub fn lint_text(setup: &Setup, text: &str, context: &FileContext) -> Linted {
         text: text.into_owned(),
         registry: Arc::clone(registry),
         options: options.clone(),
-    }
+    };
+    (linted, quiet)
 }
 
 /// Lints `text` as the file at `path` (relative to the session's cwd or
@@ -455,8 +546,8 @@ pub fn lint_source(
 }
 
 /// The findings of every source, linted on `jobs` threads, in the order of
-/// the sources; the errors their settings give are added to `errors`, once
-/// each, in that order too.
+/// the sources, and the places where a rule stayed quiet, as `shown` asks; the
+/// errors their settings give are added to `errors`, once each, in that order too.
 fn check_sources(
     session: &mut Session,
     rule_args: &RuleArgs,
@@ -464,7 +555,8 @@ fn check_sources(
     workspace: Option<&Workspace>,
     errors: &mut Vec<String>,
     jobs: Option<NonZeroUsize>,
-) -> Vec<Finding> {
+    shown: Shown,
+) -> (Vec<Finding>, Vec<QuietPlace>) {
     // Settings and registries are resolved here: the session stays on this
     // thread.
     let mut files = Vec::new();
@@ -484,22 +576,41 @@ fn check_sources(
     }
     let findings = workers::run(jobs, &weights, |at| {
         let (setup, display, path, bytes) = &files[at];
-        let context = workspace.map_or_else(FileContext::standalone, |w| w.context(path));
-        check_source(setup, display, bytes, &context)
+        check_source(setup, display, path, bytes, workspace, shown)
     });
-    findings.into_iter().flatten().collect()
+    let (findings, quiet): (Vec<_>, Vec<_>) = findings.into_iter().unzip();
+    (
+        findings.into_iter().flatten().collect(),
+        quiet.into_iter().flatten().collect(),
+    )
 }
 
-/// The findings of one source.
-fn check_source(setup: &Setup, display: &str, bytes: &[u8], context: &FileContext) -> Vec<Finding> {
+/// The findings of one source, and the places where a rule stayed quiet.
+fn check_source(
+    setup: &Setup,
+    display: &str,
+    path: &Path,
+    bytes: &[u8],
+    workspace: Option<&Workspace>,
+    shown: Shown,
+) -> (Vec<Finding>, Vec<QuietPlace>) {
     let text = String::from_utf8_lossy(bytes);
-    let linted = lint_text(setup, &text, context);
+    let read = |text: &str| read_for_lint(workspace, path, &setup.registry, text);
+    let (linted, quiet) = lint(setup, &text, read, shown.quiet);
     let index = &linted.index;
     let pos = |offset| {
         let p = index.line_col(offset);
         (p.line + 1, p.col + 1)
     };
-    linted
+    let quiet = quiet.into_iter().map(|q| QuietPlace {
+        path: display.to_owned(),
+        start: pos(q.range.start()),
+        rule: q.rule,
+        message: q.message,
+        reason: q.reason,
+    });
+    let quiet = quiet.collect();
+    let findings = linted
         .diagnostics
         .into_iter()
         .map(|d| Finding {
@@ -508,6 +619,7 @@ fn check_source(setup: &Setup, display: &str, bytes: &[u8], context: &FileContex
             end: pos(d.range.end()),
             rule: d.rule,
             severity: d.severity,
+            excerpt: shown.excerpts.then(|| Excerpt::new(index, d.range)),
             message: d.message,
             fix: d.fix.map(|f| JsonFix {
                 message: f.message,
@@ -523,5 +635,6 @@ fn check_source(setup: &Setup, display: &str, bytes: &[u8], context: &FileContex
                     .collect(),
             }),
         })
-        .collect()
+        .collect();
+    (findings, quiet)
 }

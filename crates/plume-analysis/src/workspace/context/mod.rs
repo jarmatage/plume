@@ -31,7 +31,8 @@ use crate::commands::Stop;
 use crate::model::{FileModel, Param};
 use crate::names::{namespace_of, tail};
 use crate::shadow::Parsed;
-use crate::summary::{Require, SourceTarget, summarize_with};
+use crate::summary::{FileSummary, Require, SourceTarget, summarize_with};
+use crate::workspace::ProjectProcs;
 use crate::workspace::graph::{EdgeKind, FileId, Graph, MissingPackage, MissingSource};
 use crate::workspace::packages::Found;
 
@@ -196,6 +197,11 @@ pub struct FileContext {
     own: Option<FileId>,
     tables: Arc<Tables>,
     globals: GlobalView,
+    /// What the visible files define, whether or not that is all there is.
+    defined: Arc<BTreeSet<String>>,
+    /// The global that Tcl sets before it runs the file: `dir` for a
+    /// `pkgIndex.tcl`.
+    provided: Option<&'static str>,
     /// The visible files that define each global or namespace variable, by
     /// tail.
     definers: Arc<HashMap<String, Vec<FileId>>>,
@@ -206,6 +212,8 @@ pub struct FileContext {
     retyped: BTreeSet<String>,
     /// [`FileContext::computes_command_names`].
     computes_command_names: bool,
+    /// The procs of the files of its project, seen or not.
+    project_procs: Arc<ProjectProcs>,
 }
 
 /// What is known of the global and namespace variables.
@@ -247,10 +255,13 @@ impl FileContext {
             own: None,
             tables: Arc::default(),
             globals: GlobalView::Unasked,
+            defined: Arc::default(),
+            provided: None,
             definers: Arc::default(),
             readers: Arc::default(),
             retyped: BTreeSet::new(),
             computes_command_names: false,
+            project_procs: Arc::default(),
         }
     }
 
@@ -280,6 +291,27 @@ impl FileContext {
         }
     }
 
+    /// This context in a project whose files define `procs`.
+    pub(super) fn with_project_procs(mut self, procs: Arc<ProjectProcs>) -> FileContext {
+        self.project_procs = procs;
+        self
+    }
+
+    /// Whether some file of the project, seen or not, defines a proc under
+    /// the name `name`, as a call from the global namespace writes it: a
+    /// relative name after a `namespace eval` doesn't count.
+    #[must_use]
+    pub fn is_project_proc(&self, name: &str) -> bool {
+        self.project_procs.has(name)
+    }
+
+    /// Whether some file of the project, seen or not, may define a command whose
+    /// name ends in `tail`, in any namespace.
+    #[must_use]
+    pub fn has_project_tail(&self, tail: &str) -> bool {
+        self.project_procs.has_tail(tail)
+    }
+
     /// Whether the bundled command `name` (without a leading `::`) may be a
     /// proc here though no visible file defines one: a file of the workspace
     /// does, and the file sees code plume can't read, which may have loaded
@@ -304,6 +336,14 @@ impl FileContext {
     #[must_use]
     pub fn linked_from_callers(&self, name: &str) -> bool {
         self.tables.linked_from_callers.contains(name)
+    }
+
+    /// Whether a visible file may set or link the variable `name` in a
+    /// caller's frame under that name: an `uplevel`, `upvar` or `tailcall` in
+    /// it has the word. A name put together at run time isn't seen.
+    #[must_use]
+    pub fn may_be_set_in_callers(&self, name: &str) -> bool {
+        self.tables.words_for_callers.contains(name)
     }
 
     /// Whether a visible file may give the bundled ensemble `name` (without
@@ -373,6 +413,20 @@ impl FileContext {
             || t.names.objects.contains_key(tail)
     }
 
+    /// Whether a visible file has a proc with the tail `name`.
+    #[must_use]
+    pub fn has_proc(&self, name: &str) -> bool {
+        self.tables.names.procs.contains_key(name)
+    }
+
+    /// Whether another visible file calls a command with the tail `name` that
+    /// no visible file has a proc for.
+    #[must_use]
+    pub fn called_elsewhere(&self, name: &str) -> bool {
+        let file = self.tables.unknown_calls.get(name);
+        file.is_some_and(|&file| file.is_none() || file != self.own)
+    }
+
     /// Whether the global or namespace variable `qualified` (`::v`,
     /// `::ns::v`) is defined somewhere visible; `None` when that can't be
     /// known.
@@ -387,6 +441,14 @@ impl FileContext {
                 || globals.defined.contains(&format!("?::{tail}"))
                 || (namespace_of(qualified) == "::" && globals.env_reads.contains(tail)),
         )
+    }
+
+    /// Whether a visible file, or Tcl for a `pkgIndex.tcl`, defines the
+    /// global or namespace variable `qualified`. It holds whether or not
+    /// [`FileContext::global_defined`] can be known.
+    #[must_use]
+    pub fn global_seen(&self, qualified: &str) -> bool {
+        self.defined.contains(qualified) || self.provided == Some(qualified)
     }
 
     /// The visible class a command word `name` in `namespace` names, with
@@ -531,6 +593,21 @@ impl FileContext {
     }
 }
 
+/// The context of file `id` of `graph`, which stands alone and has no summary
+/// there, given its summary: what [`file_context`] would give had the build
+/// made it.
+pub(crate) fn context_of_one(
+    graph: &Graph,
+    packages: &[BTreeSet<String>],
+    cache: &LoadCache,
+    id: FileId,
+    summary: FileSummary,
+) -> FileContext {
+    let alone = Graph::of_one(graph.files[id].path.clone(), summary);
+    let cache = cache.of_one(graph, &alone);
+    file_context(&alone, &packages[id..=id], &cache, 0)
+}
+
 /// The context of file `id` of `graph`; `packages` are each file's
 /// packages, and `cache` the workspace's [`LoadCache`].
 pub(crate) fn file_context(
@@ -608,10 +685,16 @@ pub(crate) fn file_context(
         own: Some(id),
         tables: Arc::clone(&seen.tables),
         globals,
+        defined: Arc::clone(&seen.defined),
+        provided: path
+            .file_name()
+            .is_some_and(|n| n == "pkgIndex.tcl")
+            .then_some("::dir"),
         definers: Arc::clone(&seen.definers),
         readers: Arc::clone(&seen.readers),
         retyped,
         computes_command_names: another(&seen.computing),
+        project_procs: Arc::default(),
     }
 }
 

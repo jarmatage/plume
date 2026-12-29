@@ -32,6 +32,8 @@ pub struct Registry {
     commands: HashMap<String, CommandSig>,
     /// The names the bundled data describes, whatever replaced them since.
     bundled: HashSet<String>,
+    /// The namespaces of those names, by the last part.
+    bundled_namespaces: HashMap<String, Vec<String>>,
     /// Whether `if` marks no arm as never run
     /// ([`Registry::reading_never_run`]).
     reads_never_run: bool,
@@ -59,6 +61,11 @@ impl Registry {
             }
         }
         r.bundled = r.commands.keys().cloned().collect();
+        for name in &r.bundled {
+            let (namespace, tail) = name.rsplit_once("::").unwrap_or(("", name));
+            let namespaces = r.bundled_namespaces.entry(tail.to_owned()).or_default();
+            namespaces.push(namespace.to_owned());
+        }
         r
     }
 
@@ -121,6 +128,13 @@ impl Registry {
     pub fn is_bundled(&self, name: &str) -> bool {
         self.bundled
             .contains(name.strip_prefix("::").unwrap_or(name))
+    }
+
+    /// The namespaces with a bundled command called `tail`, the global one as
+    /// an empty name: `msgcat` for `mcset`.
+    #[must_use]
+    pub fn bundled_namespaces(&self, tail: &str) -> &[String] {
+        self.bundled_namespaces.get(tail).map_or(&[], Vec::as_slice)
     }
 
     /// The names of the bundled commands ([`Registry::is_bundled`]), in no

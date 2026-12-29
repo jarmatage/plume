@@ -5,10 +5,14 @@ use plume_analysis::{CommandId, FileModel, VarEvent, VarEventKind};
 use plume_signatures::{ArgType, Role};
 use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxNode, TextSize, split_list};
 
+/// The commands that run a script, or compute an expression, at most once each
+/// time they run. Any other may be a loop, a tool's too.
+const RUN_ONCE: &[&str] = &["catch", "eval", "expr", "if", "switch", "try"];
+
 /// The order commands run in, as far as it decides whether a definer runs
 /// before a read.
-pub(super) struct Flow<'a> {
-    pub(super) model: &'a FileModel,
+pub(crate) struct Flow<'a> {
+    pub(crate) model: &'a FileModel,
 }
 
 impl Flow<'_> {
@@ -22,7 +26,7 @@ impl Flow<'_> {
     ///   [runs before](Flow::runs_before) the read;
     /// - a `regexp` match variable read where the match must have
     ///   succeeded ([`Flow::guards`]).
-    pub(super) fn dominates(&self, d: &VarEvent, r: &VarEvent) -> bool {
+    pub(crate) fn dominates(&self, d: &VarEvent, r: &VarEvent) -> bool {
         match d.kind {
             VarEventKind::Param => true,
             _ if self.loop_variable(d, r) || self.switch_variable(d, r) => true,
@@ -34,65 +38,52 @@ impl Flow<'_> {
         }
     }
 
-    /// Whether read `r` is in a script whose errors are caught: a `catch`'s,
-    /// or the body of a `try` with an `on error` or `trap` handler.
-    pub(super) fn caught(&self, r: &VarEvent) -> bool {
-        self.model
-            .commands
-            .get(r.command)
-            .is_some_and(|rc| self.caught_in(&rc.chain, r.range.start()))
+    /// Whether `offset` is in a script that command `id` runs.
+    pub(crate) fn runs_script_at(&self, id: CommandId, offset: TextSize) -> bool {
+        let role = self.word_at(id, offset).and_then(|i| self.role(id, i));
+        matches!(
+            role,
+            Some(
+                Role::Arg(ArgType::Script(_) | ArgType::SwitchArms)
+                    | Role::OptionValue(ArgType::Script(_))
+            )
+        )
     }
 
-    /// Whether the errors of command `id` are caught as those of a read are,
-    /// also by a command outside the script that a `namespace eval`,
-    /// `uplevel` or the like around `id` runs.
-    pub(super) fn caught_command(&self, id: CommandId) -> bool {
-        self.model
-            .commands
-            .get(id)
-            .is_some_and(|c| self.caught_in(&c.run_chain, c.node.text_range().start()))
-    }
-
-    /// Whether a command of `chain`, the last one aside, catches the errors
-    /// of what is at `offset`.
-    fn caught_in(&self, chain: &[CommandId], offset: TextSize) -> bool {
-        chain[..chain.len().saturating_sub(1)].iter().any(|&c| {
-            let Some(i) = self.word_at(c, offset) else {
-                return false;
-            };
-            if !matches!(self.role(c, i), Some(Role::Arg(ArgType::Script(_)))) {
-                return false;
-            }
-            let shapes = &self.model.commands[c].shapes;
-            let literal = |k: usize| shapes.get(k).and_then(|s| s.literal.as_deref());
-            match self.path(c) {
-                [p] if p == "catch" => true,
-                [p] if p == "try" => {
-                    i == 1
-                        && (2..shapes.len()).any(|k| {
-                            literal(k) == Some("trap")
-                                || (literal(k) == Some("on")
-                                    && matches!(literal(k + 1), Some("error" | "1")))
-                        })
-                }
-                _ => false,
-            }
-        })
+    /// Whether `offset` is in a script or an expression that command `id` may
+    /// run again and again: the body or the condition of a loop, not the start
+    /// script of a `for`.
+    pub(crate) fn repeats(&self, id: CommandId, offset: TextSize) -> bool {
+        let Some(word) = self.word_at(id, offset) else {
+            return false;
+        };
+        let runs = matches!(
+            self.role(id, word),
+            Some(
+                Role::Arg(ArgType::Script(_) | ArgType::Expr)
+                    | Role::OptionValue(ArgType::Script(_) | ArgType::Expr)
+            )
+        );
+        let once = match self.path(id) {
+            [name] => RUN_ONCE.contains(&name.as_str()) || (name == "for" && word == 1),
+            _ => false,
+        };
+        runs && !once
     }
 
     /// The command path of command `id`.
-    fn path(&self, id: CommandId) -> &[String] {
+    pub(crate) fn path(&self, id: CommandId) -> &[String] {
         &self.model.commands[id].path
     }
 
     /// The role of word `i` of command `id`.
-    fn role(&self, id: CommandId, i: usize) -> Option<&Role> {
+    pub(crate) fn role(&self, id: CommandId, i: usize) -> Option<&Role> {
         let c = &self.model.commands[id];
         c.binding.as_ref().and_then(|b| b.roles.get(i))
     }
 
     /// The word of command `id` that holds `offset`.
-    fn word_at(&self, id: CommandId, offset: TextSize) -> Option<usize> {
+    pub(crate) fn word_at(&self, id: CommandId, offset: TextSize) -> Option<usize> {
         self.model.commands[id]
             .words
             .iter()
@@ -173,7 +164,7 @@ impl Flow<'_> {
     /// in a command substitution that runs before `r` (`if {[catch {...}
     /// msg]} {return $msg}`), or in the start script of a `for` that `r` is
     /// in.
-    fn runs_before(&self, d: &VarEvent, r: &VarEvent) -> bool {
+    pub(crate) fn runs_before(&self, d: &VarEvent, r: &VarEvent) -> bool {
         let model = self.model;
         let (Some(dc), Some(rc)) = (model.commands.get(d.command), model.commands.get(r.command))
         else {

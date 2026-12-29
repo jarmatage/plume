@@ -1,20 +1,44 @@
 //! What every rule gets: the file, its model, the registry, the options and
 //! what the file sees of its workspace, and a place to report findings.
+//!
+//! What makes plume stay quiet is in the child modules. A rule finds a mistake,
+//! says what it takes for granted with a [`Claim`], and gets a [`Doubt`] back
+//! when plume can't be sure of it.
 
-use std::cell::{OnceCell, RefCell};
+mod commands;
+mod doubt;
+mod methods;
+mod runs;
+mod scopes;
+mod tokens;
+mod variables;
+
+pub use doubt::DOUBTS;
+pub(crate) use doubt::{Claim, Doubt};
+pub(crate) use methods::Call;
+pub(crate) use scopes::{ScopeNames, SetBy};
+pub(crate) use tokens::Tokens;
+pub(crate) use variables::may_use;
+
+use methods::MethodFacts;
+use scopes::Declared;
+
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use plume_analysis::{
-    Command, FileContext, FileModel, Membership, Parsed, Resolved, ScopeId, ScopeKind, Target,
-    command_facts, redefined_commands, runs_unread_code,
+    Command, CommandFacts, CommandId, FileContext, FileModel, Membership, MissingPackage,
+    MissingSource, Parsed, Resolved, ScopeId, ScopeKind, Target, runs_unread_code,
 };
 use plume_signatures::Registry;
-use plume_syntax::{Dialect, SyntaxKind, SyntaxNode, TextRange, WordShape};
+use plume_syntax::{Dialect, LineIndex, SyntaxNode, TextRange, WordShape};
 
-use crate::rules::methods::MethodFacts;
+use crate::rules::near_miss::Names;
 use crate::rules::rule;
-use crate::{Diagnostic, Fix, LintOptions, Severity};
+use crate::rules::trailing_whitespace;
+use crate::rules::unknown_command::{Unknown, unknown_names};
+use crate::{Diagnostic, Fix, LintOptions, Quiet, Severity};
 
 pub(crate) struct Ctx<'a> {
     pub text: &'a str,
@@ -25,7 +49,7 @@ pub(crate) struct Ctx<'a> {
     pub options: &'a LintOptions,
     /// What the file sees of its workspace; [`FileContext::standalone`] for
     /// a file checked on its own.
-    pub context: &'a FileContext,
+    context: &'a FileContext,
     /// What the file's own calls reach, outside a workspace.
     own_calls: Option<FileContext>,
     /// The file's own [`redefined_commands`], found at their first use.
@@ -33,20 +57,58 @@ pub(crate) struct Ctx<'a> {
     /// [`Ctx::computed_method_calls`], found at their first use.
     computed_methods: OnceCell<HashSet<ScopeId>>,
     /// [`Ctx::reached`], built at its first use.
-    reached: OnceCell<HashSet<ScopeId>>,
+    reached: OnceCell<HashMap<ScopeId, CommandId>>,
     /// [`Ctx::runs_unread_code`], found at its first use.
     unread_code: OnceCell<bool>,
     /// [`Ctx::computed_command_names`], found at its first use.
     computed_names: OnceCell<bool>,
-    /// What [`methods`](crate::rules::methods) asks of every command of a
-    /// scope, gathered at its first use.
-    pub(crate) method_facts: MethodFacts<'a>,
+    /// What [`Ctx::method_call`] asks of every command of a scope, gathered at
+    /// its first use.
+    method_facts: MethodFacts<'a>,
+    /// The first command that may end the file's script early, found at its
+    /// first use.
+    early_return: OnceCell<Option<CommandId>>,
     /// What [`Ctx::workspace_proc`] found, by namespace and then name: a
     /// generated file calls a few procs tens of thousands of times.
     procs: RefCell<HashMap<String, HashMap<String, Rc<Resolved>>>>,
     /// The answer for a command that is no call of a proc.
     no_proc: Rc<Resolved>,
+    /// [`Ctx::names`], gathered at their first use.
+    names: OnceCell<Names>,
+    /// [`Ctx::unknown_names`], found at their first use.
+    unknown_names: OnceCell<Rc<[Unknown]>>,
+    /// What the file says of its commands, gathered at its first use.
+    commands: OnceCell<CommandFacts>,
+    /// [`Ctx::first_stop`], found at its first use.
+    first_stop: OnceCell<Option<CommandId>>,
+    /// [`Ctx::asks_for_command`]'s names, gathered at their first use.
+    asked_for: OnceCell<HashSet<&'a str>>,
+    /// The math functions the file may define, gathered at their first use.
+    functions: OnceCell<HashSet<String>>,
+    /// [`Ctx::scopes`], gathered at their first use.
+    scopes: OnceCell<Rc<[ScopeNames<'a>]>>,
+    /// What [`Ctx::declared`] found.
+    declared: RefCell<HashMap<ScopeId, Rc<Declared<'a>>>>,
+    /// The commands of each body that plume knows nothing about, in source
+    /// order, found at their first use.
+    unknown_calls: OnceCell<HashMap<ScopeId, Vec<CommandId>>>,
+    /// [`Ctx::computed_calls`], found at their first use.
+    computed_calls: OnceCell<HashMap<ScopeId, CommandId>>,
+    /// The `unset` that [`Ctx::stays_unset`] was last asked about, and its
+    /// answer.
+    set_again: Cell<Option<(TextRange, Option<Doubt>)>>,
+    /// [`Ctx::tokens`], gathered at their first use.
+    tokens: OnceCell<Rc<Tokens>>,
+    /// The variables that the text may name in SQL, found at their first use.
+    bound_names: OnceCell<HashMap<&'a str, Vec<TextRange>>>,
+    /// What the file says of its own commands, outside a workspace, found at the
+    /// first use.
+    own_commands: OnceCell<FileContext>,
+    /// The lines of the text, for the reasons.
+    lines: OnceCell<LineIndex>,
     diagnostics: Vec<Diagnostic>,
+    /// Where a rule stayed quiet; `None` when nobody asks.
+    quiet: Option<Vec<Quiet>>,
 }
 
 impl<'a> Ctx<'a> {
@@ -75,10 +137,33 @@ impl<'a> Ctx<'a> {
             unread_code: OnceCell::new(),
             computed_names: OnceCell::new(),
             method_facts: MethodFacts::default(),
+            early_return: OnceCell::new(),
             procs: RefCell::default(),
             no_proc: Rc::new(Resolved::Nothing),
+            names: OnceCell::new(),
+            unknown_names: OnceCell::new(),
+            commands: OnceCell::new(),
+            first_stop: OnceCell::new(),
+            asked_for: OnceCell::new(),
+            functions: OnceCell::new(),
+            scopes: OnceCell::new(),
+            declared: RefCell::default(),
+            unknown_calls: OnceCell::new(),
+            computed_calls: OnceCell::new(),
+            set_again: Cell::new(None),
+            tokens: OnceCell::new(),
+            bound_names: OnceCell::new(),
+            own_commands: OnceCell::new(),
+            lines: OnceCell::new(),
             diagnostics: Vec::new(),
+            quiet: None,
         }
+    }
+
+    /// Keep the reasons why the rules stay quiet, too.
+    pub(crate) fn explaining(mut self) -> Ctx<'a> {
+        self.quiet = Some(Vec::new());
+        self
     }
 
     /// Report a finding of `rule` with the rule's own severity.
@@ -111,20 +196,91 @@ impl<'a> Ctx<'a> {
                 .all(|w| w[0].range.end() <= w[1].range.start())),
             "fix edits of {rule} must be sorted and must not overlap"
         );
-        if !self.options.rules.reports(rule, severity) {
-            return;
+        if self.options.rules.reports(rule, severity) {
+            self.diagnostics.push(Diagnostic {
+                rule,
+                severity,
+                range,
+                message,
+                fix,
+            });
         }
-        self.diagnostics.push(Diagnostic {
-            rule,
-            severity,
-            range,
-            message,
-            fix,
-        });
     }
 
-    pub(crate) fn into_diagnostics(self) -> Vec<Diagnostic> {
-        self.diagnostics
+    /// Warn of what is almost surely an error of `rule`, wherever the rule's
+    /// errors are reported: a mode may leave out its other warnings.
+    pub(crate) fn report_likely_error(
+        &mut self,
+        rule: &'static str,
+        range: TextRange,
+        message: String,
+    ) {
+        if self.options.rules.reports(rule, Severity::Error) {
+            self.diagnostics.push(Diagnostic {
+                rule,
+                severity: Severity::Warning,
+                range,
+                message,
+                fix: None,
+            });
+        }
+    }
+
+    /// Whether the places where a rule stays quiet are kept.
+    pub(crate) fn explains(&self) -> bool {
+        self.quiet.is_some()
+    }
+
+    /// What the rules that read the tree look for, found in one walk.
+    pub(crate) fn tokens(&self) -> Rc<Tokens> {
+        let tokens = self.tokens.get_or_init(|| {
+            let blanks = self.options.rules.contains(trailing_whitespace::RULE);
+            Rc::new(Tokens::of(&self.root, blanks))
+        });
+        Rc::clone(tokens)
+    }
+
+    /// [`Ctx::tokens`], if a rule has asked for them.
+    pub(crate) fn tokens_found(&self) -> Option<Rc<Tokens>> {
+        self.tokens.get().cloned()
+    }
+
+    /// The findings, and the places where a rule stayed quiet: one for each
+    /// rule and range, and none where the rule reported something after all. The
+    /// last reason counts: a rule that isn't sure of a mistake may go on to a
+    /// surer sign of one.
+    pub(crate) fn into_findings(self) -> (Vec<Diagnostic>, Vec<Quiet>) {
+        let mut quiet = self.quiet.unwrap_or_default();
+        if !quiet.is_empty() {
+            let reported = self.diagnostics.iter().map(|d| (d.rule, d.range));
+            let mut seen: HashSet<_> = reported.collect();
+            quiet.reverse();
+            quiet.retain(|q| seen.insert((q.rule, q.range)));
+            quiet.reverse();
+        }
+        (self.diagnostics, quiet)
+    }
+
+    /// The line of the start of `range`, from 1.
+    fn line(&self, range: TextRange) -> u32 {
+        let lines = self.lines.get_or_init(|| LineIndex::new(self.text));
+        lines.line_col(range.start()).line + 1
+    }
+
+    /// The files that the file's `source`s name and that don't exist.
+    pub(crate) fn missing_sources(&self) -> &'a [MissingSource] {
+        &self.context.missing_sources
+    }
+
+    /// The file's `package require`s that find no package.
+    pub(crate) fn missing_packages(&self) -> &'a [MissingPackage] {
+        &self.context.missing_packages
+    }
+
+    /// Whether another visible file calls a command with the tail `name` that
+    /// no visible file has a proc for.
+    pub(crate) fn called_elsewhere(&self, name: &str) -> bool {
+        self.context.called_elsewhere(name)
     }
 
     /// The visible proc of the workspace that a call of `command` runs:
@@ -151,26 +307,12 @@ impl<'a> Ctx<'a> {
         found
     }
 
-    /// The `variable` declarations every visible file makes for the class
-    /// of method scope `s`, when the workspace knows them all:
-    /// `None` outside a workspace, for a scope that isn't a method of
-    /// a class, and for a class created nowhere visible or with a
-    /// declaration plume can't read.
-    pub(crate) fn class_variables(&self, s: ScopeId) -> Option<Vec<String>> {
-        let ScopeKind::Method {
-            class: Some(class), ..
-        } = &self.model.scopes.get(s)?.kind
-        else {
-            return None;
-        };
-        self.context.class("::", &format!("::{class}"))?.variables
-    }
-
     /// The proc, method and lambda scopes with a call that may link names
     /// or run code in them ([`FileContext::call_reaches`]), or call a method
-    /// that does through a computed name (`$o m`): of the file's own commands, and of
-    /// its possible scripts, by the holder's scope.
-    fn reached(&self) -> &HashSet<ScopeId> {
+    /// that does through a computed name (`$o m`), each with the first such
+    /// call: of the file's own commands, and of its possible scripts, by the
+    /// holder.
+    fn reached(&self) -> &HashMap<ScopeId, CommandId> {
         self.reached.get_or_init(|| {
             let model = self.model;
             let context = self.own_calls.as_ref().unwrap_or(self.context);
@@ -179,20 +321,18 @@ impl<'a> Ctx<'a> {
                 .iter()
                 .enumerate()
                 .filter(|(_, c)| c.target != Target::Signature)
-                .map(|(id, c)| (c, c.shapes.as_slice(), model.receiver_class(id)));
+                .map(|(id, c)| (id, c.shapes.as_slice(), model.receiver_class(id)));
             let possible = model
                 .possible_commands
                 .iter()
                 .filter(|c| c.path.is_empty())
-                .filter_map(|c| {
-                    let holder = model.commands.get(c.holder)?;
-                    Some((holder, c.shapes.as_slice(), None))
-                });
-            let mut reached = HashSet::new();
-            for (at, shapes, receiver) in own.chain(possible) {
+                .map(|c| (c.holder, c.shapes.as_slice(), None));
+            let mut reached = HashMap::new();
+            for (id, shapes, receiver) in own.chain(possible) {
+                let at = &model.commands[id];
                 if at.placement.foreign
                     || !model.is_proc_like(at.scope)
-                    || reached.contains(&at.scope)
+                    || reached.contains_key(&at.scope)
                 {
                     continue;
                 }
@@ -216,7 +356,7 @@ impl<'a> Ctx<'a> {
                         })
                 };
                 if into_frame {
-                    reached.insert(at.scope);
+                    reached.insert(at.scope, id);
                 }
             }
             reached
@@ -227,7 +367,7 @@ impl<'a> Ctx<'a> {
     /// is known to set there ([`FileContext::set_by_methods`]): a call whose
     /// method is computed too (`$o $m`, `{*}$call`). Which method runs can't
     /// be told, so the scope's other names are still checked.
-    pub(crate) fn set_by_computed_calls(&self, s: ScopeId) -> Vec<String> {
+    fn set_by_computed_calls(&self, s: ScopeId) -> Vec<String> {
         let context = self.own_calls.as_ref().unwrap_or(self.context);
         let mut names = context.set_by_methods().peekable();
         if names.peek().is_none() || !self.computed_method_calls().contains(&s) {
@@ -276,31 +416,9 @@ impl<'a> Ctx<'a> {
             && (!bundled || context.may_be_proc(namespace, name))
     }
 
-    /// Whether scope `s` may create variables plume can't see: its
-    /// `dynamic_writes`, a call that reaches into it, or a
-    /// `class_dependent` method whose class's declarations the workspace
-    /// doesn't know.
-    pub(crate) fn dynamic_writes(&self, s: ScopeId) -> bool {
-        self.model.scopes.get(s).is_some_and(|scope| {
-            scope.dynamic_writes
-                || self.reached().contains(&s)
-                || (scope.class_dependent && self.class_variables(s).is_none())
-        })
-    }
-
-    /// Whether scope `s` may read variables plume can't see, as
-    /// [`Ctx::dynamic_writes`] for `dynamic_reads`.
-    pub(crate) fn dynamic_reads(&self, s: ScopeId) -> bool {
-        self.model.scopes.get(s).is_some_and(|scope| {
-            scope.dynamic_reads
-                || self.reached().contains(&s)
-                || (scope.class_dependent && self.class_variables(s).is_none())
-        })
-    }
-
     /// Whether the file has code plume can't read that may declare class
     /// variables ([`runs_unread_code`]).
-    pub(crate) fn runs_unread_code(&self) -> bool {
+    fn runs_unread_code(&self) -> bool {
         *self
             .unread_code
             .get_or_init(|| runs_unread_code(self.model, self.registry))
@@ -310,100 +428,21 @@ impl<'a> Ctx<'a> {
     /// meaning under a name plume can't read
     /// ([`FileContext::computes_command_names`]), so that an object's
     /// command may not be the object's.
-    pub(crate) fn computed_command_names(&self) -> bool {
+    fn computed_command_names(&self) -> bool {
         *self.computed_names.get_or_init(|| {
-            self.context.computes_command_names() || command_facts(self.model).unknown_handler
+            self.context.computes_command_names() || self.command_facts().unknown_handler.is_some()
         })
     }
 
-    /// Whether a call of `name` by `command` may run a command that
-    /// another visible file defines ([`FileContext::knows_command`]).
-    pub(crate) fn workspace_knows(&self, command: &Command, name: &str) -> bool {
-        self.context
-            .knows_command(call_namespace(command, name), name)
+    /// The names in the file's text.
+    pub(crate) fn names(&self) -> &Names {
+        self.names.get_or_init(|| Names::new(self.text))
     }
 
-    /// Whether `command` calls a bundled command that may be another one: a
-    /// visible proc of the workspace may replace it
-    /// ([`Ctx::replaced_by_proc`]), or a `rename`, `interp alias` or
-    /// `namespace import` gives its name to another command, in the file, in a
-    /// visible one, or in one that code plume can't read may load
-    /// ([`FileContext::may_be_renamed`]). Its signature still parses
-    /// it, but its arguments are the other command's.
-    pub(crate) fn replaced_signature(&self, command: &Command) -> bool {
-        if command.target != Target::Signature {
-            return false;
-        }
-        let renamed = || {
-            command.name.as_deref().is_some_and(|name| {
-                let name = name.strip_prefix("::").unwrap_or(name);
-                let own = || redefined_commands(self.model, self.registry);
-                self.context.may_be_renamed(name) || self.renamed.get_or_init(own).contains(name)
-            })
-        };
-        self.replaced_by_proc(command) || renamed()
-    }
-
-    /// Whether `command` calls a bundled command that a visible proc of the
-    /// workspace may replace: some other file's proc has its name, or the
-    /// visible definitions disagree, or a file that
-    /// code plume can't read may load has one
-    /// ([`FileContext::may_be_unseen_proc`]).
-    fn replaced_by_proc(&self, command: &Command) -> bool {
-        if command.target != Target::Signature {
-            return false;
-        }
-        match &*self.workspace_proc(command) {
-            Resolved::Proc { in_file: true, .. } => false,
-            Resolved::Nothing => command.name.as_deref().is_some_and(|name| {
-                self.context
-                    .may_be_unseen_proc(name.strip_prefix("::").unwrap_or(name))
-            }),
-            _ => true,
-        }
-    }
-
-    /// Whether `command` is in a script that is data passed to a proc, not
-    /// code: a script the parser read from a braced word of a call of a
-    /// proc (or of another command that isn't a bundled one), or from a
-    /// word of a bundled command a visible proc may replace
-    /// ([`Ctx::replaced_by_proc`]), outside command substitutions. What an
-    /// alias or a renamed command gets is still read as the bundled command's:
-    /// one that stands in for `proc` or `if` runs its scripts too.
-    pub(crate) fn is_data(&self, command: &Command) -> bool {
-        let model = self.model;
-        let plan_3 = command.node.ancestors().skip(1).any(|script| {
-            script.kind() == SyntaxKind::SCRIPT
-                && script.parent().is_some_and(|word| {
-                    word.kind() == SyntaxKind::BRACED_WORD
-                        && word
-                            .parent()
-                            .and_then(|c| model.command_at(&c))
-                            .is_some_and(|c| model.commands[c].target != Target::Signature)
-                })
-        });
-        if plan_3 {
-            return true;
-        }
-        // A command substitution runs now, whoever gets its result.
-        let mut in_subst = false;
-        for node in command.node.ancestors().skip(1) {
-            match node.kind() {
-                SyntaxKind::CMD_SUBST => in_subst = true,
-                SyntaxKind::COMMAND => {
-                    if !in_subst
-                        && model
-                            .command_at(&node)
-                            .is_some_and(|c| self.replaced_by_proc(&model.commands[c]))
-                    {
-                        return true;
-                    }
-                    in_subst = false;
-                }
-                _ => {}
-            }
-        }
-        false
+    /// The commands and math functions the file calls that nothing defines.
+    pub(crate) fn unknown_names(&self) -> Rc<[Unknown]> {
+        let found = || unknown_names(self).into();
+        Rc::clone(self.unknown_names.get_or_init(found))
     }
 }
 
@@ -440,7 +479,7 @@ fn creates_canvas_item(shapes: &[WordShape]) -> bool {
 /// The namespace a call of `name` by `command` is looked up from: `::` for
 /// an absolute name in a namespace plume can't name, which doesn't depend
 /// on it.
-pub(crate) fn call_namespace<'c>(command: &'c Command, name: &str) -> &'c str {
+fn call_namespace<'c>(command: &'c Command, name: &str) -> &'c str {
     if command.namespace.is_empty() && name.starts_with("::") {
         "::"
     } else {
@@ -465,7 +504,7 @@ mod tests {
         let mut cx = Ctx::new("", &parsed, &model, &registry, options, &context);
         let range = TextRange::empty(TextSize::new(0));
         cx.report("missing-dollar", range, "m".to_owned(), fix);
-        cx.into_diagnostics()
+        cx.into_findings().0
     }
 
     fn edit(start: u32, end: u32) -> Edit {

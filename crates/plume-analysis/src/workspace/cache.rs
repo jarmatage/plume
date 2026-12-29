@@ -10,11 +10,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use plume_signatures::Registry;
-use plume_syntax::{normalize_line_endings, split_bom};
+use plume_syntax::{as_sourced, split_bom};
 
 use super::host::{Source, WorkspaceHost};
-use crate::build::analyze;
-use crate::shadow::parse_source;
+use super::parses::Parses;
+use crate::build::Analyzed;
 use crate::summary::{FileSummary, summarize};
 
 /// How much source text is analyzed at once, since analysis takes about a
@@ -117,6 +117,8 @@ pub struct SummaryCache {
     below: HashMap<PathBuf, (Vec<PathBuf>, bool)>,
     /// The ignored files it read and found nothing to summarize in.
     passed_over: HashSet<PathBuf>,
+    /// Where the build under way keeps parses, if it does.
+    pub(super) parses: Option<Arc<Parses>>,
 }
 
 /// Whether an ignored file with this text may say where packages are, by an
@@ -278,13 +280,13 @@ impl SummaryCache {
     /// The summaries of the files at `paths`, in that order, read through
     /// `host` in that order too and computed on `jobs` threads; an
     /// unreadable file is empty. A file whose text `skip` takes is read
-    /// and left without a summary. While the cache is trusted, a file it
+    /// and left without a summary; `skip` is asked about each that is read. While the cache is trusted, a file it
     /// holds isn't read.
     pub(crate) fn summarize_files(
         &mut self,
         host: &mut dyn WorkspaceHost,
         paths: &[PathBuf],
-        skip: &dyn Fn(&Path, &str) -> bool,
+        skip: &mut dyn FnMut(&Path, &str) -> bool,
     ) -> Vec<Option<FileSummary>> {
         let mut summaries = vec![None; paths.len()];
         let jobs_allowed = self
@@ -345,14 +347,16 @@ impl SummaryCache {
                 // more is more memory held.
                 if !here && busy >= workers && workers < jobs_allowed {
                     let (queue, done) = (Arc::clone(&queue), done.clone());
+                    let parses = self.parses.clone();
                     let started = thread::Builder::new()
                         .stack_size(WORKER_STACK)
-                        .spawn_scoped(scope, move || work(paths, &queue, &done));
+                        .spawn_scoped(scope, move || work(paths, &queue, &done, parses.as_deref()));
                     workers += usize::from(started.is_ok());
                     self.workers += usize::from(started.is_ok());
                 }
                 if here || workers == 0 {
-                    let summary = summary_from(path, &job.text, &job.setting);
+                    let parses = self.parses.as_deref();
+                    let summary = summary_from(path, &job.text, &job.setting, parses);
                     summaries[at] = Some(self.keep(host, path, job, summary));
                     continue;
                 }
@@ -401,7 +405,7 @@ impl SummaryCache {
         if let Some(summary) = job.source(path).and_then(|s| host.stored(&s)) {
             return self.hold(path, job, summary);
         }
-        let summary = summary_from(path, &job.text, &job.setting);
+        let summary = summary_from(path, &job.text, &job.setting, self.parses.as_deref());
         self.keep(host, path, job, summary)
     }
 
@@ -474,7 +478,12 @@ impl SummaryCache {
 }
 
 /// Summarizes the jobs of `queue` until it closes.
-fn work(paths: &[PathBuf], queue: &Mutex<Receiver<Job>>, done: &Sender<Done>) {
+fn work(
+    paths: &[PathBuf],
+    queue: &Mutex<Receiver<Job>>,
+    done: &Sender<Done>,
+    parses: Option<&Parses>,
+) {
     loop {
         // The lock is held while waiting, not while summarizing.
         let job = queue.lock().unwrap_or_else(PoisonError::into_inner).recv();
@@ -485,7 +494,7 @@ fn work(paths: &[PathBuf], queue: &Mutex<Receiver<Job>>, done: &Sender<Done>) {
         // The panic is handed on: a worker that just died would leave the
         // caller waiting for room that never comes.
         let result = catch_unwind(AssertUnwindSafe(|| {
-            let summary = summary_from(&paths[job.at], &job.text, &job.setting);
+            let summary = summary_from(&paths[job.at], &job.text, &job.setting, parses);
             (summary, job)
         }));
         if done.send(Done { at, bytes, result }).is_err() {
@@ -494,12 +503,27 @@ fn work(paths: &[PathBuf], queue: &Mutex<Receiver<Job>>, done: &Sender<Done>) {
     }
 }
 
-/// The summary of the file at `path` whose text is `text` as the host gave it.
-pub(super) fn summary_from(path: &Path, text: &str, setting: &Setting) -> FileSummary {
+/// The summary of the file at `path` whose text is `text` as the host gave it;
+/// its parse goes to `parses`.
+pub(super) fn summary_from(
+    path: &Path,
+    text: &str,
+    setting: &Setting,
+    parses: Option<&Parses>,
+) -> FileSummary {
     let registry = &setting.registry;
     let (_, text) = split_bom(text);
-    let text = normalize_line_endings(text);
-    let parsed = parse_source(&text, registry);
-    let model = analyze(&parsed, registry);
-    summarize(path, &parsed, &model, registry, &setting.env)
+    let text = as_sourced(text);
+    let file = Analyzed::new(&text, registry);
+    let summary = summary_of(path, &file, setting);
+    if let Some(parses) = parses {
+        parses.keep(path, text.len(), registry, file.parsed);
+    }
+    summary
+}
+
+/// The summary of the file at `path`, analyzed with the registry of `setting`.
+pub(super) fn summary_of(path: &Path, file: &Analyzed, setting: &Setting) -> FileSummary {
+    let Analyzed { parsed, model } = file;
+    summarize(path, parsed, model, &setting.registry, &setting.env)
 }

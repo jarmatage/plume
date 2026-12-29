@@ -261,6 +261,18 @@ fn unopened_quote() {
         "set x p[list [list a\"b]]\n",
         &["1:21 quote in the middle of a word is a literal character"],
     );
+    // The first of a word's, also around a command with one of its own.
+    check(
+        UQ,
+        "set x a\"b\"c\nset y a($i\")[list d\"e]\"\n",
+        &[
+            "1:8 quote in the middle of a word is a literal character",
+            "2:11 quote in the middle of a word is a literal character",
+            "2:20 quote in the middle of a word is a literal character",
+        ],
+    );
+    // Not in text that never runs.
+    clean(UQ, &["if 0 {puts a\"b}\n"]);
     clean(
         UQ,
         &[

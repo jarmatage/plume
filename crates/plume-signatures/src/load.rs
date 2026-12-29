@@ -134,6 +134,9 @@ enum RawKind {
     ChannelOptions,
     FormatString,
     ScanFormat,
+    Regexp,
+    Encoding,
+    SortList,
 }
 
 impl RawKind {
@@ -146,6 +149,7 @@ impl RawKind {
             RawKind::ChannelOptions => Some("channel-options"),
             RawKind::FormatString => Some("format-string"),
             RawKind::ScanFormat => Some("scan-format"),
+            RawKind::SortList => Some("sort-list"),
             _ => None,
         }
     }
@@ -594,6 +598,9 @@ fn arg_type(
         RawKind::ChannelOptions => ArgType::Literal(LiteralKind::ChannelOptions),
         RawKind::FormatString => ArgType::Literal(LiteralKind::FormatString),
         RawKind::ScanFormat => ArgType::Literal(LiteralKind::ScanFormat),
+        RawKind::Regexp => ArgType::Literal(LiteralKind::Regexp),
+        RawKind::Encoding => ArgType::Literal(LiteralKind::Encoding),
+        RawKind::SortList => ArgType::Literal(LiteralKind::SortList),
     })
 }
 

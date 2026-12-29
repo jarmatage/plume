@@ -164,6 +164,11 @@ pub struct FileSummary {
     pub reaching_constructors: BTreeMap<String, u8>,
     /// [`FileModel::set_in_callers`].
     pub set_in_callers: BTreeSet<String>,
+    /// Every word of a name's characters in the arguments of the file's
+    /// `uplevel`, `upvar` and `tailcall` commands, those of possible scripts
+    /// included: the names they set in a caller's frame are among them,
+    /// unless the file computes them.
+    pub words_for_callers: BTreeSet<String>,
 }
 
 /// Code of a file that may make a command name, a call or a class mean
@@ -514,7 +519,7 @@ fn initial_summary(
         linked_from_callers: model.linked_from_callers.clone(),
         globals,
         indirection: Indirection {
-            unknown_handler: facts.unknown_handler,
+            unknown_handler: facts.unknown_handler.is_some(),
             ..Indirection::default()
         },
         stops: facts
@@ -537,7 +542,31 @@ fn initial_summary(
         method_bodies: method_bodies(model, registry),
         reaching_constructors: model.reaching_constructors.clone(),
         set_in_callers: model.set_in_callers.clone(),
+        words_for_callers: words_for_callers(model),
     }
+}
+
+/// [`FileSummary::words_for_callers`].
+fn words_for_callers(model: &FileModel) -> BTreeSet<String> {
+    let own = model.commands.iter().map(|c| (&c.words, &c.shapes));
+    let possible = model
+        .possible_commands
+        .iter()
+        .map(|c| (&c.words, &c.shapes));
+    let bodies = model.word_bodies.iter().map(|c| (&c.words, &c.shapes));
+    let mut found = BTreeSet::new();
+    for (words, shapes) in own.chain(possible).chain(bodies) {
+        let name = value_at(shapes, 0).map(|name| name.trim_start_matches("::"));
+        if !matches!(name, Some("uplevel" | "upvar" | "tailcall")) {
+            continue;
+        }
+        for word in &words[1..] {
+            let text = word.text().to_string();
+            let names = text.split(|c: char| !(c.is_alphanumeric() || c == '_'));
+            found.extend(names.filter(|n| !n.is_empty()).map(str::to_owned));
+        }
+    }
+    found
 }
 
 /// Record the call of a command outside proc bodies that may run a proc of

@@ -20,15 +20,18 @@ mod fix;
 mod noqa;
 mod rules;
 
-use plume_analysis::{FileContext, analyze, cancelled_scripts, parse_source};
+use std::rc::Rc;
+
+use plume_analysis::{Analyzed, FileContext, cancelled_scripts};
 use plume_signatures::Registry;
 use plume_syntax::{SyntaxNode, TextRange};
 
-pub use fix::{Fixed, fix_all};
+pub use fix::{Fixed, fix_all, fix_all_analyzed};
 pub use noqa::noqa_fix;
 pub use rules::{Mode, RULES, RuleMeta, RuleSet, rule};
 
-use context::Ctx;
+pub use context::DOUBTS;
+use context::{Ctx, Tokens};
 
 /// How serious a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -81,6 +84,35 @@ pub struct Diagnostic {
     pub message: String,
     /// A change that is certain to resolve it, when there is one.
     pub fix: Option<Fix>,
+}
+
+/// A place where a rule stayed quiet: it would have reported `message`, but
+/// plume can't be sure that it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Quiet {
+    /// The name of the rule.
+    pub rule: &'static str,
+    /// The severity the finding would have.
+    pub severity: Severity,
+    /// The text the finding would be about.
+    pub range: TextRange,
+    /// What would be wrong.
+    pub message: String,
+    /// What kind of doubt it is: one of [`DOUBTS`].
+    pub doubt: &'static str,
+    /// Why plume isn't sure, for people, with the line of the cause if the
+    /// text has it.
+    pub reason: String,
+}
+
+/// What [`explain_in`] finds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Explained {
+    /// The findings of [`lint_in`].
+    pub findings: Vec<Diagnostic>,
+    /// Where a rule stayed quiet, sorted as the findings are: at most once for
+    /// each rule and range, and never where the rule has a finding.
+    pub quiet: Vec<Quiet>,
 }
 
 /// The global variables Tcl itself may set, which `unknown-variable` never
@@ -151,23 +183,90 @@ pub fn lint_in(
     options: &LintOptions,
     context: &FileContext,
 ) -> Vec<Diagnostic> {
-    let parsed = parse_source(text, registry);
-    let model = analyze(&parsed, registry);
-    let mut cx = Ctx::new(text, &parsed, &model, registry, options, context);
+    lint_analyzed(
+        text,
+        &Analyzed::new(text, registry),
+        registry,
+        options,
+        context,
+    )
+}
+
+/// [`lint_in`] of a text that is analyzed already, with the same registry.
+#[must_use]
+pub fn lint_analyzed(
+    text: &str,
+    file: &Analyzed,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+) -> Vec<Diagnostic> {
+    run(text, file, registry, options, context, false).findings
+}
+
+/// [`lint_in`], and the places where a rule in force found something and stayed
+/// quiet, with the reason. What `noqa` covers and what never runs isn't among
+/// them. `package-not-found` and `source-not-found` give none: what makes them
+/// abstain is decided when the workspace is built.
+#[must_use]
+pub fn explain_in(
+    text: &str,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+) -> Explained {
+    explain_analyzed(
+        text,
+        &Analyzed::new(text, registry),
+        registry,
+        options,
+        context,
+    )
+}
+
+/// [`explain_in`] of a text that is analyzed already, with the same registry.
+#[must_use]
+pub fn explain_analyzed(
+    text: &str,
+    file: &Analyzed,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+) -> Explained {
+    run(text, file, registry, options, context, true)
+}
+
+fn run(
+    text: &str,
+    file: &Analyzed,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+    explain: bool,
+) -> Explained {
+    let Analyzed { parsed, model } = file;
+    let mut cx = Ctx::new(text, parsed, model, registry, options, context);
+    if explain {
+        cx = cx.explaining();
+    }
     rules::run(&mut cx);
     let root = cx.root.clone();
-    let mut diagnostics = cx.into_diagnostics();
+    let tokens = cx.tokens_found();
+    let (mut findings, mut quiet) = cx.into_findings();
     // Rules that read the tree see the text that never runs too.
-    diagnostics.retain(|d| !model.never_runs(d.range));
-    if !diagnostics.is_empty() {
-        let directives = noqa::Directives::new(&root, &model.possible_scripts, text);
-        diagnostics.retain(|d| !directives.suppresses(d));
+    findings.retain(|d| !model.never_runs(d.range));
+    quiet.retain(|q| !model.never_runs(q.range));
+    if !findings.is_empty() || !quiet.is_empty() {
+        let tokens = tokens.unwrap_or_else(|| Rc::new(Tokens::of(&root, false)));
+        let directives = noqa::Directives::new(&tokens.comments, &model.possible_scripts, text);
+        findings.retain(|d| !directives.suppresses(d.rule, d.range));
+        quiet.retain(|q| !directives.suppresses(q.rule, q.range));
     }
-    keep_cancelled_scripts(&root, &mut diagnostics);
-    diagnostics.sort_by(|a, b| {
-        (a.range.start(), a.range.end(), a.rule).cmp(&(b.range.start(), b.range.end(), b.rule))
-    });
-    diagnostics
+    keep_cancelled_scripts(&root, &mut findings);
+    let place = |range: TextRange, rule| (range.start(), range.end(), rule);
+    findings.sort_by_key(|d| place(d.range, d.rule));
+    quiet.sort_by_key(|q| place(q.range, q.rule));
+    Explained { findings, quiet }
 }
 
 /// Marks the fixes inside a script that an `after cancel` may find by its

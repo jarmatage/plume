@@ -4,7 +4,7 @@ use std::ops::{Range, RangeInclusive};
 
 use plume_analysis::parse_source;
 use plume_signatures::Registry;
-use plume_syntax::{SyntaxKind, SyntaxNode, TextRange, TextSize, split_bom};
+use plume_syntax::{SyntaxKind, SyntaxNode, TextRange, TextSize, split_bom, split_tail};
 
 use crate::formatted::Check;
 use crate::{FormatError, FormatOptions, Formatted, format_text, starts_with_crlf};
@@ -34,6 +34,19 @@ pub fn format_lines<'a>(
 
 /// The text of [`format_lines`].
 fn lines_text(
+    text: &str,
+    registry: &Registry,
+    options: FormatOptions,
+    lines: Range<u32>,
+) -> Result<String, FormatError> {
+    let (text, tail) = split_tail(text);
+    let mut out = script_lines(text, registry, options, lines)?;
+    out.push_str(tail);
+    Ok(out)
+}
+
+/// [`lines_text`] of a text without a Ctrl-Z.
+fn script_lines(
     text: &str,
     registry: &Registry,
     options: FormatOptions,
@@ -161,7 +174,7 @@ struct Side {
 
 impl Side {
     fn new(text: &str, registry: &Registry) -> Side {
-        let text = plume_syntax::normalize_line_endings(text).into_owned();
+        let text = plume_syntax::as_sourced(text).into_owned();
         Side {
             starts: line_starts(&text),
             root: parse_source(&text, registry).parse.syntax_node(),

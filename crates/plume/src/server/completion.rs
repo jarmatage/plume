@@ -16,7 +16,7 @@ use lsp_types::{
 use plume_analysis::{CompletionKind, Navigation, analyze, parse_source};
 use plume_lint::TCL_GLOBALS;
 use plume_signatures::Registry;
-use plume_syntax::{normalize_line_endings, split_bom};
+use plume_syntax::{as_sourced, split_bom};
 
 use super::Server;
 use super::diagnostics::offset;
@@ -74,7 +74,7 @@ impl Server<'_> {
         let (_, text) = split_bom(&raw);
         Some(Current {
             path,
-            text: normalize_line_endings(text).into_owned(),
+            text: as_sourced(text).into_owned(),
             indexed: Indexed::of(&raw),
             registry,
         })

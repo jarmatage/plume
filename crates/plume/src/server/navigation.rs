@@ -13,7 +13,7 @@ use plume_analysis::{
     ClassInfo, Member, MemberKind, MethodTarget, Named, Navigation, Outline, OutlineKind, Owner,
     ProcInfo, Referent, Site, VariableInfo, VariableKind, analyze, outline, parse_source,
 };
-use plume_syntax::{LineIndex, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, as_sourced, split_bom};
 use serde::Serialize;
 
 use super::diagnostics::{offset, position};
@@ -270,7 +270,7 @@ impl Indexed {
     pub(super) fn of(raw: &str) -> Indexed {
         let (bom, text) = split_bom(raw);
         Indexed {
-            index: LineIndex::new(&normalize_line_endings(text)),
+            index: LineIndex::new(&as_sourced(text)),
             bom,
         }
     }
@@ -514,7 +514,7 @@ impl Server<'_> {
         let (path, raw) = (document.path.clone(), document.text.clone());
         let registry = self.registry_of(path.as_deref())?;
         let (bom, text) = split_bom(&raw);
-        let text = normalize_line_endings(text);
+        let text = as_sourced(text);
         let model = analyze(&parse_source(&text, &registry), &registry);
         let indexed = Indexed {
             index: LineIndex::new(&text),

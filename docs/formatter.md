@@ -2,7 +2,7 @@
 
 ```sh
 plume format [PATHS...] [--check] [--diff] [--config FILE] [--signatures FILE]...
-             [--force-exclude]
+             [--jobs N] [--force-exclude]
 plume format - [--stdin-filename PATH]
 ```
 
@@ -13,6 +13,14 @@ recursively for `.tcl`, `.tm`, `.sdc` and `.upf` files (the config's
 named is always read, unless `--force-exclude` is given: see
 [named paths](configuration.md#named-paths).
 
+A link to a file is formatted only if you name it, and then the file it leads to
+is: a link found in a directory may lead out of the project.
+
+A file is replaced by a whole new one, with its mode and owner, so a full disk or a
+quota never leaves half of it. Where that can't be done (the file has hard links, or
+its directory isn't writable) it is written over, and gets its old text back if that
+fails.
+
 | Mode | Writes files | Output | Exit code |
 | --- | --- | --- | --- |
 | `plume format PATHS` | yes, in place | summary on stderr | `0` |
@@ -22,6 +30,8 @@ named is always read, unless `--force-exclude` is given: see
 | `-` (stdin) | no | the formatted text on stdout | `0` |
 | `- --check` | no | nothing | `1` if it would change, else `0` |
 | `- --diff` | no | the diff | `0` |
+
+Files are formatted on every core; `--jobs N` uses N threads.
 
 `--stdin-filename PATH` sets the name used for stdin in messages and diffs.
 
@@ -51,14 +61,21 @@ The only setting is the line length ([`line-length`](configuration.md#line-lengt
 - spaces braced expressions: `{$a + $b * 2}`, `max($x, 1)`;
 - breaks a line longer than the line length (see [below](#long-lines));
 - keeps your line breaks: it never joins lines, and splits short ones only
-  where this list says so. There are three exceptions: an empty body `{⏎}` becomes `{}`, a one-line body holding
-  several `;`-separated commands is split one command per line, and a
-  continuation `\` left with nothing to continue (before a `;` that ends the
-  command, or at the end of the file) is dropped;
+  where this list says so. There are three exceptions: an empty command
+  substitution `[⏎]` becomes `[]`, a one-line body holding several
+  `;`-separated commands is split one command per line, and a continuation `\`
+  left with nothing to continue (before a `;` that ends the command, or at the
+  end of the file) is dropped;
+- keeps one space or one line break in a body that holds nothing else: to Tcl,
+  `destructor {}` deletes the destructor, and `destructor { }` is one that does
+  nothing;
 - writes every line ending in the style of the file's first one: CRLF if
   that is `\r\n`, LF otherwise, so a file with mixed line endings comes out
   with one style;
-- keeps a UTF-8 BOM.
+- ends the file with a line ending;
+- keeps a UTF-8 BOM;
+- leaves what follows a Ctrl-Z (`\x1a`) as it is: Tcl stops reading a file there,
+  and some scripts read the rest as data.
 
 It never changes a string value. Braced data, quoted strings, and the braced
 arguments of commands it doesn't know are copied byte for byte:
@@ -132,6 +149,11 @@ set corner(typ)   {tt  0.80   25}
 
 Without an `on` in the same script, everything to the end of that script (the
 body, or the file) is kept. A syntax error in a kept block still refuses the
-file, and its line endings still follow the first one's style. In a file that
-calls `after cancel {script}`, which finds the script by its text, the scripts
-given to `after` are kept as written too.
+file, and its line endings still follow the first one's style.
+
+`after cancel` can find a script by its text. In a file that calls
+`after cancel {script}`, the scripts given to `after` are kept as written too, and
+in one that calls `after cancel $x`, those whose text is also a value there
+(`set x {script}`). plume formats one file at a time, so it can't do that for a
+script that `after` gets in one file and `after cancel` in another: cancel by the
+id that `after` returns, or put `# plume-format off` above the `after`.

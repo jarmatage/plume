@@ -3,14 +3,13 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "A Tcl 8.6 linter, formatter and language server, written in Rust."
 license = "MIT"
 authors = ["Joaquin Armatage"]
 repository = "https://github.com/jarmatage/plume"
-readme = "README.md"
 # Not on crates.io: install a release's binary, or with
 # `cargo install --path crates/plume`.
 publish = false
@@ -30,7 +29,9 @@ ignore = "0.4.34"
 globset = "0.4.21"
 lsp-server = "0.10"
 lsp-types = "0.97"
-mimalloc = { version = "0.1.52", default-features = false }
+# Without `no_thp`, memory that is free again stays in huge pages: a third more at
+# the peak of a check, for a few percent less CPU time.
+mimalloc = { version = "0.1.52", default-features = false, features = ["no_thp"] }
 plume-syntax = { path = "crates/plume-syntax" }
 plume-lint = { path = "crates/plume-lint" }
 plume-signatures = { path = "crates/plume-signatures" }
@@ -54,3 +55,10 @@ pedantic = { level = "warn", priority = -1 }
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+
+# What a release holds (scripts/dist.sh). It runs a little faster than
+# `release` and takes over twice as long to build.
+[profile.shipped]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

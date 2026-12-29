@@ -670,3 +670,113 @@ args = [{ name = "corner", kind = "choice", choices = ["slow"] }]
     );
     clean(&reg, &["c -type s slow", "c -sense rise sl"]);
 }
+
+/// Of 48,000 generated calls, none gave an error that tclsh does not.
+#[test]
+fn regular_expressions() {
+    let reg = Registry::bundled();
+    let why = |what: &str| format!("couldn't compile regular expression pattern: {what}");
+    for (src, word, what) in [
+        ("regexp {a(b} $s", 1, "parentheses () not balanced"),
+        ("regexp {a)b} $s", 1, "parentheses () not balanced"),
+        ("regexp -all -- {(?:a} $s", 3, "parentheses () not balanced"),
+        ("regsub {[a} $s x", 1, "brackets [] not balanced"),
+        ("regsub {[]a} $s x", 1, "brackets [] not balanced"),
+        ("regexp {*a} $s", 1, "quantifier operand invalid"),
+        ("regexp {a|+} $s", 1, "quantifier operand invalid"),
+        ("regexp {a**} $s", 1, "quantifier operand invalid"),
+        ("regexp {^*} $s", 1, "quantifier operand invalid"),
+        ("regexp {a{2,1}} $s", 1, "invalid repetition count(s)"),
+        ("regexp {a{256}} $s", 1, "invalid repetition count(s)"),
+    ] {
+        rows(&reg, &[(src, &format!("{word} {}", why(what)))]);
+    }
+    clean(
+        &reg,
+        &[
+            r"regexp {\(a} $s",
+            r"regexp {[(]} $s",
+            r"regexp {[])]} $s",
+            r"regexp {[^]*]} $s",
+            r"regexp {[\]]} $s",
+            r"regexp {[[:alpha:]_]+?} $s",
+            r"regexp {^(\w+)\s*=\s*(.*)$} $s all k v",
+            r"regexp {(a)\1} $s",
+            r"regexp {a{x}} $s",
+            r"regexp {a{2}?b{1,}} $s",
+            r"regexp {()|a||b} $s",
+            r"regexp {(?=a)b(?!c)} $s",
+            r"regexp {(?i)a} $s",
+            r"regexp {***=a(b} $s",
+            r"regexp -expanded {a # (one} $s",
+            r"regexp $re $s",
+        ],
+    );
+}
+
+#[test]
+fn numbers_to_sort() {
+    let reg = Registry::bundled();
+    rows(
+        &reg,
+        &[
+            ("lsort -integer {1 b}", "2 expected integer but got \"b\""),
+            (
+                "lsort -integer {1 1.5}",
+                "2 expected integer but got \"1.5\"",
+            ),
+            (
+                "lsort -unique -real {1 x}",
+                "3 expected floating-point number but got \"x\"",
+            ),
+        ],
+    );
+    clean(
+        &reg,
+        &[
+            "lsort {a b}",
+            "lsort -integer {}",
+            "lsort -integer {3 0x1f -2}",
+            "lsort -real {1 .5 1e3 inf}",
+            "lsort -integer $l",
+            "lsort -integer -index 1 {{a 1} {b 2}}",
+            "lsort -integer -stride 2 {1 a 2 b}",
+            "lsort -integer -dictionary {a b}",
+            "lsort $how {a b}",
+        ],
+    );
+}
+
+/// The names depend on the installation: only misnomers of the encodings that
+/// every one has are told, with the name that Tcl takes.
+#[test]
+fn encodings() {
+    let reg = Registry::bundled();
+    rows(
+        &reg,
+        &[
+            (
+                "fconfigure $f -encoding utf8",
+                "3 unknown encoding \"utf8\"; did you mean \"utf-8\"?",
+            ),
+            (
+                "chan configure $f -blocking 0 -encoding latin1",
+                "6 unknown encoding \"latin1\"; did you mean \"iso8859-1\"?",
+            ),
+            (
+                "encoding convertto UTF-8 $s",
+                "2 unknown encoding \"UTF-8\"; did you mean \"utf-8\"?",
+            ),
+        ],
+    );
+    clean(
+        &reg,
+        &[
+            "fconfigure $f -encoding utf-8",
+            "fconfigure $f -encoding iso8859-1",
+            "fconfigure $f -encoding mine",
+            "encoding convertfrom utf8",
+            "encoding system utf-8",
+        ],
+    );
+}

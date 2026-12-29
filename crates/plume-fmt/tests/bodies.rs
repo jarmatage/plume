@@ -23,7 +23,7 @@ fn bodies_table() {
             "if {$a} {\n    x\n\n    y\n}\n",
         ),
         ("catch { close $f }", "catch {close $f}\n"),
-        ("if {$x} {   }", "if {$x} {}\n"),
+        ("if {$x} {   }", "if {$x} { }\n"),
         ("if {$x} {a; b}", "if {$x} {\n    a\n    b\n}\n"),
         ("if {$x} {a ;# c}", "if {$x} {a ;# c}\n"),
         (
@@ -77,19 +77,53 @@ fn bodies_table() {
 }
 
 /// Command substitutions are formatted wherever they appear, also inside
-/// an expression, and a body with nothing but whitespace in it is `{}`
-/// however many lines it spans.
+/// an expression, and a body with nothing but blank lines in it keeps one
+/// line break.
 #[test]
 fn more_bodies() {
     let rows: &[(&str, &str)] = &[
         ("if {[ foo  a ]} {x}", "if {[foo a]} {x}\n"),
-        ("proc p {} {\n\n}\n", "proc p {} {}\n"),
+        ("proc p {} {\n\n}\n", "proc p {} {\n}\n"),
         ("set x [\n]\n", "set x []\n"),
         (
             "apply {{x} {\nreturn $x\n}} 1\n",
             "apply {{x} {\n    return $x\n}} 1\n",
         ),
         ("if {$x} {a; b ;# c}", "if {$x} {\n    a\n    b ;# c\n}\n"),
+    ];
+    for &(input, expected) in rows {
+        check_fmt(input, expected);
+    }
+}
+
+/// A blank body stays blank and an empty one empty: Tcl deletes a constructor,
+/// a destructor or a file handler whose script is the empty string, and keeps
+/// one that holds a space.
+#[test]
+fn blank_bodies_do_not_become_empty() {
+    let rows: &[(&str, &str)] = &[
+        (
+            "oo::class create C {\n  constructor  {} {\n  }\n  destructor {\n\n\n  }\n}\n",
+            "oo::class create C {\n    constructor {} {\n    }\n    destructor {\n    }\n}\n",
+        ),
+        (
+            "oo::define C constructor {} {\n}\n",
+            "oo::define C constructor {} {\n}\n",
+        ),
+        (
+            "oo::define C destructor {  }",
+            "oo::define C destructor { }\n",
+        ),
+        ("oo::define C destructor {}", "oo::define C destructor {}\n"),
+        (
+            "oo::define C destructor {;}",
+            "oo::define C destructor { }\n",
+        ),
+        ("fileevent $f readable {\t}", "fileevent $f readable { }\n"),
+        ("while 1 {\n ;\n}", "while 1 {\n}\n"),
+        ("switch $x {a { } b {\n}}", "switch $x {a { } b {\n}}\n"),
+        ("set r [catch { }]", "set r [catch { }]\n"),
+        ("if {$x} {\r\n\r\n}\r\n", "if {$x} {\r\n}\r\n"),
     ];
     for &(input, expected) in rows {
         check_fmt(input, expected);
@@ -135,9 +169,10 @@ fn continuations_next_to_brackets() {
         // start and end go as usual.
         ("if {$x} {\\\n\n  a\n}", "if {$x} {\n    a\n}\n"),
         ("if {$x} {a \\\n\n}", "if {$x} {a\n}\n"),
-        // An empty body is `{}`, and a one-line body with several commands
-        // splits, whatever continuations it has.
-        ("if {$x} {\\\n}", "if {$x} {}\n"),
+        // A blank body keeps a line break, an empty substitution doesn't, and a
+        // one-line body with several commands splits, whatever continuations
+        // they have.
+        ("if {$x} {\\\n}", "if {$x} {\n}\n"),
         ("set x [\\\n]", "set x []\n"),
         ("if {$x} {\\\n a; b \\\n}", "if {$x} {\n    a\n    b\n}\n"),
     ];

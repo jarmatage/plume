@@ -118,3 +118,5 @@ proc ::util::summary {unused} {
 set ::util::report_dir ./reports
 # deliberate: expr-syntax
 if {[llength $argv] >} {puts "usage: procs.tcl"}
+# deliberate: misspelled-proc
+::util::histgoram {1 2 3}

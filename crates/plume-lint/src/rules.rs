@@ -9,16 +9,16 @@ mod comment_continuation;
 mod dollar_in_name;
 mod dynamic_code;
 mod eval_concat;
-mod expr_nodes;
+pub(crate) mod expr_nodes;
 mod expr_syntax;
-mod flow;
+pub(crate) mod flow;
 mod line_length;
 mod literal_args;
-pub(crate) mod methods;
 mod misplaced_comment;
 mod missing_dollar;
+mod misspelled_proc;
 mod misspelled_variable;
-mod near_miss;
+pub(crate) mod near_miss;
 mod package_not_found;
 mod possibly_unset_variable;
 mod proc_params;
@@ -31,16 +31,15 @@ mod source_not_found;
 mod string_compare_op;
 mod suspicious_switch;
 mod syntax_error;
-mod trailing_whitespace;
+pub(crate) mod trailing_whitespace;
 mod unbraced_body;
 mod unbraced_expr;
-mod unknown_command;
+pub(crate) mod unknown_command;
 mod unknown_method;
 mod unknown_variable;
 mod unopened_quote;
 mod unused_parameter;
 mod unused_variable;
-mod var_names;
 
 use crate::Severity;
 use crate::context::Ctx;
@@ -101,6 +100,7 @@ pub const RULES: &[RuleMeta] = &[
     meta("command-args", Error, Minimal, false),
     meta("abbreviated-name", Warning, Strict, true),
     meta("unknown-command", Warning, Strict, false).errors_in(Standard),
+    meta("misspelled-proc", Warning, Standard, false),
     meta("redefined-builtin", Warning, Standard, false),
     meta("proc-redefined", Warning, Standard, false),
     meta("dynamic-code", Warning, Strict, false),
@@ -177,6 +177,7 @@ const RUNNERS: &[(&str, Runner)] = &[
     ("command-args", command_args::run),
     ("abbreviated-name", abbreviated_name::run),
     ("unknown-command", unknown_command::run),
+    ("misspelled-proc", misspelled_proc::run),
     ("redefined-builtin", redefined_builtin::run),
     ("proc-redefined", proc_redefined::run),
     ("dynamic-code", dynamic_code::run),

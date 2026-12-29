@@ -16,6 +16,7 @@ use super::{
     ANSWER_WAIT, Built, Checked, Owed, SLICE, Server, Shape, VERIFY_AFTER, diagnostics,
     must_be_full,
 };
+use crate::cache::Store;
 use crate::check::{RuleArgs, lint_source};
 use crate::host::Answers;
 use crate::input::Inputs;
@@ -136,6 +137,7 @@ impl Server<'_> {
             found.refresh = updated.as_ref().is_none_or(|u| {
                 u.rebuilt
                     || u.redefined
+                    || u.procs
                     || u.changed.iter().any(|changed| {
                         self.documents
                             .iter()
@@ -226,16 +228,22 @@ impl Server<'_> {
             // The old workspace is not held while the new one is built.
             self.workspace = None;
             self.answers = Answers::default();
+            let mut store = Store::open(&layout.cached);
             let with = Building {
                 overlays: &overlays,
                 already_read: &HashMap::new(),
                 only_checked: false,
                 cache: Some(&mut self.cache),
-                store: None,
+                store: store.as_mut(),
                 jobs: None,
                 answers: Some(&mut self.answers),
             };
             let (workspace, walked) = build_workspace(&layout, session, with);
+            // It isn't held until the next full pass, which reads it again:
+            // a `check` may write it before then.
+            if let Some(store) = store {
+                store.save();
+            }
             self.workspace = Some(workspace);
             self.built = Some(Built { shape, walked });
         }
@@ -252,7 +260,7 @@ impl Server<'_> {
         found: &mut Outcome,
     ) {
         let changed: HashSet<&PathBuf> = updated.iter().flat_map(|u| &u.changed).collect();
-        let every = updated.is_none_or(|u| u.rebuilt || u.redefined);
+        let every = updated.is_none_or(|u| u.rebuilt || u.redefined || u.procs);
         let rule_args = RuleArgs {
             mode: None,
             select: None,

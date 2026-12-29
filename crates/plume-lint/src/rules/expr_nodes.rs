@@ -1,17 +1,15 @@
 //! What the expression rules share: finding the command an expression
-//! belongs to and the expressions of a command, the math functions a script
-//! defines, and re-parsing text as a braced expression.
+//! belongs to and the expressions of a command, and re-parsing text as a braced
+//! expression.
 
-use std::collections::HashSet;
-
-use plume_analysis::{Command, Target, command_facts, tail};
+use plume_analysis::{Command, Target};
 use plume_syntax::{Parse, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, parse};
 
-use crate::context::{Ctx, call_namespace};
+use crate::context::Ctx;
 
 /// Whether `kind` is a node of an expression, whose operands are its
 /// children.
-pub(super) fn is_expr_node(kind: SyntaxKind) -> bool {
+pub(crate) fn is_expr_node(kind: SyntaxKind) -> bool {
     matches!(
         kind,
         SyntaxKind::EXPR
@@ -27,12 +25,18 @@ pub(super) fn is_expr_node(kind: SyntaxKind) -> bool {
 /// commands its substitutions run. An expression with a syntax error has
 /// none.
 pub(super) fn expr_nodes(command: &Command) -> Vec<SyntaxNode> {
-    let mut out: Vec<SyntaxNode> = command
-        .words
-        .iter()
-        .flat_map(SyntaxNode::children)
-        .filter(|n| n.kind() == SyntaxKind::EXPR)
-        .collect();
+    nodes_of(
+        command
+            .words
+            .iter()
+            .flat_map(SyntaxNode::children)
+            .filter(|n| n.kind() == SyntaxKind::EXPR)
+            .collect(),
+    )
+}
+
+/// The expressions `out` and the nodes in them, as [`expr_nodes`] gives them.
+pub(super) fn nodes_of(mut out: Vec<SyntaxNode>) -> Vec<SyntaxNode> {
     let mut at = 0;
     while let Some(node) = out.get(at).cloned() {
         if node
@@ -52,44 +56,6 @@ pub(super) fn function_name(call: &SyntaxNode) -> Option<SyntaxToken> {
     call.first_child_or_token()
         .and_then(SyntaxElement::into_token)
         .filter(|t| t.kind() == SyntaxKind::IDENT)
-}
-
-/// The math functions a file may define, gathered at the first question.
-#[derive(Default)]
-pub(super) struct Functions {
-    /// The last parts of the names of the procs and other commands it
-    /// makes. `foo(1)` runs `tcl::mathfunc::foo` in the namespace of the
-    /// expression or the global one.
-    defined: Option<HashSet<String>>,
-}
-
-impl Functions {
-    /// Whether the file, or one it sees, may define the function `name`
-    /// that an expression of `command` calls.
-    pub(super) fn may_define(&mut self, cx: &Ctx, command: &Command, name: &str) -> bool {
-        let model = cx.model;
-        let defined = self.defined.get_or_insert_with(|| {
-            let own = model.procs.iter().filter_map(|p| p.name.as_deref());
-            let possible = model
-                .possible_commands
-                .iter()
-                .filter(|c| c.path == ["proc"])
-                .filter_map(|c| c.shapes.get(1)?.literal.as_deref());
-            let mut names: HashSet<String> =
-                own.chain(possible).map(|n| tail(n).to_owned()).collect();
-            names.extend(command_facts(model).created);
-            names
-        });
-        let full = format!("tcl::mathfunc::{name}");
-        defined.contains(name)
-            || cx.computed_command_names()
-            || cx.workspace_knows(command, &full)
-            || cx
-                .context
-                .may_be_proc(call_namespace(command, &full), &full)
-            || cx.context.may_be_unseen_proc(&full)
-            || cx.context.may_be_renamed(&full)
-    }
 }
 
 /// Whether `command` calls the bundled command `name`, `::name` included.

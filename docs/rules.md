@@ -1,23 +1,24 @@
 # Rules
 
-`plume check` runs the rules below. Each has a severity, a mode, and
-sometimes a fix:
+`plume check` runs the rules below. [The list](#the-list) gives each
+one's severity, mode and fix.
+
+plume would rather miss a mistake than report correct code. When a rule can't
+be sure, it stays quiet, and each entry says when ("Stays quiet").
+
+**Severity:**
 
 - **error**: the code fails, or would fail, when Tcl runs it.
 - **warning**: the code runs, but probably not as meant, or it is hard to
   check.
-- **Fix**: `--format json` includes a `fix` (text edits) for some findings.
-  A fix is offered only when it is certain to do what the finding says.
-  That can change what the code does: the `$` that `missing-dollar` adds
-  is the point of its fix, and [`unbraced-expr`](#unbraced-expr) says when
-  bracing changes a result. Each fix says which it is: a **safe** one keeps
-  the result of the code, an **unsafe** one (`missing-dollar`,
-  `unbraced-expr`, and `redundant-expr` around anything but an operator) may
-  change it. In a file that calls `after cancel {script}`, which finds the
-  script by its text, a fix inside a script given to `after` is unsafe too.
-  [`plume check --fix`](linter.md) applies the safe fixes,
-  and `--unsafe-fixes` the others too; [the language
-  server](editor.md#quick-fixes) offers each one as a quick fix.
+
+**Fix:** some findings come with one, where it is certain to do what the
+finding says. A **safe** fix keeps the result of the code; an **unsafe** one may
+change it. [`plume check --fix`](linter.md) applies the safe ones and
+`--unsafe-fixes` the others too, `--format json` prints them, and
+[an editor](editor.md#quick-fixes) offers each as a quick fix. In a file that
+cancels a script of `after` by its text, a fix inside [such a
+script](formatter.md#keeping-a-layout) is unsafe too.
 
 ## Modes
 
@@ -28,39 +29,14 @@ mode has every rule of the one before it.
 - `minimal`: the mistakes that fail when Tcl runs the code. It has the errors
   of `proc-params` and `unknown-variable`, and not their warnings.
 - `standard`, the default: those, and the rules worth following in any
-  script. It has the errors of `unknown-command`, and not its warnings.
+  script. It has the errors of `unknown-command` and its warnings about
+  misspelled Tcl commands, and not its other warnings.
 - `strict`: every rule, with those that report style (`trailing-whitespace`
-  and `line-length` among them: `plume format` takes care of both), or code
-  that is often right as it is.
+  and `line-length`, which `plume format` takes care of), or code that is often
+  right as it is.
 
-A rule's mode in the table below is the first that turns it on. `select`
-turns on a rule of a later mode, and `ignore` turns one off.
-
-## Code that never runs
-
-An arm of `if` that a literal condition rules out never runs: `if 0 { ... }`,
-`if {false} { ... }`, and every `elseif` and `else` after `if 1`. No rule
-reports anything between its braces, not even a syntax error, and nothing in
-it counts as defining, setting, requiring or sourcing anything. The
-substitutions of a word that isn't braced still happen, so `if 0 "puts $x"`
-reads `x`. A computed condition such as `{1 == 2}` is not folded.
-
-`plume format` formats such an arm like any other, and leaves one that
-doesn't parse as it is.
-
-## Rules and the workspace
-
-`plume check` reads the whole [workspace](workspace.md): it follows
-`source` and `package require` across files and repositories. Four rules
-need it (`package-not-found`, `source-not-found`, `command-before-require`
-and `unknown-method`), and `command-args`, `abbreviated-name`,
-`unknown-command`, `unknown-variable` and `unused-variable` use it to see
-procs, classes and globals of other files. A file checked on its own
-(stdin without `--stdin-filename`) gets only what the file itself shows.
-
-plume would rather miss a mistake than report correct code. When a rule can't
-be sure, it stays quiet. Each rule below says when it does that ("Stays
-quiet").
+A rule's mode in the list is the first that turns it on. `select` turns on a
+rule of a later mode, and `ignore` turns one off.
 
 ## The list
 
@@ -71,18 +47,19 @@ quiet").
 | [`comment-continuation`](#comment-continuation) | warning | standard | |
 | [`misplaced-comment`](#misplaced-comment) | warning | standard | |
 | [`unopened-quote`](#unopened-quote) | warning | standard | |
-| [`trailing-whitespace`](#trailing-whitespace) | warning | strict | yes |
+| [`trailing-whitespace`](#trailing-whitespace) | warning | strict | safe |
 | [`line-length`](#line-length) | warning | strict | |
 | [`command-args`](#command-args) | error | minimal | |
-| [`abbreviated-name`](#abbreviated-name) | warning | strict | yes |
-| [`unknown-command`](#unknown-command) | warning (some errors) | strict (errors: standard) | |
+| [`abbreviated-name`](#abbreviated-name) | warning | strict | safe |
+| [`unknown-command`](#unknown-command) | warning (some errors) | strict (misspelled Tcl commands: standard) | |
+| [`misspelled-proc`](#misspelled-proc) | warning | standard | |
 | [`redefined-builtin`](#redefined-builtin) | warning | standard | |
 | [`proc-redefined`](#proc-redefined) | warning | standard | |
 | [`dynamic-code`](#dynamic-code) | warning | strict | |
 | [`unbraced-body`](#unbraced-body) | warning | standard | |
 | [`eval-concat`](#eval-concat) | warning | standard | |
-| [`unbraced-expr`](#unbraced-expr) | warning | standard | when safe |
-| [`redundant-expr`](#redundant-expr) | warning | standard | when safe |
+| [`unbraced-expr`](#unbraced-expr) | warning | standard | unsafe |
+| [`redundant-expr`](#redundant-expr) | warning | standard | safe or unsafe |
 | [`expr-syntax`](#expr-syntax) | error | minimal | |
 | [`string-compare-op`](#string-compare-op) | warning | strict | |
 | [`suspicious-switch`](#suspicious-switch) | warning | standard | |
@@ -90,7 +67,7 @@ quiet").
 | [`possibly-unset-variable`](#possibly-unset-variable) | warning | strict | |
 | [`unused-variable`](#unused-variable) | warning | standard | |
 | [`unused-parameter`](#unused-parameter) | warning | strict | |
-| [`missing-dollar`](#missing-dollar) | warning | standard | yes |
+| [`missing-dollar`](#missing-dollar) | warning | standard | unsafe |
 | [`dollar-in-name`](#dollar-in-name) | warning | standard | |
 | [`array-scalar-mismatch`](#array-scalar-mismatch) | error | minimal | |
 | [`proc-params`](#proc-params) | warning (some errors) | standard (errors: minimal) | |
@@ -101,65 +78,68 @@ quiet").
 
 ## Suppressing findings
 
-A comment can turn findings off, as in Ruff:
+Every rule but `syntax-error` can be silenced with a comment. To turn a rule off
+for a project or a directory, use `ignore` and `per-file-ignores` in
+[`plume.toml`](configuration.md).
 
 ```tcl
 set x [expr $a + 1] ;# noqa: unbraced-expr
 set y [expr $b + 1] ;# noqa: unbraced-expr, line-length
 set z [expr $c + 1] ;# noqa
+report_timing -max_paths 10 \
+    -nworst 1 ;# noqa: line-length
 ```
 
-- `# noqa: rule-a, rule-b` turns off those rules on the comment's own line.
-  `# noqa` with no rules turns off every rule on that line. Case doesn't
-  matter, and the directive may follow other text in the comment
-  (`;# slow on purpose # noqa: unbraced-expr`).
-- When the comment ends a command that is continued with `\` over several
-  lines, it covers all of them:
-
-  ```tcl
-  report_timing -max_paths 10 \
-      -nworst 1 ;# noqa: line-length
-  ```
-
+- `# noqa: rule-a, rule-b` turns off those rules on the comment's own line, and
+  `# noqa` every rule. After a command continued with `\`, it covers all of the
+  command's lines. Case doesn't matter, and the directive may follow other text
+  in the comment (`;# slow on purpose # noqa: unbraced-expr`).
 - `# plume: noqa-file rule-a rule-b` anywhere in a file turns those rules off
-  for the whole file (commas or spaces between names). `# plume: noqa-file`
-  with no rules turns every rule off for the file.
-- Only real comments count. `noqa` inside a string or braced data does
-  nothing. A braced argument of a command plume can't see into (a vendor
-  command without a signature, or a proc of the file) may be a script, so
-  a comment in it counts as in normal code:
-
-  ```tcl
-  foreach_in_collection c $cells {
-      puts "[get_object_name $c] [get_attribute $c ref_name] ..." ;# noqa: line-length
-  }
-  ```
-- In an editor, [the language server](editor.md#quick-fixes) offers to add
-  the comment for a finding, where it is certain to work.
+  for the whole file (commas or spaces between names), and
+  `# plume: noqa-file` every rule.
+- Only real comments count, not `noqa` inside a string or braced data. A braced
+  argument of a command plume can't see into (a vendor command without a
+  signature, or a proc of the file) may be a script, so a comment in it counts.
 - Unknown rule names in a directive are ignored.
 - `syntax-error` can't be suppressed. Listing it in `ignore`,
   `extend-ignore`, `per-file-ignores` or `--ignore` is a config error
   (exit code 2).
+- [The language server](editor.md#quick-fixes) offers to add the comment, where
+  it is certain to work.
 
-To turn rules off for a whole project or directory, use `ignore` and
-`per-file-ignores` in [`plume.toml`](configuration.md).
+## Code that never runs
+
+An arm of `if` that a literal condition rules out never runs: `if 0 { ... }`,
+`if {false} { ... }`, and every `elseif` and `else` after `if 1`. No rule
+reports anything between its braces, not even a syntax error, and nothing in
+it counts as defining, setting, requiring or sourcing anything. The
+substitutions of a word that isn't braced still happen, so `if 0 "puts $x"`
+reads `x`. A computed condition such as `{1 == 2}` is not folded.
+`plume format` formats such an arm, unless it doesn't parse.
+
+## Rules and the workspace
+
+`plume check` reads the whole [workspace](workspace.md) and follows `source` and
+`package require` across files and repositories. Where an entry says "a file it
+sees", it means [these files](workspace.md#what-each-file-sees).
+
+A file checked on its own (stdin without `--stdin-filename`) gets only what the
+file itself shows, and nothing from `package-not-found`, `source-not-found`,
+`command-before-require` and `unknown-method`.
 
 ## `syntax-error`
 
-**Severity:** error. **Mode:** minimal; it can't be ignored or suppressed
-(naming it in `ignore` is a config error, exit code 2).
+**Severity:** error. **Mode:** minimal; it can't be ignored or suppressed.
 
 Reports a script Tcl can't parse: an unclosed brace, quote, or bracket,
 extra characters after a close brace or quote, a missing `}` in `${…}`, or an
 unbalanced close brace. It looks inside the bodies of every command plume
-knows (and of the commands a [signature file](signatures.md) describes).
+knows, and of the commands a [signature file](signatures.md) describes.
 
 ```tcl
-puts "done"x
+puts "done"x    ;# extra characters after close-quote
+set x {a        ;# at the end of a file: missing close-brace
 ```
-
-reports `extra characters after close-quote`, and `set x {a` at the end of a
-file reports `missing close-brace`.
 
 ## `brace-in-comment`
 
@@ -184,9 +164,8 @@ proc p {} {
 }
 ```
 
-**Stays quiet** for comments at the top level of a file (outside any
-braces), and for a block of consecutive comment lines whose braces balance
-together (commented-out code).
+**Stays quiet** for comments outside any braces, and for consecutive comment
+lines whose braces balance together (commented-out code).
 
 ## `comment-continuation`
 
@@ -202,15 +181,9 @@ set mode fast
 ```
 
 **Stays quiet** when the swallowed line is blank, is a comment itself, or is
-indented deeper than the comment (the rest of a commented-out command). It
-also stays quiet for the way a script started by `sh` hands itself to
-`tclsh`, a comment among the first lines of the file that swallows an `exec`:
-
-```tcl
-#!/bin/sh
-# the next line restarts using tclsh \
-exec tclsh "$0" ${1+"$@"}
-```
+indented deeper than the comment (the rest of a commented-out command), and for
+a comment among the first lines of a file that swallows an `exec`, the way a
+script started by `sh` hands itself to `tclsh`.
 
 ## `misplaced-comment`
 
@@ -225,9 +198,9 @@ set retries 3 ;# per stage   ;# Good
 ```
 
 **Stays quiet** unless the `#` word makes the argument count of a command
-plume knows wrong (`puts #` and `set color #ff0000` are fine). When it
-reports, `command-args` doesn't report the same call. Commands plume doesn't
-know (vendor commands without a signature file) are never checked.
+plume knows wrong (`puts #` and `set color #ff0000` are fine), so commands
+without a signature are never checked. `command-args` doesn't report the same
+call again.
 
 ## `unopened-quote`
 
@@ -246,35 +219,33 @@ words of an expression (`expr` reads quotes itself).
 
 ## `trailing-whitespace`
 
-**Severity:** warning. **Mode:** strict. **Fix:** yes.
+**Severity:** warning. **Mode:** strict. **Fix:** safe, deletes the whitespace.
 
-Reports spaces and tabs at the end of a line, between words or commands or
-at the end of a comment. A backslash followed by a space at the end of a
-line is reported on its own: `\ ` is an escaped space, not a line
-continuation, so the next line becomes a separate command.
+Reports spaces and tabs at the end of a line. A backslash followed by a space
+at the end of a line is reported on its own: `\ ` is an escaped space, not a
+line continuation, so the next line becomes a separate command.
 
 ```tcl
 report_timing -max_paths 10 \␠
     -nworst 1
 ```
 
-**Fix:** delete the whitespace. There is no fix for `\ ` (you need to decide
-whether a continuation was meant), or for whitespace after a `\` that ends a
-comment (removing it would make the comment swallow the next line).
-
-As the rule is only in `strict`, `plume check --fix` and an editor's
-`source.fixAll` don't trim lines by default: select the rule for that.
-`plume format` always trims them.
+There is no fix for `\ ` (you need to decide whether a continuation was meant),
+or for whitespace after a `\` that ends a comment (without it, the comment would
+swallow the next line).
 
 **Stays quiet** for whitespace inside braced data or a quoted string: it is
 part of a value.
+
+`plume format` always trims lines. `plume check --fix` and an editor's
+`source.fixAll` do so only when this rule is on.
 
 ## `line-length`
 
 **Severity:** warning. **Mode:** strict.
 
-Reports a line longer than `line-length` characters (default 100, set in
-[`plume.toml`](configuration.md)). Characters are counted, not bytes.
+Reports a line longer than [`line-length`](configuration.md#line-length)
+characters (default 100). Characters are counted, not bytes.
 
 **Stays quiet** for lines that contain a URL (`://`), which can't be
 wrapped.
@@ -287,11 +258,11 @@ reported: long comments, strings and braced data.
 
 **Severity:** error. **Mode:** minimal.
 
-Reports calls of known commands, of procs, and of TclOO methods and
-constructors, that Tcl would reject: the wrong number of arguments, an
-unknown or ambiguous subcommand or option, an option missing its value,
-a malformed `if`, `try`, or `foreach`, or a literal argument that can't be
-right. The messages are Tcl's own.
+Reports a call that Tcl would reject: the wrong number of arguments, an unknown
+or ambiguous subcommand or option, an option missing its value, a malformed
+`if`, `try`, or `foreach`, or a literal argument that can't be right. The
+messages are worded like Tcl's, but may differ in a detail, such as the name of
+an argument.
 
 ```tcl
 string range $name 0             ;# wrong # args: should be "string range string first last"
@@ -301,10 +272,18 @@ proc p {a {b 1}} {}
 p                                ;# wrong # args: should be "p a ?b?"
 ```
 
-Known commands are the Tcl 8.6 built-ins, TclOO, the packages that ship with
-Tcl, and whatever your [signature files](signatures.md) describe.
+It checks:
 
-A literal argument is one without substitutions. plume reports it when Tcl 8.6
+- **known commands:** the Tcl 8.6 built-ins, TclOO, the packages that ship with
+  Tcl, and whatever your [signature files](signatures.md) describe;
+- **procs** of the file, of the files it sees and of the packages it requires;
+- **methods** of an object whose [class plume knows](workspace.md#tcloo)
+  (`my scale 1 2`, `$rect scale 1 2` after `set rect [Rect new …]`), inherited
+  ones too;
+- **constructors** (`Rect new`, `Rect create r`), inherited ones too. A class
+  with none accepts any arguments.
+
+**Literal arguments:** a word without substitutions is reported when Tcl 8.6
 rejects it whatever else the script does:
 
 ```tcl
@@ -317,83 +296,56 @@ open $f rw                       ;# illegal access mode "rw"
 format "%s: %d" $name            ;# not enough arguments for all format specifiers
 switch $x {1 {puts one} 2}       ;# extra switch pattern with no body
 expr {sqrt($a, $b)}              ;# too many arguments for math function "sqrt"
+regexp {a(b} $x                  ;# couldn't compile regular expression pattern: parentheses () not balanced
+lsort -integer {1 b}             ;# expected integer but got "b"
+fconfigure $f -encoding utf8     ;# unknown encoding "utf8"; did you mean "utf-8"?
+fconfigure $f -bufering none     ;# bad option "-bufering"; did you mean "-buffering"?
 ```
 
-It checks integers, indexes, booleans, dictionaries and lists of pairs, fixed
-words (the classes of `string is`, the origin of `seek`), access modes, the
-values of `-blocking`, `-buffering`, `-buffersize` and `-translation` of a
-channel, the format strings of `format` and `scan`, and the number of
-arguments of a math function. Numbers are read as Tcl 8.6 reads them: `08` is
-no integer, and `0x1F`, `{ 5 }` and `1+1` (as an index) are fine. A signature
-file can ask for the [same checks](signatures.md#checked-literals).
+It also checks booleans, dictionaries, the values of the options that every
+channel has, and the format strings of `scan`; and of a regular expression the
+parentheses, brackets and quantifiers. Numbers are read as Tcl 8.6 reads them:
+`08` is no integer, and `0x1F` and `1+1` (as an index) are fine.
 
-Across the [workspace](workspace.md), it also checks:
-- calls of procs defined in the files the file sources or that source it,
-  and in the packages it requires, with the name as called (a proc
-  imported with `namespace import` is `fmt`, not `util::fmt`):
+**Configure:** if your tool's version of a built-in takes arguments Tcl's
+doesn't, [write a signature for
+it](signatures.md#vendor-shells-that-extend-built-ins), which replaces the
+bundled one. A signature file can also ask for the [literal
+checks](signatures.md#checked-literals).
 
-  ```tcl
-  package require flowlib
-  flowlib::util::fmt_ns $wns 2 ns    ;# wrong # args: should be "flowlib::util::fmt_ns value ?digits?"
-  ```
+**Stays quiet** about any call:
+- of a command plume doesn't know, such as a vendor command without a signature;
+- with an `{*}` word, to a proc or a method (the count is unknown);
+- of a name that a proc, `rename`, `interp alias` or `namespace import` of the
+  file or of a file it sees redefines, or a proc that two files it sees define
+  with different parameters: plume can't tell [which one
+  runs](workspace.md#procs);
+- of a constructor that several definitions give different parameters, when one
+  of them may not run (it is in an `if`, or in a proc);
+- of a method or constructor of a class plume [can't see
+  whole](workspace.md#tcloo), or, from outside the object, of a method that
+  isn't exported, which [`unknown-method`](#unknown-method) reports.
 
-- method calls on an object whose class plume knows (`my scale 1 2`,
-  `$rect scale 1 2` after `set rect [Rect new …]`, `obj scale 1 2` after
-  `Rect create obj …`), with the method looked up in the class, its
-  mixins and its superclasses, as in Tcl;
-- constructor calls (`Rect new`, `Rect create r`), with the constructor
-  inherited from a superclass when the class has none, and any arguments
-  accepted when no class of the hierarchy has one:
+It also stays quiet about the options of `source` (Synopsys shells add `-echo`
+and `-verbose`), the word of `exit` (many tools take `exit -force`), a math
+function that a visible file may define itself, and what
+[`missing-dollar`](#missing-dollar) or
+[`suspicious-switch`](#suspicious-switch) reports when that rule is on.
 
-  ```tcl
-  oo::class create Circle {constructor {name radius} {...}}
-  set c [Circle new io_ring]         ;# wrong # args: should be "Circle new name radius"
-  ```
-
-**Stays quiet** for:
-- a literal argument in a `catch`, or in the body of a `try` with an `on
-  error` or `trap` handler: a script may be after the error;
-- a literal argument that is wrong only sometimes or only for its value: an
-  integer out of range, a value that doesn't fit its `%d`, a regular
-  expression, an unknown encoding, a channel option that plume doesn't know;
-- the word of `exit`, which many tools replace with one that takes options
-  (`exit -force`);
-- a math function that a visible file may define itself;
-- a word that [`missing-dollar`](#missing-dollar) reports, and a `switch` list
-  thrown off by a comment that [`suspicious-switch`](#suspicious-switch)
-  reports, when that rule is on;
-- calls with an `{*}` word to a proc or a method (the count is unknown);
-- commands plume doesn't know, such as vendor commands without a signature;
-- a call whose name a proc of the file, or of a file it sees, redefines
-  (plume can't tell which one runs): a `proc` named `X` or `ns::X` stops
-  calls to `X` from being checked against the built-in, and so does a global
-  one in any file of the workspace when the checked file sees [code plume
-  can't read](workspace.md#code-plume-cant-read). A `rename`, `interp alias`
-  or `namespace import` onto the name counts as such a `proc` does, in the
-  file too (see [the workspace](workspace.md#procs));
-- a proc that two files the checked file sees define with different
-  parameters (a file shared by two tools' flows, each with its own
-  `report`), and a name some file renames, aliases or creates as another
-  command;
-- a constructor that several definitions give a class with different
-  parameters, when one of them may not run (it is in an `if`, or in a proc);
-- methods and constructors of a class plume can't see whole, and the other
-  TclOO cases listed under [`unknown-method`](#unknown-method);
-- a call from outside the object of a method that isn't exported
-  (`$r Check 1`): Tcl fails with `unknown method` whatever the arguments,
-  so only [`unknown-method`](#unknown-method) reports it;
-- the options of `source`. Vendor shells add their own (`source -echo
-  -verbose run.tcl` in Fusion Compiler, Design Compiler and PrimeTime), so
-  only the file name is checked.
-
-Vendor shells extend some other built-ins too. If your tool's version of a
-built-in takes arguments Tcl's doesn't, write a signature for it: a
-[signature file](signatures.md#vendor-shells-that-extend-built-ins) replaces
-the bundled signature of the same name.
+A literal argument isn't reported:
+- in a `catch`, or in the body of a `try` with an `on error` or `trap` handler:
+  a script may be after the error;
+- when it is wrong only sometimes or only for its value: an integer out of
+  range, a value that doesn't fit its `%d`, an encoding or a channel option that
+  plume doesn't know;
+- when the value comes from a variable (`set d {a 1 b}; dict get $d a`);
+- in a regular expression with an embedded option, a lookahead or a
+  back-reference, one of `regexp -expanded`, and those of `lsearch` and
+  `switch`.
 
 ## `abbreviated-name`
 
-**Severity:** warning. **Mode:** strict. **Fix:** yes.
+**Severity:** warning. **Mode:** strict. **Fix:** safe, writes the full name.
 
 Reports a subcommand or option written as a unique prefix of its full name.
 Tcl accepts these, but they are hard to read and break when a later version
@@ -405,39 +357,31 @@ lsort -dict $names   ;# Bad
 string length $s     ;# Good
 ```
 
-**Fix:** replace the word with the full name.
-
 **Stays quiet** for ambiguous prefixes (those are `command-args` errors),
 for calls plume couldn't fully match against the signature, and for calls
-of a command that a proc of the file, or of a file it sees, redefines
-(`proc lsort {args} {...}` in a sourced file).
+of a command that a proc of the file, or of a file it sees, redefines.
 
 ## `unknown-command`
 
-**Severity:** warning, or error for a misspelled Tcl command.
-**Mode:** strict; the errors in standard too.
+**Severity:** warning, or error for a misspelled Tcl command and a stray
+`else`. **Mode:** strict; the errors, and every misspelled Tcl command, in
+standard too.
 
-Reports a call of a command that nothing defines: not a built-in, not a
-command of a bundled package or a signature file, not a proc, class,
-object, alias, or ensemble created in the same file or in a file it sees
-(the files it sources, the files that source it, and the packages they
-require; see [the workspace](workspace.md)).
+Reports a call of a command that nothing defines: not a built-in, not a command
+of a bundled package or a signature file, not a proc, class, object, alias, or
+ensemble of the file or of a file it sees.
 
 ```tcl
-foo_tool -x 1    ;# unknown command "foo_tool"
+foo_tool -x 1        ;# unknown command "foo_tool"
+expr {sqr($x)}       ;# unknown math function "sqr"
 ```
-
-A math function is a command too (`tcl::mathfunc::NAME`), so an expression
-that calls one nobody defines is reported here: `expr {sqr($x)}` gives
-`unknown math function "sqr"`.
 
 Such a warning is only in `strict` because a file usually uses commands that
 other files, or the EDA tool, define. Turn it on for self-contained scripts,
 or once your vendor commands have [signature files](signatures.md).
 
-A name that is one slip away from a built-in Tcl command (a letter too many,
-left out, or replaced, or two neighbours swapped) is an error, and `standard`
-reports it:
+**Misspelled Tcl commands:** a name that is one slip away from a built-in (a
+letter too many, left out, or replaced, or two neighbours swapped) is an error:
 
 ```tcl
 foreach f $files {
@@ -445,70 +389,107 @@ foreach f $files {
 }
 ```
 
-It stays an ordinary unknown command, for `strict`, when the name:
-- has fewer than 4 characters, contains `::`, or starts with another letter
-  than the command;
-- is the command with another end: `putsx`, `exec2` and `renames` are often
-  helpers, or a tool's commands. A last letter that is left out or repeated
-  (`regex`, `breakk`) is a slip;
-- differs by letter case, a digit or an underscore (`forEach`, `up_date`);
-- is a command of an EDA tool, Tk, Unix or a later Tcl, or a plain word
-  (`edit`, `flash`, `chain`, `clone`, `upload`);
-- is one that the file asks about with `info commands` or `info procs`;
-- is close only to a command of your project or of a package: a wrapper is
-  often named almost like the command it wraps.
+After code that may define commands (see "Stays quiet"), it is a warning, for a
+name that is in the file once and not in a `catch`.
 
-**Stays quiet**, for errors and warnings alike:
-- from the first command that may define commands plume can't see,
-  onwards: a `source` it can't follow (a computed path, or a missing
-  file), `load`, `auto_load`, an `interp alias` with a computed target, a
-  `package require` it can't follow (a missing package, a known extension
-  such as `Thread` or `Tk`, or one whose `pkgIndex.tcl` entry it can't
-  read), or a `namespace import` of commands plume has no procs for. A
-  `source` or `package require` that plume follows keeps the check going,
-  and so does a relative `source` it can't find (`source setup.tcl`: the
-  file may be in the run directory). `package require` of `http`,
-  `msgcat`, `tcltest`, `platform`, `platform::shell`, `opt`, `Tcl` or
-  `TclOO` keeps it going too;
-- inside proc, method, and lambda bodies once the file has any such command
-  (a body runs when it is called, maybe after it);
-- for the whole file when it defines `proc unknown`, calls `namespace
-  unknown`, or creates a proc, rename, or alias with a computed name, or
-  when any file it sees does one of these or has a command from the first
-  bullet.
+A name that somebody may have meant is an ordinary unknown command, for `strict`:
+one of fewer than 4 characters, a likely helper (`putsx`, `up_date`), or a
+command of an EDA tool, Tk, Unix or a later Tcl. `ste x 1` is reported when the
+script uses `x`. [Misspelled names](workspace.md#misspelled-names) has every
+condition.
+
+A name one slip away from a proc of your project is
+[`misspelled-proc`](#misspelled-proc)'s, and reported here only while that rule
+is off.
+
+**A stray `else` or `elseif`:** on a line of its own it is a command to Tcl,
+which ends the script there, so it is an error when an `if` is the command
+before it:
+
+```tcl
+if {$fast} {
+    set effort low
+}
+else {                      ;# unknown command "else"
+    set effort high
+}
+```
+
+It is reported wherever it stands, unless the file or one it sees defines the
+name or handles unknown commands (`proc unknown`).
+
+**Stays quiet** about all other names after code that may define commands plume
+can't see: a computed or missing `source`, `load`, a `package require` it can't
+follow, and [a few more](workspace.md#code-plume-cant-read). That goes for
+- the rest of the file, and every proc, method and lambda body in it (a body
+  runs when it is called, maybe later);
+- the whole file when it has a `proc unknown`, a `namespace unknown`, or a proc,
+  `rename` or alias with a computed name, or when another file it sees has any
+  of these or of the above.
+
+A `source` or `package require` that plume follows keeps the check going, and so
+does a relative `source` it can't find (`source setup.tcl`: the file may be in
+the run directory).
+
+## `misspelled-proc`
+
+**Severity:** warning. **Mode:** standard.
+
+Reports a call of a command that nothing defines and whose name is one slip away
+from a proc of the project, whether or not plume can tell that the file loads it:
+
+```tcl
+proc report_summary {design} {...}
+
+report_sumary $top    ;# is one letter short of "report_summary"
+```
+
+A tool has commands that plume doesn't know, and a wrapper is often named almost
+like the command it wraps. So the rule takes only a name that nobody can have
+meant: the file writes it once, and it isn't a likely name of its own, as
+`get_cells` is next to `get_cell`. [Misspelled
+names](workspace.md#misspelled-names) has every condition.
+
+**Stays quiet** beside a `proc unknown` or a proc with a computed name, but not
+after a `source` that plume can't follow. A name that is closer to a built-in
+Tcl command is [`unknown-command`](#unknown-command)'s.
+
+**Configure:** if the name is a command of your tool, describe it in a
+[signature file](signatures.md). A `noqa` of `unknown-command` covers this rule
+too; `ignore = ["unknown-command"]` doesn't.
 
 ## `redefined-builtin`
 
 **Severity:** warning. **Mode:** standard.
 
-Reports a `proc` whose name is a command plume's bundled signatures
-describe (a Tcl built-in, or a command of a package that ships with Tcl),
-which replaces it for the whole interpreter. Commands that only your own
-[signature files](signatures.md) describe aren't reported: those files
-usually describe the procs your project defines.
+Reports a `proc` that replaces, for the whole interpreter, a Tcl built-in or a
+command of a package that ships with Tcl (`proc unknown` too).
 
 ```tcl
 proc lmap {varName items body} {...}    ;# Bad: replaces Tcl 8.6's lmap
 ```
 
-**Stays quiet** for a conditional definition, such as a backport guarded by
-`if {[info commands lmap] eq {}} {...}` or by an early `return` before it
-(not one that `catch` takes, or a `return -code error`), for a proc in a
-namespace
-(`namespace eval cfg {proc set {k v} {...}}` defines `cfg::set`), for
-`msgcat::mcunknown`, which its manual page tells applications to redefine,
-and when the command was renamed earlier in the file, the wrapping idiom:
+**Stays quiet** for:
+- a command that only your own [signature files](signatures.md) describe: those
+  usually describe the procs your project defines;
+- a conditional definition, such as a backport guarded by
+  `if {[info commands lmap] eq {}} {...}` or by an early `return` before it
+  (not one that `catch` takes, or a `return -code error`);
+- a proc in a namespace (`namespace eval cfg {proc set {k v} {...}}` defines
+  `cfg::set`);
+- `msgcat::mcunknown`, which its manual page tells applications to redefine;
+- a command that was renamed earlier in the file, the wrapping idiom:
 
-```tcl
-rename exit __exit
-proc exit {{code 0}} {
-    cleanup
-    __exit $code
-}
-```
+  ```tcl
+  rename exit __exit
+  proc exit {{code 0}} {
+      cleanup
+      __exit $code
+  }
+  ```
 
 A call at the top level of the file above such a `proc` still runs the
-bundled command, and isn't read as a call of the proc.
+bundled command, and is checked as one.
 
 ## `proc-redefined`
 
@@ -525,20 +506,18 @@ proc ::util::warn {msg {code ""}} {...}    ;# Bad
 
 **Stays quiet** when the parameters are the same, when either definition is
 conditional (inside an `if`, a `catch`, a proc body, ...), and when the proc
-is renamed between the two definitions (`rename p p_orig`, the wrapping
-idiom).
+is renamed between the two (`rename p p_orig`, the wrapping idiom).
 
 ## `dynamic-code`
 
 **Severity:** warning. **Mode:** strict.
 
 Reports a script argument that is a lone variable or command substitution:
-its code is only known when it runs, so plume can't check it (and neither
-can a reader).
+its code is only known when it runs, so neither plume nor a reader can check it.
 
 ```tcl
 set on_fail {log ERROR "failed"}
-if {$count > 0} $on_fail       ;# Bad
+if {$count > 0} $on_fail               ;# Bad
 if {$count > 0} {log ERROR "failed"}   ;# Good
 ```
 
@@ -547,9 +526,8 @@ if {$count > 0} {log ERROR "failed"}   ;# Good
   `chan event`, `package ifneeded`, `uplevel #0`);
 - a script built with `[list ...]`;
 - a proc parameter passed on (`proc with_stage {body} {uplevel 1 $body}`):
-  the script is checked where it is written.
-
-A quoted or mixed word (`"puts $x"`) is `unbraced-body`'s, not this rule's.
+  the script is checked where it is written;
+- a quoted or mixed word (`"puts $x"`), which is `unbraced-body`'s.
 
 ## `unbraced-body`
 
@@ -590,7 +568,8 @@ current`): joining those changes nothing.
 
 ## `unbraced-expr`
 
-**Severity:** warning. **Mode:** standard. **Fix:** when safe.
+**Severity:** warning. **Mode:** standard. **Fix:** unsafe, braces the
+expression.
 
 Reports an expression that isn't braced, for `expr` and the conditions of
 `if`, `while`, and `for`, when it has a substitution (or several words with
@@ -603,30 +582,16 @@ set util [expr $used * 100.0 / $total]      ;# Bad
 set util [expr {$used * 100.0 / $total}]    ;# Good
 ```
 
-**Fix:** brace the expression, when the braced expression parses and each
-substitution in it is a whole operand. An expression that is a single
-substitution (`expr $e`, `if $cond`, `expr [join $l +]`) gets no fix: it
-most likely holds or builds expression text on purpose.
-
-```tcl
-set a "3 + 4"
-expr $a      ;# 7: Tcl substitutes "3 + 4" and evaluates it
-expr {$a}    ;# "3 + 4": the braced expression reads the value
-```
-
-The fix still changes behavior when a variable inside a larger expression
-holds expression text rather than a value (`expr $a * 2` with `a` set to
-`"3 + 4"`): this is the double substitution the rule warns about, but code
-may rely on it. Review the fix where a variable may hold an expression.
-
-Nested unbraced expressions (`if [expr $x] {}`) give two findings whose fixes
-overlap: bracing the condition, and bracing the inner `expr`. `--fix` applies
-one, and the other in its next round.
+The fix changes the result where a variable holds expression text rather than a
+value (`expr $a * 2` with `a` set to `"3 + 4"`), so review it there. It is
+offered when Tcl accepts the braced expression and each substitution in it is a
+whole operand. A single substitution (`expr $e`, `if $cond`, `expr [join $l +]`) gets
+no fix: it most likely holds or builds expression text on purpose.
 
 ## `redundant-expr`
 
-**Severity:** warning. **Mode:** standard. **Fix:** when the text allows it;
-safe around an operator other than `**`.
+**Severity:** warning. **Mode:** standard. **Fix:** safe around an operator
+other than `**`, else unsafe; replaces `[expr {x}]` with `(x)`.
 
 Reports `[expr ...]` used as an operand of an expression, which can hold the
 inner expression directly.
@@ -636,25 +601,33 @@ if {[expr {abs($wns)}] > 0.05} {...}    ;# Bad
 if {abs($wns) > 0.05} {...}             ;# Good
 ```
 
-**Fix:** replace `[expr {x}]` with `(x)`, when the inner `expr` has one
-braced, valid argument with no backslash in it.
+There is a fix when the inner `expr` has one braced, valid argument with no
+backslash in it.
 
 ## `expr-syntax`
 
 **Severity:** error. **Mode:** minimal.
 
-Reports a braced expression Tcl can't parse: a missing operand, an unknown
-operator, unbalanced parentheses, or a number with a leading zero that isn't
-octal. It checks the expressions of `expr`, `if`, `while`, `for`, and every
-other known command that takes one.
+Reports an expression Tcl can't evaluate: a missing operand, an unknown
+operator, unbalanced parentheses, a bare name, a number with a leading zero
+that isn't octal, or a string where an operator needs a number. It checks the
+expressions of `expr`, `if`, `while`, `for`, and every other known command that
+takes one, when they are braced or have nothing to substitute.
 
 ```tcl
 if {[llength $argv] >} {...}    ;# missing operand
 if {$month == 08} {...}         ;# invalid octal number "08"
+while {i < 3} {incr i}          ;# invalid bareword "i"; did you mean "$i"?
+expr 1 +                        ;# missing operand
+expr {"a" + $x}                 ;# can't use non-numeric string as operand of "+"
+if {$mode eq fast} {...}        ;# invalid bareword "fast"; a string needs quotes, and a variable a "$"
 ```
 
-**Stays quiet** about `08` in a `catch`, and in the body of a `try` with an
-`on error` or `trap` handler.
+A boolean (`true`, `off`, or the start of one, such as `t`), `inf` and `nan` need
+no quotes.
+
+**Stays quiet** in a `catch`, and in the body of a `try` with an `on error` or
+`trap` handler, except about an expression that doesn't parse.
 
 [`unknown-command`](#unknown-command) reports unknown math functions, and
 [`command-args`](#command-args) those with the wrong number of arguments.
@@ -695,21 +668,22 @@ switch -- $level {
 }
 ```
 
-reports two findings. On line 2, `#` is a pattern and `most` its body (the
-comment's words are arms too). On line 4, `others` matches only the string
-"others".
+gives two findings: `#` is a pattern with the body `most`, and `others` matches
+only the string "others".
 
 **Stays quiet** for a `#` pattern with a braced body (`#* {puts comment}`
 with `-glob` is deliberate) and when the arm list isn't written out.
 
 ## `unknown-variable`
 
-**Severity:** error, or warning for a misspelled global.
-**Mode:** standard; the errors in minimal too.
+**Severity:** error, or warning for a misspelled name that plume can't be sure
+of. **Mode:** standard; the errors in minimal too.
 
-Reports a read of a variable that nothing in a proc, method, or lambda body
-sets, declares, or links, so the read fails with `can't read "x": no such
-variable`.
+Reports a read of a variable that nothing sets, declares, or links, so the read
+fails with `can't read "x": no such variable`. It checks three places.
+
+**In a proc, method, or lambda body,** every variable, and a read of a local
+after an `unset` of it that always runs:
 
 ```tcl
 namespace eval cfg {
@@ -718,9 +692,9 @@ namespace eval cfg {
 }
 ```
 
-In a file that other files source, or a package's file, it also checks
-global and namespace code: a read of a global that no file the checked
-file sees sets (see [what each file sees](workspace.md#what-each-file-sees)).
+**In the global and namespace code of a file that other files source, or of a
+package's file,** a global that no file the checked file [sees](workspace.md#what-each-file-sees)
+sets:
 
 ```tcl
 # flow/run.tcl
@@ -731,84 +705,76 @@ source scripts/setup.tcl
 puts $rundir    ;# Bad: can't read "rundir": no such variable
 ```
 
-**Tool globals:** EDA tools set globals of their own
-(`synopsys_program_name`, `search_path`, the variables your launch script
-sets). A global that the flow's root script reads without setting counts
-as set by the tool for every file that script loads. A global that only a
-sourced file reads is reported: list it in
-[`known-globals`](configuration.md#project-known-globals).
-
-**Misspelled globals:** in every other file (a flow script that a tool
-runs, or one with a computed `source`) a global may come from somewhere plume
-can't see. There, global and namespace code gets a warning only for a name
-that is one slip away from a variable the file sets above it:
+**Everywhere else, misspelled names only.** A flow script that a tool runs, or
+code with a computed `source` or an `eval $script`, may read variables that come
+from somewhere plume can't see. There a name gets a warning when it is one slip
+away from a variable that the same scope sets above it, or, in a body, from a
+parameter or a linked variable:
 
 ```tcl
 source $env(FLOW_SETUP)
 set clock_period 2.0
-create_clock -period $clock_perod clk
-# can't read "clock_perod": no such variable; did you mean "clock_period"?
+create_clock -period $clock_perod clk    ;# did you mean "clock_period"?
 ```
 
-It takes all of these:
-- the file writes the misspelled name once, comments and strings included,
-  and no other file it sees sets, declares or reads it: a variable that a
-  tool sets is normally used more than once;
-- one word of the name differs (words are split at `_`, and at a capital
-  after a small letter), and it has at least 4 letters, 5 when a letter is
-  replaced, with the same first letter. The last letter is the same too, or
-  the last two are swapped: `corner` and `corners`, or `vdda` and `vddd`, are
-  two names;
-- the names don't differ only by a digit or by letter case;
-- the word isn't one that scripts use (`stack` next to `slack`, `site` next
-  to `size`), nor in another name of the file;
-- the file sets the other name in the same scope, by a name written out, and
-  as an array if the read is of an array;
-- nothing in the file may set the name by a computed one: `set $name $value`,
-  `dict with`, or text that goes with it (`set clock_$x 1`);
-- the file isn't sourced from a proc body.
+`$::clock_perod` is compared in the same way with the globals that the file
+sets, in a body too, and so is a global that a command reads (`set
+::clock_perod`). Short words are left alone there: another file may set
+`::data` next to this one's `::date`.
 
-If such a variable does come from the tool, list it in `known-globals`.
+**Configure:** EDA tools set globals of their own (`synopsys_program_name`,
+`search_path`, the variables your launch script sets). A global that the flow's
+root script reads without setting counts as [set by the
+tool](workspace.md#tool-globals-and-known-globals) for every file that script
+loads. One that only a sourced file reads is reported: list it in
+[`known-globals`](configuration.md#project-known-globals).
 
-A method defined in another file than its class (`oo::define C method m
-{...}`) is checked against the `variable` declarations of `C` in every
-file plume sees.
+**Stays quiet** about any name:
+- read after an `unset`, when a command plume doesn't know may run in between: it
+  may set the variable again;
+- that is one of Tcl's own globals (`env`, `argv`, `auto_path`, `tcl_platform`,
+  `errorInfo`, ...), Tk's (`tk_version`, ...) or the `known-globals`, or a
+  variable of another namespace (`$::other::v`);
+- read inside a command whose expression asks `info exists` or `array exists`
+  for it (`if {[info exists x]} {...}`, with all its branches), or for a
+  computed name (`[info exists $name]`);
+- read inside a `catch` or a `try` with an error handler, in global and
+  namespace code (in a body, it is reported);
+- that a call may set: a word that could be a variable name, passed to an unknown
+  command, a proc of the file, `my`, or `next` (`redirect -variable rpt {...}`,
+  `parse_proc_arguments -args $args opts`, `setit x`), and any name in braced
+  code passed to such a command;
+- in a method of a class whose `variable` declarations plume [can't all
+  see](workspace.md#tcloo).
 
-**Stays quiet:**
-- but for [misspelled globals](#unknown-variable), at the global and
-  namespace level of a file nothing sources (a flow
-  script the tool runs may read any global the tool sets), of a file
-  sourced from a proc body or a `namespace eval`, and of any file that
-  sees code plume can't read: a computed or missing `source`, an `eval` of
-  a variable, a missing package, `load`, a top-level call of a proc or
-  method that reaches into its caller's frame (`set_default $var $val`
-  with `upvar 1 $var v`), ... (the full list is in
-  [the workspace](workspace.md#code-plume-cant-read));
-- for Tcl's own globals (`env`, `argv`, `auto_path`, `tcl_platform`,
-  `errorInfo`, ...), Tk's (`tk_version`, ...), the `known-globals`, a read
-  inside `catch`, and a variable of another namespace (`$::other::v`);
-- in the methods of a class plume can't see created, whose `variable`
-  declarations aren't all literal in every file it sees, or that code plume
-  can't read may add some to: the class may declare more variables
-  elsewhere;
-- for reads inside a command whose expression calls `info exists` or
-  `array exists` (`if {[info exists x]} {...}`, with all its branches);
-- when a call may set the variable: a word that could be a variable name
-  (bare, or quoted or braced without substitutions), passed to an unknown
-  command, a proc of the file, `my`, or `next`, may be one the callee sets
-  with `upvar` (`redirect -variable rpt {...}`, `parse_proc_arguments -args
-  $args opts`, `setit x`), and so may any name in braced code passed to such
-  a command;
-- for the whole body when variables may be created that plume can't see:
-  `eval` or `uplevel` of a script that isn't braced, `dict with`, `source`,
-  `info vars`, `set $name` and other computed variable names, a script
-  argument plume can't read (`catch $body`, `if 1 $script`), or a call of a
-  known command whose `{*}` or computed words may hide a variable name;
-- for the whole body when it calls a proc, of this file or one it sees, that
-  links names or runs code in its caller's frame, by itself or through the
-  procs and methods it calls (see [the workspace](workspace.md#procs));
-- for a variable that some method sets in its caller under a literal name,
-  in a body that calls a computed method (`$obj $method`, `{*}$call`).
+It reports **misspelled names only**:
+- in global and namespace code: in a file nothing sources, and in any file that
+  sees [code plume can't read](workspace.md#code-plume-cant-read), such as a
+  computed `source`, a missing package, or an `eval` of a variable;
+- in a whole body, when it has code that may create variables: `eval` or
+  `uplevel` of a script that isn't braced, `dict with`, `source`, `info vars`, a
+  computed variable name (`set $name`), a script argument plume can't read
+  (`catch $body`, `if 1 $script`), a known command whose `{*}` or computed words
+  may hide a variable name, or a call of a proc that [reaches into its caller's
+  frame](workspace.md#procs), by itself or through what it calls;
+- for the other variables read in a command that asks `info exists`, since a
+  tool may set several together. In a body this holds only when nothing in it
+  sets the variable that is asked for and a command plume doesn't know may have
+  run before the test: it is above it, or anywhere in a loop around it.
+
+The global code of a file sourced inside `namespace eval` gets warnings of
+misspelled names only, and that of a file sourced from a proc body none, except
+for `$::name`. In a body that calls a computed method (`$obj $method`,
+`{*}$call`), a variable that some method sets in its caller under a literal name
+counts as set.
+
+A misspelling takes a name that nobody can have meant: the file writes it once,
+and it doesn't look like a name of its own, as `corners` next to `corner`, or
+`row_w` next to `row_h`, does. [Misspelled names](workspace.md#misspelled-names)
+has every condition.
+
+**Not checked:** the element of an array. `$cfg(efort)` gives no finding when the
+script sets `cfg(effort)`, in any mode; only the array's name, `cfg`, is looked up.
 
 ## `possibly-unset-variable`
 
@@ -826,29 +792,29 @@ proc parse_slack {line} {
 }
 ```
 
-A write covers a read when it runs first on every path:
-- a parameter;
-- a write or a link (`global`, `upvar`, `variable`) earlier in the same
-  script or an enclosing one, including one in a condition that always runs (`if {[catch {...} msg]} {return $msg}`, `while
-  {[gets $f line] >= 0} {...}`) and in a `for` start script;
-- an `if` that is always true (`if 1 {...}`), an `if` with an `else`, or a `switch` with a `default`, that writes it in
-  every branch; branches that leave (`return`, `error`, `break`, `continue`,
-  a `try` whose handlers all leave) don't need to;
-- a loop variable, read in the loop's body; after the loop only for `foreach
+To fix it, set a default first, or set the variable in every branch. These cover
+a read:
+- a parameter, or a write or link (`global`, `upvar`, `variable`) earlier in the
+  same script or an enclosing one, also in a condition that always runs
+  (`while {[gets $f line] >= 0} {...}`) and in a `for` start script;
+- an `if` with an `else`, or a `switch` with a `default`, that writes it in every
+  branch that doesn't leave (`return`, `error`, `break`, ...), and an
+  `if 1 {...}`;
+- a loop variable, in the loop's body; after the loop only for `foreach
   ... break` or a loop over literal lists that aren't empty;
-- a `switch -matchvar` or `-indexvar` variable, read in one of its bodies;
-- a `regexp` match variable, only where the match must have succeeded: the
-  `regexp` call is the whole condition of an `if`, `elseif`, or `while`, or
-  an operand of its top-level `&&` chain, and the read is in the body that
-  condition guards or in a later `&&` operand. Not past `||` or `?`, not in
-  the `else` or later branches, and not under `!` or a comparison. Two
-  negated forms count: the plain `else` body of `if {![regexp ...]}`, and
-  reads after `if {![regexp ...]} {...}` whose body leaves or sets the
-  variables. `scan` and `binary scan` never count: they may set only some
-  of their variables.
+- a `switch -matchvar` or `-indexvar` variable, in one of its bodies;
+- a `regexp` match variable, only where the match must have succeeded: in the
+  body of an `if`, `elseif`, or `while` whose condition is the call, alone or
+  joined with `&&` (not `||`, `?` or a comparison), and in a later `&&` operand;
+  in the `else` of `if {![regexp ...]}`, and after it when its body leaves or
+  sets the variables.
 
-**Stays quiet** wherever `unknown-variable` does, for reads inside a `catch`
-or a `try` with an error handler, and for class variables in methods.
+A call of `scan` or `binary scan` covers nothing: it may set only some of its
+variables.
+
+**Stays quiet** wherever [`unknown-variable`](#unknown-variable) does, for all
+reads inside a command whose expression calls `info exists`, for reads inside a
+`catch` or a `try` with an error handler, and for class variables in methods.
 
 ## `unused-variable`
 
@@ -867,48 +833,43 @@ proc place {} {
 Only plain assignments count: `set`, `append`, `lappend`, `incr`, `lset`,
 `array set|unset`, and `dict set|unset|append|lappend|incr`.
 
-A method defined in another file than its class is checked too, knowing
-the class's `variable` declarations from every file plume sees.
-
-**Stays quiet** for loop variables, match variables (`regexp ... -> m`),
-`catch` results, names starting with `_`, class variables, variables
-linked with `global`, `upvar`, or `variable`, a name that appears anywhere
-else in the body (as a bare word, or as `$name` in braced text such as a
-`subst` template), and bodies with `eval`, `uplevel`, `subst`, or other
-code that may read any variable, such as a call of a proc that reaches into
-its caller's frame. It also stays quiet for a name that some
-`upvar` of the file, or of another file it sees, links from its caller, in a
-body that calls a command by a computed name (`$handler $x`), which may be
-that proc; and for a variable that the last command of the body writes with
-`set`, `append`, `lappend`, `incr`, `lset` or a `dict` subcommand, whose
-value the body returns. When the last command is an `if`, `switch` or `try`,
-that goes for the last command of each of its branches:
-
-```tcl
-proc label {ok} {
-    if {$ok} {set text pass} else {set text fail}    ;# Good: the result
-}
-```
+**Stays quiet** for:
+- loop variables, match variables (`regexp ... -> m`), `catch` results, and names
+  starting with `_`;
+- class variables, in whatever file plume sees them declared, and variables
+  linked with `global`, `upvar`, or `variable`;
+- a name that appears anywhere else in the body, as a bare word, as `$name` in
+  braced text such as a `subst` template, or as `:name` or `@name`, which SQL
+  reads (`db eval {SELECT * FROM t WHERE id = :id}`);
+- a variable that the last command of the body writes with `set`, `append`,
+  `lappend`, `incr`, `lset` or a `dict` subcommand: the body returns its value.
+  When the last command is an `if`, `switch` or `try`, that goes for the last
+  command of each branch (`if {$ok} {set text pass} else {set text fail}`);
+- bodies with `eval`, `uplevel`, `subst`, or other code that may read any
+  variable, such as a call of a proc that [reaches into its caller's
+  frame](workspace.md#procs);
+- a name that some `upvar` of a file it sees links from its caller, in a body
+  that calls a command by a computed name (`$handler $x`), which may be that
+  proc.
 
 ## `unused-parameter`
 
 **Severity:** warning. **Mode:** strict.
 
-Reports a proc, method, or lambda parameter that the body never uses.
+Reports a proc, method, or lambda parameter that the body never uses. It is only
+in `strict` because a parameter is often unused on purpose (a callback's fixed
+signature).
 
 ```tcl
 proc summary {unused} {puts "Summary"}
 ```
-
-It is only in `strict` because a parameter is often unused on purpose (a
-callback's fixed signature).
 
 **Stays quiet** for `args`, names starting with `_`, and bodies that may
 read any variable (`eval`, `uplevel`, ...).
 
 ## `missing-dollar`
 
-**Severity:** warning. **Mode:** standard. **Fix:** yes.
+**Severity:** warning. **Mode:** standard. **Fix:** unsafe, adds the `$`.
 
 Reports a bare word that names a variable where the command takes a value,
 in a proc, method, or lambda body. `llength cells` is the length of the
@@ -921,12 +882,11 @@ proc count {cells} {
 }
 ```
 
-**Fix:** add the `$`.
-
 It checks only these value positions, where a literal name is almost never
 meant: the list of `llength`, `lindex`, `lrange`, `lreverse`, `join`,
 `lsort`, and `lsearch`; the string of `string length`; the increment of
-`incr`; and the dictionary of `dict get|size|keys|values|exists`.
+`incr`; and the dictionary of `dict get|size|keys|values|exists`. A bare name in
+an expression is [`expr-syntax`](#expr-syntax)'s.
 
 **Stays quiet** at the global level, and when nothing earlier in the body
 sets or links a variable of that name, or takes it as a parameter.
@@ -944,13 +904,10 @@ incr $count    ;# Bad: increments the variable named by count's value
 incr count     ;# Good
 ```
 
-`upvar 1 $name v` is the normal idiom (`$name` is the caller's variable) and
-isn't reported.
-
 **Stays quiet** for names ending in `name` or `var` (`set $varName 1`,
 `$arr_name`), for positions that take a dynamic name on purpose (`global
-$x`, `unset $x`, `info exists $x`), for reads (`[set $x]`), and for `upvar
-$v $v`.
+$x`, `unset $x`, `info exists $x`), for reads (`[set $x]`), for the caller's
+variable of `upvar` (`upvar 1 $name v`, the normal idiom), and for `upvar $v $v`.
 
 ## `array-scalar-mismatch`
 
@@ -980,6 +937,11 @@ size`, `array names`, `array get`, `array unset`, `info exists`).
 Checks the parameter lists of `proc`, methods, constructors, and `apply`
 lambdas.
 
+```tcl
+proc fmt {{digits 3} value} {...}    ;# Bad: digits must always be passed
+proc fmt {value {digits 3}} {...}    ;# Good
+```
+
 Errors (Tcl refuses the definition): `too many fields in argument specifier
 "a b c"`, `argument with no name`, `formal parameter "a(x)" is an array
 element`, `formal parameter "a::b" is not a simple name`.
@@ -991,26 +953,12 @@ Warnings (accepted, but not what they look like):
 - `"args" can't have a default`;
 - `duplicate parameter "a"`.
 
-```tcl
-proc fmt {{digits 3} value} {...}    ;# Bad: digits must always be passed
-proc fmt {value {digits 3}} {...}    ;# Good
-```
-
 ## `package-not-found`
 
 **Severity:** warning. **Mode:** minimal.
 
 Reports a `package require` that finds no package, or no version that
-satisfies its requirements. Tcl fails there with `can't find package`, so
-the script stops before it does anything with the package.
-
-plume searches the workspace, `TCLLIBPATH`, the
-[`package-paths`](configuration.md#project-package-paths), the
-directories that workspace files add with a static `lappend auto_path`,
-and the default `auto_path` of a Tcl interpreter (see
-[`tclsh`](configuration.md#project-tclsh)); the packages that ship with
-Tcl are always found. [Finding packages](workspace.md#finding-packages)
-has the details.
+satisfies its requirements. Tcl fails there with `can't find package`.
 
 ```tcl
 package require flowshapes     ;# Bad: package "flowshapes" can't be found in the workspace or on the package path
@@ -1018,21 +966,23 @@ package require vendorlib 2.0  ;# Bad: package "vendorlib" has no version that s
 package require vendorlib 1.2  ;# Good: 1.4 satisfies 1.2
 ```
 
-**Stays quiet** for a tried require (`catch {package require registry}`,
-`try {...} on error`, `if {[catch {package require ...}]}`), a computed
-name or version, the extensions that ship with the Tcl sources (`Tk`,
-`Thread`, `Itcl`, `sqlite3`, `tdbc`, `Ttrace`, and `registry` and `dde` on
-Windows), a package that a file
-the require's file can see provides itself (`source lib/flowlib.tcl`, where
-`flowlib.tcl` has `package provide flowlib 1.2`, then
-`package require flowlib 1.0`) in a version that satisfies the require or
-a computed one, and every require in a file that sees an `auto_path`
-change plume can't read (`lappend auto_path $dir`). A file checked on its
-own (stdin without
-`--stdin-filename`) never gets this finding.
+**Configure:** name the directories of packages outside the workspace in
+[`package-paths`](configuration.md#project-package-paths). plume also searches
+the workspace, `TCLLIBPATH`, the static `lappend auto_path` of workspace files,
+and the default `auto_path` of [`tclsh`](configuration.md#project-tclsh): see
+[finding packages](workspace.md#finding-packages).
 
-A package that a script provides only to another interpreter (`$ip eval
-{package provide x::plugin 1}`) is reported where this one requires it.
+**Stays quiet** for:
+- a tried require (`catch {package require registry}`, `try {...} on error`), and
+  a computed name or version;
+- the packages that ship with Tcl, and the extensions that ship with its sources
+  (`Tk`, `Thread`, `Itcl`, `sqlite3`, `tdbc`, `Ttrace`, and `registry` and `dde`
+  on Windows);
+- a package that a file it sees [provides itself](workspace.md#paths-and-packages)
+  with `package provide`;
+- every require in a file that sees an `auto_path` change plume can't read
+  (`lappend auto_path $dir`);
+- a file checked on its own (stdin without `--stdin-filename`).
 
 ## `source-not-found`
 
@@ -1045,17 +995,14 @@ names is reported at the script. Tcl fails with `couldn't read file`.
 
 ```tcl
 source [file join [file dirname [info script]] corners.tcl]   ;# Bad when corners.tcl isn't there
-source [file join [file dirname [info script]] setup.tcl]     ;# Good
 ```
 
-**Stays quiet** for a relative path (`source scripts/setup.tcl`: Tcl
-reads it against the current directory, the run directory of an EDA flow,
-which plume can't see), a computed one (`source $f`), a `source` that may
-not run (tried with `catch`, inside `if {[file exists $f]}`, in a proc
-body, in a callback), a path under a directory plume can't read, and a
-missing file of a `package ifneeded` that is itself tried or conditional
-(a `pkgIndex.tcl` that guards an entry by platform). See [following
-`source`](workspace.md#following-source).
+**Stays quiet** for a relative path (`source scripts/setup.tcl`: Tcl reads it
+against the run directory, which plume can't see), a computed one (`source $f`),
+a `source` that may not run (in a `catch`, an `if {[file exists $f]}`, a proc
+body or a callback), and a path under a directory plume can't read. See
+[following `source`](workspace.md#following-source) and [the other
+cases](workspace.md#paths-and-packages).
 
 ## `command-before-require`
 
@@ -1072,17 +1019,8 @@ package require vendorlib
 vendorlib::log info "start"     ;# Good
 ```
 
-```tcl
-# run.tcl
-source [file join [file dirname [info script]] setup.tcl]
-package require vendorlib
-
-# setup.tcl
-vendorlib::log info "setup"     ;# Bad: "vendorlib::log" is a command of package "vendorlib", which isn't required yet when this file is sourced
-```
-
-It reports a package only when something requires it later, so a package
-that the tool loads before your script runs is never reported.
+A package is reported only when something requires it later, so one that the tool
+loads before your script runs never is.
 
 **Stays quiet** for:
 - calls that may not run once, right then: in a proc body, a callback
@@ -1090,14 +1028,11 @@ that the tool loads before your script runs is never reported.
 - a package that ships with Tcl, or a known extension (a tool may load it
   first), and a proc that the file itself, or more than one package,
   defines;
-- a call after anything that may have loaded the package: any `package
-  require` of it earlier in the file (tried, in a proc, or with a computed
-  name); a `source` or `package require` earlier in the file, or in the
-  chains that source it, whose files require it or belong to it; or code
-  plume can't read (`eval $s`, `source $f`, a relative `source` it can't
-  find, `load`, ...).
-
-A file checked on its own never gets this finding.
+- a call after anything that may have loaded the package, in this file or in those
+  that source it: any `package require` of it, even a tried or computed one, a
+  file that requires it or belongs to it, or [code plume can't
+  read](workspace.md#code-plume-cant-read);
+- a file checked on its own.
 
 ## `unknown-method`
 
@@ -1107,8 +1042,7 @@ Reports a TclOO method call that the object's class can't answer: no
 class of its hierarchy (the class, its mixins and superclasses, and
 `oo::object`) has the method, or the call comes from outside the object
 and the method isn't exported (its name doesn't start with a lowercase
-letter, or a class `unexport`s it and doesn't define it again after that).
-Tcl fails with `unknown method`.
+letter, or a class `unexport`s it). Tcl fails with `unknown method`.
 
 ```tcl
 oo::class create Rect {
@@ -1123,38 +1057,16 @@ $r aera         ;# Bad: unknown method "aera" for class "Rect"
 $r Check        ;# Bad: method "Check" of class "Rect" isn't exported, so only "my Check" can call it
 ```
 
-It checks `my m` in a method (against the class and every subclass plume
-sees, so an abstract base class whose subclasses define the method is
-fine), `$o m` when every write of `o` in its proc, or at the global
-level, is `set o [C new …]` or `set o [C create name …]` of one class,
-and `obj m` after `C create obj`. Classes and subclasses defined in other
-files count (see [the workspace](workspace.md)).
+It checks `my m` in a method, `$o m` when every write of `o` is
+`set o [C new …]` or `set o [C create name …]` of one class, and `obj m` after
+`C create obj`. Classes and subclasses defined in other files count.
 
-**Stays quiet** for:
-- a receiver whose class plume doesn't know: `[self] m`, `$o m` where `o`
-  is a parameter or comes from a proc, or is written elsewhere (another
-  file or proc that writes the global `o`);
-- a class whose hierarchy plume can't see whole: a superclass or mixin it
-  can't find, a `filter`, `deletemethod` or `renamemethod`, a computed
-  method or class name, or a definition it can't read;
-- a class with its own `unknown` method;
-- a method whose `unexport` may not run (it is in an `if`, or in a proc);
-- a method that one file defines and another `unexport`s, since plume
-  can't always tell which runs first;
-- `obj m` where a proc, `rename` or `interp alias` makes a command named
-  `obj`, and `obj m` and `$o m` where some command is made under a computed
-  name, or there is a `proc unknown` or `namespace unknown`;
-- every class, when a file the checked file sees has code plume can't
-  read, which may add methods (`source $::env(EXT)`, `eval $s`, a tried
-  `package require` that finds nothing; see [the
-  workspace](workspace.md#tcloo));
-- `my m` and `$o m` in a workspace where a file runs `oo::objdefine` on
-  an object (any instance may be that object, with methods of its own),
-  calls on that object, and the calls of a class whose class object has
-  methods of its own (`oo::define C self method …`);
-- calls a method that runs code in its caller's frame (`uplevel 1`,
-  `upvar 1`) may have retyped.
+**Stays quiet** when it can't tell the object's class (`[self] m`, a parameter,
+the result of a proc) or can't see the class whole, when the class has an
+`unknown` method or methods come and go (`oo::objdefine`, `unexport` in an
+`if`), and for every class when a file it sees has code plume can't read, such as
+`source $::env(EXT)`. [The workspace](workspace.md#tcloo) has the whole list.
 
-A subclass that plume doesn't read (in a repository outside the
-workspace and the package path) can't count: if the only class that
-defines `step` is there, `my step` in its base class is reported.
+**Known limit:** a subclass in a repository plume doesn't read can't count. If
+the only class that defines `step` is there, `my step` in its base class is
+reported.

@@ -15,6 +15,7 @@ mod server;
 mod settings;
 mod workers;
 mod workspace;
+mod write;
 
 use std::io::Write;
 use std::num::NonZeroUsize;
@@ -80,6 +81,10 @@ enum Command {
         /// `cache` says.
         #[arg(long)]
         no_cache: bool,
+        /// Print after the findings where a rule found something and why it
+        /// didn't report it (with `--format text` or `concise`).
+        #[arg(long, conflicts_with = "fix")]
+        explain_quiet: bool,
         #[command(flatten)]
         input: InputArgs,
     },
@@ -94,6 +99,10 @@ enum Command {
         /// Write nothing; print a unified diff of each change.
         #[arg(long)]
         diff: bool,
+        /// How many threads format the files, at least 1 (default: one for
+        /// each core).
+        #[arg(long, value_name = "N")]
+        jobs: Option<NonZeroUsize>,
         #[command(flatten)]
         input: InputArgs,
     },
@@ -120,6 +129,7 @@ fn main() -> ExitCode {
             unsafe_fixes,
             diff,
             no_cache,
+            explain_quiet,
             input,
         } => match check::RuleArgs::new(mode.as_deref(), select, ignore) {
             Ok(rule_args) => {
@@ -128,6 +138,7 @@ fn main() -> ExitCode {
                     jobs,
                     no_cache,
                     fix,
+                    explain_quiet,
                 };
                 check::run_check(&paths, format, &rule_args, &input, how)
             }
@@ -140,8 +151,9 @@ fn main() -> ExitCode {
             paths,
             check,
             diff,
+            jobs,
             input,
-        } => format::run_format(&paths, check, diff, &input),
+        } => format::run_format(&paths, check, diff, &input, jobs),
         Command::Server { stdio: _ } => server::run_server(),
     };
     // The commands return 0, 1 or 2; anything else is an error too.

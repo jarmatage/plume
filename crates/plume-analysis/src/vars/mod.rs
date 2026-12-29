@@ -19,7 +19,7 @@ mod possible;
 mod reach;
 
 use names::{
-    Named, as_data, braced_names, data_commands, in_structure, links, list_is_literal,
+    Named, as_data, braced_names, data_commands, in_structure, links, list_is_literal, list_names,
     name_literal, subst_name, var_name, writes,
 };
 pub(crate) use names::{computes_argument, keyed_base, var_list_names};
@@ -36,8 +36,8 @@ use plume_syntax::{
 
 use crate::build::never_run_text;
 use crate::model::{
-    CommandId, FileModel, PossibleCommand, PossibleScript, ScopeId, ScopeKind, Target, VarEvent,
-    VarEventKind, VarShape,
+    Cause, CommandId, FileModel, Guard, PossibleCommand, PossibleScript, ScopeId, ScopeKind,
+    Target, VarEvent, VarEventKind, VarShape,
 };
 use crate::names::{is_identifier, var_name_parts};
 use crate::shadow::Shadow;
@@ -62,30 +62,35 @@ const MATCHING: &[&[&str]] = &[&["regexp"], &["scan"], &["binary", "scan"]];
 
 /// Add the variable events, the dynamic flags and the guarded ranges to a
 /// model whose commands, scopes and procs are built. `owners` holds, for
-/// each scope, the command whose word opened it.
+/// each scope, the command whose word opened it, and `parents`, for each
+/// command, the one whose word holds its script, and whether that script is a
+/// command substitution.
 pub(crate) fn add_events(
     model: &mut FileModel,
     registry: &Registry,
     shadow: &Shadow,
     owners: &[Option<CommandId>],
+    parents: &[(Option<CommandId>, bool)],
 ) {
     let mut cx = Events {
         model: &*model,
         registry,
         shadow,
         found: Vec::new(),
+        qualified: Vec::new(),
         flags: vec![Flags::default(); model.scopes.len()],
         possible_scripts: Vec::new(),
         possible_commands: Vec::new(),
         reconfigured: BTreeSet::new(),
     };
     cx.params(owners);
-    let data = data_commands(cx.model);
+    let data = data_commands(cx.model, parents);
     for (id, &is_data) in data.iter().enumerate() {
-        let start = cx.found.len();
+        let start = (cx.found.len(), cx.qualified.len());
         cx.command(id);
         if is_data {
-            for event in &mut cx.found[start..] {
+            let own = cx.found[start.0..].iter_mut();
+            for event in own.chain(&mut cx.qualified[start.1..]) {
                 as_data(event);
             }
         }
@@ -99,6 +104,7 @@ pub(crate) fn add_events(
     let linked_from_callers = cx.linked_from_callers();
     let Events {
         found: mut events,
+        mut qualified,
         flags,
         possible_scripts,
         possible_commands,
@@ -106,13 +112,15 @@ pub(crate) fn add_events(
         ..
     } = cx;
     events.sort_by_key(|e| e.range.start());
+    qualified.sort_by_key(|e| e.range.start());
     for (scope, f) in model.scopes.iter_mut().zip(flags) {
-        scope.dynamic_writes |= f.writes;
-        scope.dynamic_reads |= f.reads;
+        scope.dynamic_writes = f.writes;
+        scope.dynamic_reads = f.reads;
         scope.class_dependent |= f.class_dependent;
         scope.guarded = f.guarded;
     }
     model.events = events;
+    model.qualified_events = qualified;
     model.possible_scripts = possible_scripts;
     model.possible_commands = possible_commands;
     model.reconfigured.extend(reconfigured);
@@ -128,10 +136,10 @@ pub(crate) fn add_events(
 
 #[derive(Debug, Clone, Default)]
 struct Flags {
-    writes: bool,
-    reads: bool,
+    writes: Option<Cause>,
+    reads: Option<Cause>,
     class_dependent: bool,
-    guarded: Vec<TextRange>,
+    guarded: Vec<Guard>,
 }
 
 /// A signature command's words, as [`Events::abstains`] reads them.
@@ -147,6 +155,8 @@ struct Events<'a> {
     registry: &'a Registry,
     shadow: &'a Shadow,
     found: Vec<VarEvent>,
+    /// [`FileModel::qualified_events`].
+    qualified: Vec<VarEvent>,
     flags: Vec<Flags>,
     /// Every script [`Events::parse_possible`] parsed.
     possible_scripts: Vec<PossibleScript>,
@@ -177,7 +187,13 @@ impl Events<'_> {
         range: TextRange,
         definite: bool,
     ) {
-        self.found.push(VarEvent {
+        // No name of a scope has a `::`.
+        let events = if name.starts_with("::") {
+            &mut self.qualified
+        } else {
+            &mut self.found
+        };
+        events.push(VarEvent {
             scope: self.model.commands[command].scope,
             name,
             kind,
@@ -198,16 +214,23 @@ impl Events<'_> {
         shape: VarShape,
         range: TextRange,
     ) {
+        let start = (self.found.len(), self.qualified.len());
         self.push(command, name, kind, shape, range);
-        if let Some(event) = self.found.last_mut() {
+        let own = self.found[start.0..].iter_mut();
+        for event in own.chain(&mut self.qualified[start.1..]) {
             event.guessed = true;
         }
     }
 
-    fn dynamic(&mut self, scope: ScopeId, writes: bool, reads: bool) {
+    fn dynamic(&mut self, scope: ScopeId, writes: bool, reads: bool, cause: Cause) {
         let f = &mut self.flags[scope];
-        f.writes |= writes;
-        f.reads |= reads;
+        let first = |known: Option<Cause>| Some(known.map_or(cause, |known| known.min(cause)));
+        if writes {
+            f.writes = first(f.writes);
+        }
+        if reads {
+            f.reads = first(f.reads);
+        }
     }
 
     /// One `Param` event per parameter of each proc-like scope.
@@ -254,7 +277,9 @@ impl Events<'_> {
             {
                 continue;
             }
-            self.substitutions(id, word, signature);
+            if !c.shapes[i].has_no_parts() {
+                self.substitutions(id, word, signature);
+            }
             if let Some(b) = binding {
                 let role = b.roles.get(i).unwrap_or(&Role::Unbound);
                 self.role(id, i, role, path);
@@ -364,7 +389,7 @@ impl Events<'_> {
         let range = c.words[i].text_range();
         let path: Vec<&str> = path.iter().map(String::as_str).collect();
         let (name, element) = match var_name(&path, &c.words[i], &c.shapes[i]) {
-            Named::Local(name, element) => (name, element),
+            Named::Local(name, element) | Named::Qualified(name, element) => (name, element),
             // A dynamic name's flags are `abstains`'.
             Named::NotLocal | Named::Dynamic => return,
         };
@@ -437,7 +462,7 @@ impl Events<'_> {
         let Some(literal) = c.shapes[i].literal.as_deref() else {
             return;
         };
-        for (name, element, range) in var_list_names(&c.words[i], literal) {
+        for (name, element, range) in list_names(&c.words[i], literal) {
             let shape = if element {
                 VarShape::Element
             } else {
@@ -466,15 +491,24 @@ impl Events<'_> {
             binding,
         };
         let (writes, reads) = self.abstains(&call, &path, model.is_proc_like(c.scope));
-        self.dynamic(c.scope, writes, reads);
-        let guarded = binding.roles.iter().enumerate().any(|(i, role)| {
-            matches!(
-                role,
-                Role::Arg(ArgType::Expr) | Role::OptionValue(ArgType::Expr)
-            ) && c.words.get(i).is_some_and(|w| self.calls_info_exists(w))
-        });
-        if guarded {
-            self.flags[c.scope].guarded.push(c.node.text_range());
+        self.dynamic(c.scope, writes, reads, Cause::Command(id));
+        let asks: Vec<(Option<String>, TextRange)> = binding
+            .roles
+            .iter()
+            .zip(c.words.iter().zip(&c.shapes))
+            .filter(|(role, (_, shape))| {
+                matches!(
+                    role,
+                    Role::Arg(ArgType::Expr) | Role::OptionValue(ArgType::Expr)
+                ) && shape.literal.as_ref().is_none_or(|text| text.contains('['))
+            })
+            .flat_map(|(_, (word, _))| self.tested_names(word))
+            .collect();
+        if !asks.is_empty() {
+            self.flags[c.scope].guarded.push(Guard {
+                range: c.node.text_range(),
+                asks,
+            });
         }
     }
 
@@ -635,9 +669,9 @@ impl Events<'_> {
         Some(sig)
     }
 
-    /// Whether a word has a command substitution that runs `info exists`
-    /// or `array exists`.
-    fn calls_info_exists(&self, word: &SyntaxNode) -> bool {
+    /// The variables that the `info exists` and `array exists` calls in the
+    /// command substitutions of a word test; `None` for a computed name.
+    fn tested_names(&self, word: &SyntaxNode) -> Vec<(Option<String>, TextRange)> {
         word.descendants()
             .filter(|n| n.kind() == SyntaxKind::CMD_SUBST)
             .flat_map(|s| {
@@ -651,11 +685,23 @@ impl Events<'_> {
                     .collect::<Vec<_>>()
             })
             .filter_map(|n| self.model.command_at(&n))
-            .any(|id| {
-                self.model.commands[id].target == Target::Signature
-                    && (self.model.commands[id].path == ["info", "exists"]
-                        || self.model.commands[id].path == ["array", "exists"])
+            .map(|id| &self.model.commands[id])
+            .filter(|c| {
+                c.target == Target::Signature
+                    && (c.path == ["info", "exists"] || c.path == ["array", "exists"])
             })
+            .map(|c| {
+                let name = || {
+                    let (word, shape) = (c.words.get(2)?, c.shapes.get(2)?);
+                    let Some(name) = shape.value() else {
+                        return keyed_base(word);
+                    };
+                    let name = name.strip_prefix("::").unwrap_or(name);
+                    Some(name.split('(').next().unwrap_or(name).to_owned())
+                };
+                (name(), c.node.text_range())
+            })
+            .collect()
     }
 
     /// The flags every scope of a kind gets: a method of a class the file
@@ -675,8 +721,10 @@ impl Events<'_> {
         for (s, scope) in model.scopes.iter().enumerate() {
             let unknown_params = model.is_proc_like(s) && scope.params.is_none();
             match &scope.kind {
-                _ if unknown_params => self.dynamic(s, true, true),
-                ScopeKind::Method { class: None, .. } => self.dynamic(s, true, true),
+                _ if unknown_params => self.dynamic(s, true, true, Cause::Params),
+                ScopeKind::Method { class: None, .. } => {
+                    self.dynamic(s, true, true, Cause::NoClass);
+                }
                 ScopeKind::Method {
                     class: Some(name), ..
                 } if !readable.contains(name.as_str()) => {

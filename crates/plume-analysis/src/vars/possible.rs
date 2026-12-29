@@ -10,11 +10,11 @@ use super::{Call, Events};
 use plume_signatures::{ArgType, BindStatus, Role, VarAccess};
 use plume_syntax::{
     Dialect, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize, WalkEvent,
-    WordShape, command_words, parse, word_shape,
+    WordShape, command_words, parse, source_text, word_shape,
 };
 
 use crate::build::{never_run_text, reconfigures};
-use crate::model::{CommandId, PossibleCommand, PossibleScript, VarEventKind, VarShape};
+use crate::model::{Cause, CommandId, PossibleCommand, PossibleScript, VarEventKind, VarShape};
 use crate::names::is_identifier;
 use crate::shadow::{Shadowed, is_shadowed, script_dialect};
 
@@ -158,7 +158,7 @@ impl Events<'_> {
                 binding,
             };
             let (writes, reads) = self.abstains(&call, &path, self.model.is_proc_like(scope));
-            self.dynamic(scope, writes, reads);
+            self.dynamic(scope, writes, reads, Cause::Command(id));
         }
         // As in the file's own scripts, `my` and `next` run methods plume
         // can't see into.
@@ -295,7 +295,7 @@ fn nested_scripts(word: &SyntaxNode) -> Vec<SyntaxNode> {
 /// name (one command without arguments, like `break`).
 pub(super) fn readable_script(word: &SyntaxNode) -> bool {
     word.children().any(|n| n.kind() == SyntaxKind::SCRIPT)
-        || (word.kind() == SyntaxKind::BARE_WORD && is_identifier(&word.text().to_string()))
+        || (word.kind() == SyntaxKind::BARE_WORD && is_identifier(&source_text(word)))
 }
 
 /// Whether plume reads every arm body of a `switch` arm list: each is a

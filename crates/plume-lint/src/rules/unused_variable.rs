@@ -9,60 +9,38 @@ use plume_analysis::{
 use plume_signatures::{ArgType, Role};
 use plume_syntax::{SyntaxKind, SyntaxNode, WordShape};
 
-use super::var_names::{classes_by_name, declared, scope_names};
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx, may_use};
 
 const RULE: &str = "unused-variable";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
-    let classes = classes_by_name(model);
-    // The bodies that call a command plume can't name.
-    let possible = model.possible_commands.iter().filter(|c| {
-        let name = c.shapes.first();
-        name.is_some_and(|s| s.value().is_none())
-    });
-    let computed_calls: HashSet<_> = model
-        .commands
-        .iter()
-        .filter(|c| c.target == Target::Dynamic)
-        .chain(possible.filter_map(|c| model.commands.get(c.holder)))
-        .map(|c| c.scope)
-        .collect();
-    for names in scope_names(model) {
+    for names in &*cx.scopes() {
         let s = names.scope;
-        if !model.is_proc_like(s) || cx.dynamic_reads(s) {
+        if !model.is_proc_like(s) {
             continue;
         }
-        let declared = declared(cx, &classes, s);
-        let results = result_variables(model, s);
-        for (name, events) in &names.names {
+        let declared = cx.declared(s);
+        let mut results = None;
+        for (name, variable) in &names.names {
             // A class variable outlives the method.
-            if name.starts_with('_') || !is_identifier(name) || declared.may_declare(name) {
+            if name.starts_with('_') || !is_identifier(name) || declared.declares(name) {
                 continue;
             }
-            // The command may be a proc that reads it with `upvar`.
-            if computed_calls.contains(&s)
-                && (model.linked_from_callers.contains(*name)
-                    || cx.context.linked_from_callers(name))
-            {
-                continue;
-            }
-            if results.contains(*name) {
-                continue;
-            }
-            let only_assigned = events
-                .iter()
-                .all(|e| e.kind == VarEventKind::Write { assignment: true });
-            let Some(first) = events.first().filter(|_| only_assigned) else {
+            let mut uses = variable.events.iter().filter(|e| !may_use(e)).peekable();
+            let Some(first) = uses.peek().copied() else {
                 continue;
             };
-            cx.report(
-                RULE,
-                first.range,
-                format!("variable \"{name}\" is set but never read"),
-                None,
-            );
+            let claim = Claim::UnusedVariable(s, name);
+            if uses.all(|e| e.kind == VarEventKind::Write { assignment: true })
+                && cx.worth_finding(&claim)
+                && !results
+                    .get_or_insert_with(|| result_variables(model, s))
+                    .contains(*name)
+            {
+                let message = || format!("variable \"{name}\" is set but never read");
+                cx.report_if_sure(&claim, RULE, first.range, message, None);
+            }
         }
     }
 }

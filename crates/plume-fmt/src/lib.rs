@@ -43,7 +43,7 @@ use std::fmt;
 
 use plume_analysis::parse_source;
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, SyntaxErrorKind, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, SyntaxErrorKind, as_sourced, split_bom, split_tail};
 
 pub use crate::formatted::Formatted;
 pub use crate::lines::format_lines;
@@ -94,7 +94,8 @@ impl std::error::Error for FormatError {}
 
 /// Format the Tcl source `text`, classifying command arguments with
 /// `registry`. A leading BOM is kept, and the output uses CRLF line endings
-/// if the first line of `text` ends in one. The text is had from the result with
+/// if the first line of `text` ends in one. What follows a Ctrl-Z, where Tcl
+/// stops reading, is kept. The text is had from the result with
 /// [`Formatted::verified`]. A refusal's line and column are
 /// counted with `\r\n` and lone `\r` both read as one line ending.
 ///
@@ -117,10 +118,11 @@ fn format_text(
     registry: &Registry,
     options: FormatOptions,
 ) -> Result<String, FormatError> {
+    let (text, tail) = split_tail(text);
     let (bom, text) = split_bom(text);
     let crlf = starts_with_crlf(text);
     // No `\r` is left for the printer to put next to a `\n` it writes.
-    let text = normalize_line_endings(text);
+    let text = as_sourced(text);
     let (mut out, mut levels) = layout(&text, registry)?;
     loop {
         let breaks = wrap::breaks(&out, &levels, registry, options.line_length);
@@ -147,6 +149,7 @@ fn format_text(
     if bom {
         out.insert(0, '\u{feff}');
     }
+    out.push_str(tail);
     Ok(out)
 }
 

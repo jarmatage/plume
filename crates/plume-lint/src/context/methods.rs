@@ -1,15 +1,15 @@
-//! What `unknown-method` and `command-args` share: the `TclOO` method or
-//! constructor a command calls, and the classes that answer it.
+//! The `TclOO` method or constructor a command calls, the classes that answer
+//! it, and why it may not be theirs.
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use plume_analysis::{
-    ClassView, Command, GlobalWriters, ScopeId, ScopeKind, Target, var_name_parts,
+    ClassView, Command, CommandId, GlobalWriters, ScopeId, ScopeKind, Target, var_name_parts,
 };
 use plume_syntax::{Dialect, SyntaxElement, SyntaxKind};
 
-use crate::context::{Ctx, call_namespace};
+use super::{Ctx, Doubt, call_namespace};
 
 /// What typing a receiver takes from the whole file, gathered once: asked
 /// for each receiver, it took time in the square of the calls.
@@ -46,9 +46,23 @@ impl Few {
     }
 }
 
-/// A call of a method or a constructor of classes the workspace shows
-/// whole.
-pub(super) enum Call {
+/// A call of a method or a constructor, and what plume doubts of it.
+pub(crate) struct Called {
+    pub(crate) call: Call,
+    /// Why another method may run than the one that the classes show.
+    doubt: Option<Doubt>,
+}
+
+impl Called {
+    /// Whether the classes the call names are those of the object, and shown
+    /// whole.
+    pub(super) fn sure(&self) -> Result<(), Doubt> {
+        self.doubt.map_or(Ok(()), Err)
+    }
+}
+
+/// What a command calls of the visible classes.
+pub(crate) enum Call {
     /// `my m …`, `$o m …` or `obj m …`.
     Method {
         /// The classes the object may be an instance of; the first is the
@@ -73,46 +87,87 @@ pub(super) enum Call {
     },
 }
 
-/// The method or constructor `command` calls, for a command with no
-/// expanded word and a literal method word, when every class it may reach
-/// is `complete`:
-/// - `my m …` (the bundled `my`) in a method of class `C`: `C` and its
-///   visible subclasses;
-/// - `$o m …` with a typed receiver and `obj m …` of
-///   a visible object: the receiver's class;
-/// - `C new …` and `C create NAME …` of a visible class.
-///
-/// A name a visible proc, `rename` or `interp alias` may make another
-/// command abstains, and so do `$o` and a named object or class
-/// where a visible command is made under a computed name
-/// ([`Ctx::computed_command_names`]); a class object with methods of its
-/// own; and, for `my` and `$o`, any object with methods of its own.
-pub(super) fn call(cx: &Ctx, command: &Command) -> Option<Call> {
-    if command.dialect != Dialect::Tcl
-        || command.placement.foreign
-        || command.words.len() < 2
-        || command.shapes.iter().any(|s| s.expanded)
-    {
-        return None;
+/// The first doubt about a call. Without anyone to ask for it, the first one
+/// ends the search: looking a class up copies it.
+struct Doubts {
+    first: Option<Doubt>,
+    explains: bool,
+}
+
+impl Doubts {
+    fn add(&mut self, doubt: Doubt) -> Option<()> {
+        self.first.get_or_insert(doubt);
+        self.explains.then_some(())
     }
-    let word = command.shapes[1].literal.as_deref()?;
-    let call = match command.target {
-        Target::Signature => my_call(cx, command, word)?,
-        Target::Dynamic => receiver_call(cx, command, word)?,
-        Target::Unknown => named_call(cx, command, word)?,
-        Target::Proc(_) => return None,
-    };
-    let complete = match &call {
-        Call::Method { classes, .. } => classes.iter().all(|c| c.complete),
-        Call::Construct { class, .. } => class.complete,
-    };
-    // A script that is data passed to a proc doesn't run here.
-    (complete && !cx.is_data(command)).then_some(call)
+
+    fn check(&mut self, sure: Result<(), Doubt>) -> Option<()> {
+        match sure {
+            Ok(()) => Some(()),
+            Err(doubt) => self.add(doubt),
+        }
+    }
+}
+
+impl Ctx<'_> {
+    /// The method or constructor command `id` calls, for a command with a
+    /// literal method word:
+    /// - `my m …` (the bundled `my`) in a method of class `C`: `C` and its
+    ///   visible subclasses;
+    /// - `$o m …` with a typed receiver and `obj m …` of
+    ///   a visible object: the receiver's class;
+    /// - `C new …` and `C create NAME …` of a visible class.
+    ///
+    /// It is in doubt when a class it may reach isn't `complete`, or a
+    /// visible proc, `rename` or `interp alias` may make its name another
+    /// command, and so are `$o` and a named object or class
+    /// where a visible command is made under a computed name
+    /// ([`Ctx::computed_command_names`]); a class object with methods of its
+    /// own; and, for `my` and `$o`, any object with methods of its own.
+    /// `None` for a call in doubt too, unless the places where a rule stays
+    /// quiet are kept.
+    pub(crate) fn method_call(&self, id: CommandId) -> Option<Called> {
+        let command = &self.model.commands[id];
+        if command.dialect != Dialect::Tcl
+            || command.words.len() < 2
+            || command.shapes.iter().take(2).any(|s| s.expanded)
+        {
+            return None;
+        }
+        let word = command.shapes[1].literal.as_deref()?;
+        let doubts = &mut Doubts {
+            first: None,
+            explains: self.explains(),
+        };
+        doubts.check(self.here(id))?;
+        if command.shapes.iter().any(|s| s.expanded) {
+            doubts.add(Doubt::ExpandedWords)?;
+        }
+        let call = match command.target {
+            Target::Signature => my_call(self, id, word, doubts)?,
+            Target::Dynamic => receiver_call(self, id, word, doubts)?,
+            Target::Unknown => named_call(self, command, word, doubts)?,
+            Target::Proc(_) => return None,
+        };
+        let complete = match &call {
+            Call::Method { classes, .. } => classes.iter().all(|c| c.complete),
+            Call::Construct { class, .. } => class.complete,
+        };
+        if !complete {
+            doubts.add(Doubt::ClassIncomplete)?;
+        }
+        // A script that is data passed to a proc doesn't run here.
+        doubts.check(self.code(id))?;
+        Some(Called {
+            call,
+            doubt: doubts.first,
+        })
+    }
 }
 
 /// `my m …` in a method body of a class.
-fn my_call(cx: &Ctx, command: &Command, method: &str) -> Option<Call> {
-    if command.name.as_deref() != Some("my") || cx.replaced_signature(command) {
+fn my_call(cx: &Ctx, id: CommandId, method: &str, doubts: &mut Doubts) -> Option<Call> {
+    let command = &cx.model.commands[id];
+    if command.name.as_deref() != Some("my") {
         return None;
     }
     let ScopeKind::Method {
@@ -121,9 +176,9 @@ fn my_call(cx: &Ctx, command: &Command, method: &str) -> Option<Call> {
     else {
         return None;
     };
-    // The object may be one with methods of its own.
+    doubts.check(cx.bundled(id))?;
     if cx.context.objects_objdefined() {
-        return None;
+        doubts.add(Doubt::OwnMethods)?;
     }
     let view = cx.context.class("::", &format!("::{class}"))?;
     let mut classes = Vec::with_capacity(view.subclasses.len() + 1);
@@ -143,20 +198,20 @@ fn my_call(cx: &Ctx, command: &Command, method: &str) -> Option<Call> {
 /// `$o m …` with a receiver [`FileModel::receiver_class`] types.
 ///
 /// [`FileModel::receiver_class`]: plume_analysis::FileModel::receiver_class
-fn receiver_call(cx: &Ctx, command: &Command, method: &str) -> Option<Call> {
-    let id = cx.model.command_at(&command.node)?;
+fn receiver_call(cx: &Ctx, id: CommandId, method: &str, doubts: &mut Doubts) -> Option<Call> {
+    let command = &cx.model.commands[id];
     let class = cx.model.receiver_class(id)?;
     let variable = receiver_variable(command)?;
-    if !cx.model.is_proc_like(command.scope) && may_retype(cx, command.scope, &variable) {
-        return None;
+    if (!cx.model.is_proc_like(command.scope) && may_retype(cx, command.scope, &variable))
+        || runs_caller_code(cx, command)
+    {
+        doubts.add(Doubt::Retyped)?;
     }
-    if runs_caller_code(cx, command) || cx.computed_command_names() {
-        return None;
-    }
+    doubts.check(cx.unhandled())?;
     if cx.context.objects_objdefined() {
-        return None;
+        doubts.add(Doubt::OwnMethods)?;
     }
-    let view = made_by(cx, &class.namespace, &class.name)?;
+    let view = made_by(cx, &class.namespace, &class.name, doubts)?;
     Some(Call::Method {
         classes: vec![view],
         receiver: command.words[0].text().to_string(),
@@ -168,14 +223,15 @@ fn receiver_call(cx: &Ctx, command: &Command, method: &str) -> Option<Call> {
 
 /// `obj m …` of a visible object, or `C new …` / `C create NAME …` of a
 /// visible class.
-fn named_call(cx: &Ctx, command: &Command, word: &str) -> Option<Call> {
+fn named_call(cx: &Ctx, command: &Command, word: &str, doubts: &mut Doubts) -> Option<Call> {
     let name = command.name.as_deref()?;
-    if cx.context.may_be_other_command(name) || cx.computed_command_names() {
-        return None;
+    if cx.context.may_be_other_command(name) {
+        doubts.add(Doubt::OtherCommand)?;
     }
+    doubts.check(cx.unhandled())?;
     let namespace = call_namespace(command, name);
     if matches!(word, "new" | "create") {
-        if let Some(class) = made_by(cx, namespace, name) {
+        if let Some(class) = made_by(cx, namespace, name, doubts) {
             let words = if word == "new" { 2 } else { 3 };
             let prefix: Option<Vec<&str>> = (0..words)
                 .map(|i| command.shapes.get(i).and_then(|s| s.literal.as_deref()))
@@ -191,7 +247,7 @@ fn named_call(cx: &Ctx, command: &Command, word: &str) -> Option<Call> {
         }
     }
     let key = cx.context.object_class(namespace, name)?;
-    let view = made_by(cx, "::", &format!("::{key}"))?;
+    let view = made_by(cx, "::", &format!("::{key}"), doubts)?;
     Some(Call::Method {
         classes: vec![view],
         receiver: name.to_owned(),
@@ -201,15 +257,27 @@ fn named_call(cx: &Ctx, command: &Command, word: &str) -> Option<Call> {
     })
 }
 
-/// The visible class `name` in `namespace` names, when its `new` and
-/// `create` make its instances: no visible proc or `rename` may make the
-/// name another command, and the class object has no methods
+/// The visible class `name` in `namespace` names. It is in doubt that its
+/// `new` and `create` make its instances when a visible proc or `rename` may
+/// make the name another command, or the class object has methods
 /// of its own.
-fn made_by(cx: &Ctx, namespace: &str, name: &str) -> Option<ClassView> {
-    if cx.context.may_be_other_command(name) || cx.context.objdefined(name) {
-        return None;
+fn made_by(cx: &Ctx, namespace: &str, name: &str, doubts: &mut Doubts) -> Option<ClassView> {
+    if cx.context.may_be_other_command(name) {
+        doubts.add(Doubt::OtherCommand)?;
+    }
+    if cx.context.objdefined(name) {
+        doubts.add(Doubt::OwnMethods)?;
     }
     cx.context.class(namespace, name)
+}
+
+/// [`made_by`], if it isn't in doubt.
+fn surely_made_by(cx: &Ctx, namespace: &str, name: &str) -> Option<ClassView> {
+    let doubts = &mut Doubts {
+        first: None,
+        explains: false,
+    };
+    made_by(cx, namespace, name, doubts)
 }
 
 /// The variable word 0 of `command` is exactly `$v` of.
@@ -288,7 +356,7 @@ fn may_run_reaching(cx: &Ctx, id: usize, c: &Command) -> bool {
         (Target::Dynamic, _) => reaches(
             cx.model
                 .receiver_class(id)
-                .and_then(|class| made_by(cx, &class.namespace, &class.name)),
+                .and_then(|class| surely_made_by(cx, &class.namespace, &class.name)),
         ),
         (Target::Signature, Some("my")) => true,
         (Target::Unknown, Some(name)) => {

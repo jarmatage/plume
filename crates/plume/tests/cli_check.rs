@@ -50,13 +50,117 @@ fn clean_file_exits_0() {
 }
 
 #[test]
-fn syntax_error_text() {
+fn concise_output() {
     let d = setup(&[("bad.tcl", b"set x {a\n")]);
-    let o = run(d.path(), &["check", "bad.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "bad.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(
         stdout(&o),
-        "bad.tcl:1:7: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
+        "bad.tcl:1:7: error: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
+    );
+}
+
+/// Each finding says how bad it is.
+#[test]
+fn concise_output_names_the_severity() {
+    let src = b"set x [expr $y]\nset z {\n";
+    let d = setup(&[("a.tcl", src)]);
+    let o = run(d.path(), &["check", "--format", "concise", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(
+        stdout(&o),
+        "a.tcl:1:13: warning: unbraced-expr expression should be braced\n\
+         a.tcl:2:7: error: syntax-error missing close-brace\n\
+         Found 2 problems in 1 file.\n"
+    );
+    // One line for each, also when the message has two or a name has any.
+    let src = b"switch -foo\nset x 1\n{a\nb\x1b} 1\n";
+    let o = run_stdin(
+        d.path(),
+        &["check", "--mode", "strict", "--format", "concise", "-"],
+        src,
+    );
+    let out = stdout(&o);
+    let (findings, _) = out.trim_end().rsplit_once('\n').unwrap();
+    assert!(findings.lines().count() >= 2, "{out}");
+    assert!(findings.lines().all(|l| l.starts_with("-:")), "{out}");
+    assert!(!out.contains('\x1b'), "{out:?}");
+    // Nothing to find.
+    let o = run_stdin(d.path(), &["check", "--format", "concise", "-"], b"");
+    assert_eq!(stdout(&o), "All checks passed.\n");
+}
+
+/// By default each finding comes with its line and a marker.
+#[test]
+fn text_output() {
+    let long = format!("set y {}$nosuch{}\n", "a".repeat(200), "b".repeat(200));
+    let src = format!(
+        "set x [expr $y]\n\n\n\n\n\n\nproc p {{}} {{\n\tputs\t$z\x1b[31m\n    {long}}}\nset z {{\n  a\n"
+    );
+    let d = setup(&[("a.tcl", src.as_bytes())]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    expect_test::expect![[r#"
+        a.tcl:1:13: warning: unbraced-expr expression should be braced
+          |
+        1 | set x [expr $y]
+          |             ^^
+        a.tcl:9:7: error: unknown-variable can't read "z": no such variable
+          |
+        9 | <TAB>puts<TAB>$z�[31m
+          | <TAB>    <TAB>^^
+        a.tcl:9:10: error: syntax-error missing close-bracket
+          |
+        9 | <TAB>puts<TAB>$z�[31m
+          | <TAB>    <TAB>   ^
+        a.tcl:10:211: error: unknown-variable can't read "nosuchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": no such variable
+           |
+        10 | ...$nosuchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...
+           |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        a.tcl:12:7: error: syntax-error missing close-brace
+           |
+        12 | set z {
+           |       ^
+        Found 5 problems in 1 file.
+    "#]].assert_eq(&stdout(&o).replace('\t', "<TAB>"));
+    // Nothing to find.
+    let o = run_stdin(d.path(), &["check", "-"], b"");
+    assert_eq!(stdout(&o), "All checks passed.\n");
+}
+
+/// The paths are absolute, and nothing is printed when nothing is found.
+#[test]
+fn github_output() {
+    let d = setup(&[
+        ("flow/a,b.tcl", b"set x [expr $y]\nset z {\n"),
+        ("ok.tcl", b"set x 1\n"),
+    ]);
+    let flow = fs::canonicalize(d.path()).unwrap().join("flow");
+    let o = run(&flow, &["check", "--format", "github", "."]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(
+        stdout(&o).replace(&flow.display().to_string(), "<flow>"),
+        "::warning file=<flow>/a%2Cb.tcl,line=1,endLine=1,col=13,endColumn=15,\
+         title=plume (unbraced-expr)::expression should be braced\n\
+         ::error file=<flow>/a%2Cb.tcl,line=2,endLine=2,col=7,endColumn=8,\
+         title=plume (syntax-error)::missing close-brace\n"
+    );
+    let o = run(d.path(), &["check", "--format", "github", "ok.tcl"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(stdout(&o), "");
+}
+
+/// Nothing a file holds reaches the terminal as an escape code.
+#[test]
+fn text_output_has_no_control_characters() {
+    let d = setup(&[("a.tcl", b"proc p {} {\n\tputs ${a\x1b]0;x\x07b}\n}\n")]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    let out = stdout(&o);
+    assert!(out.contains("\tputs ${a\u{fffd}]0;x\u{fffd}b}"), "{out}");
+    assert!(
+        !out.contains(|c: char| c.is_control() && c != '\n' && c != '\t'),
+        "{out:?}"
     );
 }
 
@@ -101,7 +205,7 @@ fn default_path_is_cwd() {
     let d = setup(&[("a.tcl", b"{\n")]);
     let o = run(d.path(), &["check"]);
     assert_eq!(o.status.code(), Some(1));
-    assert!(stdout(&o).contains("a.tcl:1:1: syntax-error missing close-brace"));
+    assert!(stdout(&o).contains("a.tcl:1:1: error: syntax-error missing close-brace"));
 }
 
 #[test]
@@ -150,7 +254,7 @@ fn non_utf8_does_not_crash() {
 fn multibyte_column() {
     let d = setup(&[("u.tcl", "set é {a\n".as_bytes())]);
     let o = run(d.path(), &["check", "u.tcl"]);
-    assert!(stdout(&o).starts_with("u.tcl:1:7: syntax-error"));
+    assert!(stdout(&o).starts_with("u.tcl:1:7: error: syntax-error"));
 }
 
 #[test]
@@ -186,7 +290,7 @@ fn bom_does_not_shift_columns() {
     let o = run(d.path(), &["check", "bom.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("bom.tcl:1:7: syntax-error"),
+        stdout(&o).starts_with("bom.tcl:1:7: error: syntax-error"),
         "{}",
         stdout(&o)
     );
@@ -198,11 +302,11 @@ fn bom_does_not_shift_columns() {
 #[test]
 fn lone_cr_ends_a_line() {
     let d = setup(&[("cr.tcl", b"set a 1\rset b {x\r")]);
-    let o = run(d.path(), &["check", "cr.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "cr.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(
         stdout(&o),
-        "cr.tcl:2:7: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
+        "cr.tcl:2:7: error: syntax-error missing close-brace\nFound 1 problem in 1 file.\n"
     );
     let o = run(d.path(), &["format", "--check", "cr.tcl"]);
     assert_eq!(o.status.code(), Some(2));
@@ -213,10 +317,10 @@ fn lone_cr_ends_a_line() {
     );
     // `\r\n` is one line ending, and a lone `\r` after it another.
     let d = setup(&[("crlf.tcl", b"set a 1\r\n\rputs [x\r\n")]);
-    let o = run(d.path(), &["check", "crlf.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "crlf.tcl"]);
     assert_eq!(
         stdout(&o),
-        "crlf.tcl:3:6: syntax-error missing close-bracket\nFound 1 problem in 1 file.\n"
+        "crlf.tcl:3:6: error: syntax-error missing close-bracket\nFound 1 problem in 1 file.\n"
     );
 }
 
@@ -227,7 +331,7 @@ fn non_utf8_error_has_char_column() {
     let o = run(d.path(), &["check", "l1.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("l1.tcl:1:16: syntax-error"),
+        stdout(&o).starts_with("l1.tcl:1:16: error: syntax-error"),
         "{}",
         stdout(&o)
     );
@@ -278,7 +382,7 @@ fn error_inside_if_body() {
     let o = run(d.path(), &["check", "t.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("t.tcl:2:10: syntax-error missing close-bracket"),
+        stdout(&o).starts_with("t.tcl:2:10: error: syntax-error missing close-bracket"),
         "{}",
         stdout(&o)
     );
@@ -290,7 +394,7 @@ fn expr_error_in_while() {
     let o = run(d.path(), &["check", "t.tcl"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("t.tcl:1:11: expr-syntax missing operand"),
+        stdout(&o).starts_with("t.tcl:1:11: error: expr-syntax missing operand"),
         "{}",
         stdout(&o)
     );
@@ -341,7 +445,7 @@ fn check_stdin() {
     let o = run_stdin(d.path(), &["check", "-"], b"set x {a");
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("-:1:7: syntax-error missing close-brace"),
+        stdout(&o).starts_with("-:1:7: error: syntax-error missing close-brace"),
         "{}",
         stdout(&o)
     );
@@ -357,9 +461,62 @@ fn check_stdin_filename() {
     );
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("foo/bar.tcl:1:7: syntax-error missing close-brace"),
+        stdout(&o).starts_with("foo/bar.tcl:1:7: error: syntax-error missing close-brace"),
         "{}",
         stdout(&o)
+    );
+}
+
+/// A text without a name knows its own `namespace path`, as a file does.
+#[test]
+fn check_stdin_follows_its_namespace_paths() {
+    let d = setup(&[]);
+    let script = |path: &str| {
+        format!(
+            "namespace eval lib {{proc incrr {{x}} {{return $x}}}}\n\
+             namespace eval app {{\n{path}\nproc go {{}} {{return [incrr 4]}}\n}}\n"
+        )
+    };
+    for path in [
+        "namespace path ::lib",
+        "namespace import ::lib::*",
+        "namespace path $p",
+    ] {
+        let o = run_stdin(d.path(), &["check", "-"], script(path).as_bytes());
+        assert!(
+            !stdout(&o).contains("unknown-command"),
+            "{path}: {}",
+            stdout(&o)
+        );
+    }
+    let o = run_stdin(d.path(), &["check", "-"], script("").as_bytes());
+    assert!(
+        stdout(&o).contains("did you mean \"incr\"?"),
+        "{}",
+        stdout(&o)
+    );
+}
+
+/// Tcl's `source` stops at a Ctrl-Z, so nothing after it is code; and `--fix`
+/// keeps it.
+#[test]
+fn check_stops_at_a_ctrl_z() {
+    let d = setup(&[
+        ("a.tcl", b"puts code\n\x1a{ [ \""),
+        ("b.tcl", b"puts {\n\x1a}\n"),
+    ]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    let o = run(d.path(), &["check", "b.tcl"]);
+    assert!(stdout(&o).contains("syntax-error"), "{}", stdout(&o));
+    let o = run_stdin(
+        d.path(),
+        &["check", "--fix", "--unsafe-fixes", "-"],
+        b"puts [expr {[expr {1}] + 2}]\n\x1a[expr {[expr {1}] + 2}]\r\n",
+    );
+    assert_eq!(
+        stdout(&o),
+        "puts [expr {(1) + 2}]\n\x1a[expr {[expr {1}] + 2}]\r\n"
     );
 }
 
@@ -369,7 +526,7 @@ fn check_stdin_bom() {
     let o = run_stdin(d.path(), &["check", "-"], "\u{feff}set x {a".as_bytes());
     assert_eq!(o.status.code(), Some(1));
     assert!(
-        stdout(&o).starts_with("-:1:7: syntax-error"),
+        stdout(&o).starts_with("-:1:7: error: syntax-error"),
         "{}",
         stdout(&o)
     );
@@ -460,14 +617,24 @@ redirect -bogus f {\n    puts [w\n}\n";
     let o = run_stdin(d.path(), &["format", "-"], flat.as_bytes());
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     assert_eq!(stdout(&o), flat);
-    let o = run(d.path(), &["check", "--signatures", "sig.toml", "bad.tcl"]);
+    let o = run(
+        d.path(),
+        &[
+            "check",
+            "--format",
+            "concise",
+            "--signatures",
+            "sig.toml",
+            "bad.tcl",
+        ],
+    );
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(
         stdout(&o),
-        "bad.tcl:2:10: syntax-error missing close-bracket\n\
-bad.tcl:5:10: syntax-error missing close-bracket\n\
-bad.tcl:8:10: syntax-error missing close-bracket\n\
-bad.tcl:10:10: command-args bad option \"-bogus\": must be -append, -file, -tee, or -variable\n\
+        "bad.tcl:2:10: error: syntax-error missing close-bracket\n\
+bad.tcl:5:10: error: syntax-error missing close-bracket\n\
+bad.tcl:8:10: error: syntax-error missing close-bracket\n\
+bad.tcl:10:10: error: command-args bad option \"-bogus\": must be -append, -file, -tee, or -variable\n\
 Found 4 problems in 1 file.\n"
     );
 }
@@ -558,6 +725,86 @@ fn jobs_is_a_positive_number_and_changes_no_output() {
     let four = run(dir.path(), &["check", "--jobs", "4"]);
     assert_eq!(one.status.code(), Some(1), "{}", stderr(&one));
     assert_eq!(stdout(&one), stdout(&four));
-    let o = run(dir.path(), &["format", "--jobs", "1"]);
+    let o = run(dir.path(), &["format", "--jobs", "0"]);
     assert_eq!(o.status.code(), Some(2));
+}
+
+/// Two files with a mistake in each that plume isn't sure of, one with a
+/// finding too.
+fn unsure() -> tempfile::TempDir {
+    setup(&[
+        (
+            "flow/a.tcl",
+            b"proc p {s} {\n    puts a b c d\n    eval $s\n    puts $x\n}\n",
+        ),
+        ("flow/b.tcl", b"catch {incr n abc}\n"),
+    ])
+}
+
+#[test]
+fn explain_quiet_prints_why_a_rule_is_quiet() {
+    const A: &str = "flow/a.tcl:4:10: quiet: unknown-variable can't read \"x\": no such variable (line 3 runs a script that plume can't read)\n";
+    let dir = unsure();
+    let explain = |more: &[&str]| {
+        let args = [&["check", "--explain-quiet"], more].concat();
+        run(dir.path(), &args)
+    };
+    let plain = run(dir.path(), &["check", "flow/a.tcl"]);
+    let o = explain(&["flow/a.tcl"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(stdout(&o), format!("{}{A}", stdout(&plain)));
+    // A file without a finding stays clean.
+    let o = explain(&["--format", "concise", "flow/b.tcl"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(
+        stdout(&o),
+        "All checks passed.\nflow/b.tcl:1:15: quiet: command-args expected integer but got \"abc\" (\"catch\" on line 1 catches the error)\n"
+    );
+    // The files in the order of the findings, however many threads there are.
+    let (one, four) = (explain(&["--jobs", "1"]), explain(&["--jobs", "4"]));
+    assert_eq!(stdout(&one), stdout(&four));
+    let files: Vec<String> = stdout(&one)
+        .lines()
+        .filter(|line| line.contains(": quiet: "))
+        .map(|line| line.split(':').next().unwrap().to_owned())
+        .collect();
+    assert_eq!(files.len(), 2, "{}", stdout(&one));
+    assert!(files[0].ends_with("a.tcl") && files[1].ends_with("b.tcl"));
+}
+
+#[test]
+fn explain_quiet_leaves_out_what_is_never_reported() {
+    let dir = setup(&[("a.tcl", b"")]);
+    let quiet = |src: &str, more: &[&str]| {
+        fs::write(dir.path().join("a.tcl"), src).unwrap();
+        let args = [&["check", "--explain-quiet", "a.tcl"], more].concat();
+        let o = run(dir.path(), &args);
+        assert_eq!(o.status.code(), Some(0), "{src}");
+        stdout(&o).lines().count() - 1
+    };
+    assert_eq!(quiet("catch {incr n abc}\n", &[]), 1);
+    assert_eq!(quiet("catch {incr n abc} ;# noqa: command-args\n", &[]), 0);
+    assert_eq!(quiet("if 0 {\n    catch {incr n abc}\n}\n", &[]), 0);
+    assert_eq!(
+        quiet("catch {incr n abc}\n", &["--ignore", "command-args"]),
+        0
+    );
+    assert_eq!(quiet("incr n 1\n", &[]), 0);
+}
+
+#[test]
+fn explain_quiet_is_for_the_line_formats() {
+    let dir = unsure();
+    for more in [
+        &["--format", "json"][..],
+        &["--format", "github"],
+        &["--fix"],
+        &["--fix", "--diff"],
+    ] {
+        let args = [&["check", "--explain-quiet"], more].concat();
+        let o = run(dir.path(), &args);
+        assert_eq!(o.status.code(), Some(2), "{more:?}");
+        assert_eq!(stdout(&o), "", "{more:?}");
+        assert!(stderr(&o).contains("--explain-quiet"), "{}", stderr(&o));
+    }
 }

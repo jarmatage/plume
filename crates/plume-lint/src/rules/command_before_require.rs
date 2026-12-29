@@ -16,18 +16,17 @@
 //! require it, belong to it, or run code plume can't read.
 
 use plume_analysis::{BUNDLED_PACKAGES, KNOWN_PACKAGES, Resolved};
-use plume_syntax::{LineIndex, TextRange};
+use plume_syntax::LineIndex;
 
-use crate::context::Ctx;
+use crate::context::{Claim, Ctx};
 
 const RULE: &str = "command-before-require";
 
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
-    let context = cx.context;
     let mut lines: Option<LineIndex> = None;
     for (id, command) in model.commands.iter().enumerate() {
-        if !model.runs_at_load(id) || command.conditional {
+        if !model.runs_at_load(id) {
             continue;
         }
         let (Some(name), Some(word)) = (&command.name, command.words.first()) else {
@@ -44,20 +43,10 @@ pub(crate) fn run(cx: &mut Ctx) {
         let [package] = packages.as_slice() else {
             continue;
         };
-        if is_preloadable(package) || context.required_before.may_load(package) {
+        if is_preloadable(package) || cx.requires_before(id, package) {
             continue;
         }
-        let range = command.node.text_range();
-        if may_be_loaded_before(cx, package, range) {
-            continue;
-        }
-        let later = context
-            .requires
-            .iter()
-            .filter(|r| r.load_time && !r.probe && r.name.as_ref() == Some(package))
-            .map(|r| r.range.start())
-            .filter(|&start| start >= range.end())
-            .min();
+        let later = cx.required_after(id, package);
         let message = match later {
             Some(start) => {
                 let lines = lines.get_or_insert_with(|| LineIndex::new(cx.text));
@@ -66,12 +55,13 @@ pub(crate) fn run(cx: &mut Ctx) {
                     "\"{name}\" is a command of package \"{package}\", which is required later (line {line})"
                 )
             }
-            None if context.required_in_chains.contains(package) => format!(
+            None if cx.required_in_chains(package) => format!(
                 "\"{name}\" is a command of package \"{package}\", which isn't required yet when this file is sourced"
             ),
             None => continue,
         };
-        cx.report(RULE, word.text_range(), message, None);
+        let claim = Claim::BeforeRequire(id);
+        cx.report_if_sure(&claim, RULE, word.text_range(), || message, None);
     }
 }
 
@@ -81,25 +71,4 @@ fn is_preloadable(package: &str) -> bool {
     BUNDLED_PACKAGES.contains(&package)
         || KNOWN_PACKAGES.contains(&package)
         || package.starts_with("tdbc::")
-}
-
-/// Whether something in the file that starts before the command `range`
-/// ends may have loaded `package`: a `package require` of it or of a
-/// computed name, in any form (a probe, a proc body that may have run),
-/// code plume can't read, and a `source` or `package
-/// require` whose files may load it.
-/// A command in the call's own words runs before it, and one that contains
-/// the call starts before it.
-fn may_be_loaded_before(cx: &Ctx, package: &str, range: TextRange) -> bool {
-    let context = cx.context;
-    let before = |r: TextRange| r.start() < range.end();
-    context
-        .requires
-        .iter()
-        .any(|r| before(r.range) && r.name.as_deref().is_none_or(|n| n == package))
-        || context.dynamic_loads.iter().any(|&r| before(r))
-        || context
-            .required_by_edges
-            .iter()
-            .any(|(r, loads)| before(*r) && loads.may_load(package))
 }

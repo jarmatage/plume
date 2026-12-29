@@ -163,6 +163,12 @@ pub enum LiteralKind {
     FormatString,
     /// The format string of `scan`; the rest of the call are its variables.
     ScanFormat,
+    /// A regular expression.
+    Regexp,
+    /// The name of an encoding.
+    Encoding,
+    /// The list of `lsort`, whose elements are what its options say.
+    SortList,
 }
 
 /// The words an argument may be.

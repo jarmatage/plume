@@ -4,11 +4,13 @@
 //! the test-only API of `plume-analysis` lives in its `testing` module,
 //! `plume` writes no formatting that isn't verified, no lint is turned off,
 //! no source file is too long, no comment cites a private planning note, CI
-//! runs the gate, and the fuzz targets stay outside the workspace.
+//! runs the gate, the version has release notes, and the fuzz targets stay
+//! outside the workspace.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
 
 use walkdir::WalkDir;
 
@@ -344,6 +346,34 @@ fn ci_runs_the_gate() {
             .any(|line| line.trim() == "- run: just check"),
         "no step of the workflow is `run: just check`"
     );
+}
+
+/// What `scripts/release-notes.sh` does for a version.
+fn release_notes(version: &str) -> Output {
+    Command::new("sh")
+        .arg(repo().join("scripts/release-notes.sh"))
+        .arg(version)
+        .output()
+        .expect("sh runs")
+}
+
+/// `release.yml` publishes a version with its section of the changelog.
+#[test]
+fn this_version_has_release_notes() {
+    let version = env!("CARGO_PKG_VERSION");
+    let done = release_notes(version);
+    let notes = String::from_utf8(done.stdout).expect("the changelog is UTF-8");
+    assert!(done.status.success(), "no notes for {version}");
+    assert!(
+        notes.lines().all(|line| line.starts_with("- ")),
+        "not one line for each item: {notes}"
+    );
+    // A part of a version, or a pattern that matches one, is no version.
+    for missing in ["99.0.0", "0.2", "0.2.", "0.2.x", ""] {
+        let done = release_notes(missing);
+        assert_eq!(done.status.code(), Some(1), "notes for {missing:?}");
+        assert!(done.stdout.is_empty(), "notes for {missing:?}");
+    }
 }
 
 /// `fuzz/` is a workspace of its own, cargo-fuzz's layout, so a build or a test

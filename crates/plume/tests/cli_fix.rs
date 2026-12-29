@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::SystemTime;
@@ -60,10 +60,38 @@ fn read(dir: &Path, name: &str) -> Vec<u8> {
 
 const MIXED: &[u8] = b"\xef\xbb\xbfset x 1  \r\nputs [expr $x + 1]\r\n";
 
+/// A file that another sources is analyzed for the workspace, one that stands
+/// alone only for its fixes: both get what they see, and are fixed the same.
+#[test]
+fn a_file_that_stands_alone_is_fixed_like_a_sourced_one() {
+    const TEXT: &[u8] = b"proc p {a} {expr $a + 1}\nset x 1 \np\n";
+    let d = setup(&[
+        ("alone.tcl", TEXT),
+        ("sourced.tcl", TEXT),
+        ("run.tcl", b"source sourced.tcl\n"),
+    ]);
+    let args = ["check", "--mode", "strict", "--format", "concise"];
+    let o = run(
+        d.path(),
+        &[&args[..], &["--fix", "--unsafe-fixes", "."]].concat(),
+    );
+    let fixed = b"proc p {a} {expr {$a + 1}}\nset x 1\np\n";
+    assert_eq!(read(d.path(), "alone.tcl"), fixed);
+    assert_eq!(read(d.path(), "sourced.tcl"), fixed);
+    let (code, out, err) = outcome(&o);
+    assert_eq!((code, err.as_str()), (1, "Fixed 4 problems in 2 files.\n"));
+    for file in ["alone", "sourced"] {
+        assert!(out.contains(&format!("./{file}.tcl:3:1: ")), "{out}");
+    }
+}
+
 #[test]
 fn files_are_fixed_in_place_and_what_is_left_is_reported() {
     let d = setup(&[("a.tcl", MIXED), ("b.tcl", b"set y 2 \n")]);
-    let o = run(d.path(), &trimming(&["check", "--fix", "."]));
+    let o = run(
+        d.path(),
+        &trimming(&["check", "--format", "concise", "--fix", "."]),
+    );
     assert_eq!(
         read(d.path(), "a.tcl"),
         b"\xef\xbb\xbfset x 1\r\nputs [expr $x + 1]\r\n"
@@ -74,11 +102,14 @@ fn files_are_fixed_in_place_and_what_is_left_is_reported() {
     assert_eq!(err, "Fixed 2 problems in 2 files.\n");
     assert_eq!(
         out,
-        "./a.tcl:2:12: unbraced-expr expression should be braced\nFound 1 problem in 1 file.\n"
+        "./a.tcl:2:12: warning: unbraced-expr expression should be braced\nFound 1 problem in 1 file.\n"
     );
     // What is left is what a second run finds.
     assert_eq!(
-        outcome(&run(d.path(), &trimming(&["check", "."]))),
+        outcome(&run(
+            d.path(),
+            &trimming(&["check", "--format", "concise", "."])
+        )),
         (1, out, String::new())
     );
 
@@ -125,17 +156,23 @@ fn what_is_left_across_files_is_what_a_second_check_finds() {
         ),
         ("plume.toml", b"mode = \"strict\"\n"),
     ]);
-    let o = run(d.path(), &trimming(&["check", "--fix", "."]));
+    let o = run(
+        d.path(),
+        &trimming(&["check", "--format", "concise", "--fix", "."]),
+    );
     let (code, out, err) = outcome(&o);
     assert_eq!(err, "Fixed 2 problems in 2 files.\n");
     assert_eq!(
         out,
-        "./main.tcl:2:1: command-args wrong # args: should be \"ns::f a\"\n\
+        "./main.tcl:2:1: error: command-args wrong # args: should be \"ns::f a\"\n\
          Found 1 problem in 1 file.\n"
     );
     assert_eq!(code, 1);
     assert_eq!(
-        outcome(&run(d.path(), &trimming(&["check", "."]))),
+        outcome(&run(
+            d.path(),
+            &trimming(&["check", "--format", "concise", "."])
+        )),
         (1, out, String::new())
     );
 }
@@ -143,13 +180,17 @@ fn what_is_left_across_files_is_what_a_second_check_finds() {
 #[test]
 fn stdin_gives_the_fixed_text_and_the_findings_on_stderr() {
     let d = setup(&[]);
-    let o = run_with(d.path(), &trimming(&["check", "--fix", "-"]), MIXED);
+    let o = run_with(
+        d.path(),
+        &trimming(&["check", "--format", "concise", "--fix", "-"]),
+        MIXED,
+    );
     assert_eq!(
         outcome(&o),
         (
             1,
             "\u{feff}set x 1\r\nputs [expr $x + 1]\r\n".to_owned(),
-            "-:2:12: unbraced-expr expression should be braced\nFound 1 problem in 1 file.\n\
+            "-:2:12: warning: unbraced-expr expression should be braced\nFound 1 problem in 1 file.\n\
              Fixed 1 problem in 1 file.\n"
                 .to_owned()
         )
@@ -170,7 +211,7 @@ fn stdin_that_is_not_utf8_comes_back_as_it_was() {
     let d = setup(&[]);
     let o = run_with(
         d.path(),
-        &trimming(&["check", "--fix", "-"]),
+        &trimming(&["check", "--format", "concise", "--fix", "-"]),
         b"set x \xff \n",
     );
     assert_eq!(o.stdout, b"set x \xff \n");
@@ -229,9 +270,43 @@ fn a_file_that_cannot_be_written_is_reported_as_it_is() {
     }
     let (code, out, err) = outcome(&run(d.path(), &trimming(&["check", "--fix", "a.tcl"])));
     assert_eq!(code, 2);
-    assert!(out.starts_with("a.tcl:1:8: trailing-whitespace"), "{out}");
+    assert!(
+        out.starts_with("a.tcl:1:8: warning: trailing-whitespace"),
+        "{out}"
+    );
     assert!(err.starts_with("plume: error: a.tcl: "), "{err}");
     assert!(!err.contains("Fixed"), "{err}");
+}
+
+/// What a walk reaches through a link is reported and not changed: a link in
+/// a cloned project may lead to any file of its user. A link that is named is
+/// written through, and a file of the walk is fixed though a link to it comes
+/// first.
+#[test]
+fn a_link_that_a_walk_found_is_not_written_through() {
+    let d = setup(&[("out.tcl", b"set x 1 \n")]);
+    let proj = d.path().join("proj");
+    fs::create_dir(&proj).unwrap();
+    fs::write(proj.join("own.tcl"), b"set y 2 \n").unwrap();
+    symlink("../out.tcl", proj.join("link.tcl")).unwrap();
+    symlink("own.tcl", proj.join("a.tcl")).unwrap();
+
+    let diff = outcome(&run(&proj, &trimming(&["check", "--fix", "--diff", "."])));
+    assert!(diff.1.contains("own.tcl"), "{}", diff.1);
+    assert!(!diff.1.contains("link.tcl"), "{}", diff.1);
+
+    let (code, out, err) = outcome(&run(&proj, &trimming(&["check", "--fix", "."])));
+    assert_eq!(code, 1);
+    assert!(out.contains("link.tcl:1:8: warning"), "{out}");
+    assert!(!out.contains("own.tcl") && !out.contains("a.tcl"), "{out}");
+    assert_eq!(err, "Fixed 1 problem in 1 file.\n");
+    assert_eq!(read(d.path(), "out.tcl"), b"set x 1 \n");
+    assert_eq!(read(&proj, "own.tcl"), b"set y 2\n");
+
+    let (code, _, _) = outcome(&run(&proj, &trimming(&["check", "--fix", "link.tcl", "."])));
+    assert_eq!(code, 0);
+    assert_eq!(read(d.path(), "out.tcl"), b"set x 1\n");
+    assert!(proj.join("link.tcl").is_symlink());
 }
 
 #[test]
@@ -240,7 +315,10 @@ fn a_file_that_is_not_utf8_or_does_not_parse_is_not_fixed() {
         ("a.tcl", b"set x \xff \n"),
         ("b.tcl", b"set x 1 \nputs {\n"),
     ]);
-    let o = run(d.path(), &trimming(&["check", "--fix", "."]));
+    let o = run(
+        d.path(),
+        &trimming(&["check", "--format", "concise", "--fix", "."]),
+    );
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(read(d.path(), "a.tcl"), b"set x \xff \n");
     assert_eq!(read(d.path(), "b.tcl"), b"set x 1 \nputs {\n");

@@ -5,8 +5,10 @@
 
 mod format;
 mod number;
+mod regexp;
 
 pub(crate) use number::is_integer;
+pub use number::is_word;
 
 use plume_syntax::{ListError, WordShape, read_list};
 
@@ -68,6 +70,12 @@ pub fn literal_errors(words: &[WordShape], binding: &Binding) -> Vec<LiteralErro
                 i += len;
                 continue;
             }
+            Role::Arg(ArgType::Literal(LiteralKind::SortList)) => {
+                out.extend(sort_list(words, binding, i));
+            }
+            // White space and comments don't count there.
+            Role::Arg(ArgType::Literal(LiteralKind::Regexp))
+                if has_option(words, binding, "-expanded") => {}
             Role::Arg(ty) | Role::OptionValue(ty) => {
                 let after = words.len().saturating_sub(i + 1);
                 if let Some(text) = words.get(i).and_then(WordShape::value)
@@ -122,8 +130,63 @@ fn word_error(ty: &ArgType, text: &str, after: usize) -> Option<String> {
         LiteralKind::CompletionCode => completion_code(text),
         LiteralKind::FormatString => format::format_error(text, after),
         LiteralKind::ScanFormat => format::scan_error(text, after),
-        LiteralKind::ReturnOptions | LiteralKind::ChannelOptions => None,
+        LiteralKind::Regexp => regexp::regexp_error(text),
+        LiteralKind::Encoding => encoding_error(text),
+        LiteralKind::ReturnOptions | LiteralKind::ChannelOptions | LiteralKind::SortList => None,
     }
+}
+
+/// Whether the call has the option `name`, or a word that may be short for
+/// it.
+fn has_option(words: &[WordShape], binding: &Binding, name: &str) -> bool {
+    words.iter().zip(&binding.roles).any(|(word, role)| {
+        *role == Role::Option && word.value().is_none_or(|text| name.starts_with(text))
+    })
+}
+
+/// The error of word `at`, the list of an `lsort`: an element that isn't the
+/// number `-integer` or `-real` says it is. With an option that sorts by
+/// something else than whole elements, or in another way, nothing is said.
+fn sort_list(words: &[WordShape], binding: &Binding, at: usize) -> Option<LiteralError> {
+    let others = ["-index", "-stride", "-command", "-dictionary", "-ascii"];
+    if others.iter().any(|name| has_option(words, binding, name)) {
+        return None;
+    }
+    let integers = has_option(words, binding, "-integer");
+    let reals = has_option(words, binding, "-real");
+    let elements = read_list(words.get(at)?.value()?).ok()?;
+    let message = match (integers, reals) {
+        (true, false) => elements.iter().find_map(|e| number::integer_error(e)),
+        (false, true) => elements
+            .iter()
+            .find(|e| number::is_word(e))
+            .map(|e| format!("expected floating-point number but got \"{e}\"")),
+        _ => None,
+    }?;
+    Some(LiteralError { word: at, message })
+}
+
+/// Other spellings of encodings, which Tcl 8.6 doesn't know: it looks for a
+/// file of that very name.
+const ENCODINGS: [(&str, &str); 9] = [
+    ("utf8", "utf-8"),
+    ("UTF8", "utf-8"),
+    ("UTF-8", "utf-8"),
+    ("latin1", "iso8859-1"),
+    ("latin-1", "iso8859-1"),
+    ("iso-8859-1", "iso8859-1"),
+    ("ISO-8859-1", "iso8859-1"),
+    ("ISO8859-1", "iso8859-1"),
+    ("us-ascii", "ascii"),
+];
+
+/// What is wrong with the name of an encoding. The names depend on the
+/// installation, so only well-known misnomers are.
+fn encoding_error(text: &str) -> Option<String> {
+    let (_, name) = ENCODINGS.iter().find(|(wrong, _)| *wrong == text)?;
+    Some(format!(
+        "unknown encoding \"{text}\"; did you mean \"{name}\"?"
+    ))
 }
 
 /// What is wrong with a list, called `what`, whose elements come in pairs;
@@ -274,16 +337,16 @@ fn return_options(words: &[WordShape]) -> Vec<LiteralError> {
 }
 
 /// The options every channel has, with the shortest prefix Tcl takes.
-const CHANNEL_OPTIONS: [(&str, usize); 4] = [
+const CHANNEL_OPTIONS: [(&str, usize); 5] = [
     ("-blocking", 3),
     ("-buffering", 8),
     ("-buffersize", 8),
+    ("-encoding", 3),
     ("-translation", 2),
 ];
 
 /// The errors of the words of `fconfigure` after the channel. The other
-/// options depend on the channel's type, and the encodings on the
-/// installation.
+/// options depend on the channel's type.
 fn channel_options(words: &[WordShape]) -> Vec<LiteralError> {
     let mut out = Vec::new();
     for (at, [name, value]) in words.as_chunks::<2>().0.iter().enumerate() {
@@ -305,6 +368,7 @@ fn channel_options(words: &[WordShape]) -> Vec<LiteralError> {
                     "bad value for -buffering: must be one of full, line, or none".to_owned()
                 })
             }
+            Some(("-encoding", _)) => encoding_error(value),
             Some(("-translation", _)) => translation(value),
             _ => None,
         };

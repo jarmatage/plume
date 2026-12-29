@@ -16,6 +16,7 @@ use common::{REGISTRY, options_with};
 use plume_analysis::testing::MemoryHost;
 use plume_analysis::{FileContext, Workspace, WorkspaceOptions};
 use plume_lint::{LintOptions, RULES, RuleSet, fix_all, lint, lint_in};
+use plume_syntax::LineIndex;
 
 /// The growth from n to 4n at which an input fails.
 const LIMIT: f64 = 8.0;
@@ -72,6 +73,28 @@ fn long_flat_script() {
             writeln!(src, "set x{i} {i}").unwrap();
         }
         src
+    });
+}
+
+/// A block that is commented out, some of its lines ending in a backslash.
+#[test]
+fn many_comments() {
+    assert_linear("comments", 5_000, |n| {
+        "# set_false_path -from a \\\n# -to b\n".repeat(n)
+    });
+}
+
+/// The column of a finding doesn't take a walk from the start of its line.
+#[test]
+fn many_findings_on_one_line() {
+    let options = all_rules();
+    let sources = [40_000, 160_000].map(|n| "\"".repeat(n));
+    assert_growth("quotes on one line", 40_000, |size| {
+        let index = LineIndex::new(&sources[size]);
+        let found = lint(&sources[size], &REGISTRY, &options);
+        let ends = found.iter().map(|d| index.line_col(d.range.end()).col);
+        assert!(ends.max() > Some(1));
+        found.len()
     });
 }
 
@@ -144,24 +167,43 @@ fn many_uses_of_one_variable() {
     });
 }
 
-/// Each read misspells one of the variables, and each call a command.
+/// Four letters for a number below 10,000, so that a name with them is a word
+/// of its own.
+fn letters(mut i: usize) -> String {
+    let mut letters = String::new();
+    for _ in 0..4 {
+        letters.push(char::from(b"bcdfghjklm"[i % 10]));
+        i /= 10;
+    }
+    letters
+}
+
+/// Each read misspells one of the variables, the second as a global, each call
+/// a command, and each condition lacks a `$`.
 #[test]
 fn many_misspelled_names() {
     assert_linear("misspelled names", 1_500, |n| {
         let mut src = String::new();
-        // A part of letters for each number, so that each name is a word of
-        // its own.
-        let part = |mut i: usize| {
-            let mut part = String::new();
-            for _ in 0..4 {
-                part.push(char::from(b"bcdfghjklm"[i % 10]));
-                i /= 10;
-            }
-            part
-        };
         for i in 0..n {
-            let part = part(i);
-            writeln!(src, "set a{part}xyz 1\nputs $a{part}xzyz\nbraek").unwrap();
+            let part = letters(i);
+            writeln!(
+                src,
+                "set a{part}xyz 1\nputs $a{part}xzyz\nputs $::a{part}xyzz\nbraek\nif {{a{part}xyz}} {{}}"
+            )
+            .unwrap();
+        }
+        src
+    });
+}
+
+/// Each call misspells one of the procs.
+#[test]
+fn many_misspelled_procs() {
+    assert_linear("misspelled procs", 500, |n| {
+        let mut src = String::new();
+        for i in 0..n {
+            let part = letters(i);
+            writeln!(src, "proc run_a{part}xyz {{}} {{}}\nrun_a{part}xzyz").unwrap();
         }
         src
     });

@@ -60,6 +60,24 @@ pub(crate) fn close_line(p: &mut Printer, tail: Tail, opener_level: usize) {
     }
 }
 
+/// Print what stays of `node`, the inside of a braced word whose `{` was
+/// printed at `opener_level`, if it has no items: one line break if it has
+/// any, else a space, or nothing if it is empty.
+///
+/// A blank script isn't an empty one to Tcl: an empty string deletes a
+/// constructor, a destructor or a file handler, and a space is one that does
+/// nothing.
+pub(crate) fn blank(p: &mut Printer, node: &SyntaxNode, opener_level: usize) {
+    let breaks = node
+        .children_with_tokens()
+        .any(|c| matches!(c.kind(), SyntaxKind::NEWLINE | SyntaxKind::CONTINUATION));
+    if breaks {
+        p.newline(opener_level);
+    } else if !node.text_range().is_empty() {
+        p.text(" ");
+    }
+}
+
 /// Print the items of `node` (see [`Items`]) at `level`.
 ///
 /// Whitespace, continuations and `;`s between items are dropped and the
@@ -153,7 +171,8 @@ pub(crate) fn items(
 /// Print a nested `script` whose opener was printed at `opener_level`, up
 /// to (not including) its closer. Its items go at `opener_level + 1`.
 ///
-/// - A script with no items prints nothing, giving `{}` or `[]`.
+/// - A script with no items stays blank between braces (see [`blank`]), and
+///   prints nothing between brackets, giving `[]`.
 /// - A one-line script (no `\n` of its own, outside its words) prints its
 ///   items with no padding, unless it holds several commands: then they go
 ///   one per line, between a `\n` after the opener and one before the
@@ -186,6 +205,11 @@ fn body(p: &mut Printer, script: &SyntaxNode, opener_level: usize) {
         p.newline(opener_level);
     } else if let Some(tail) = items(p, script, Items::Script, inner, BODY_MAX_NEWLINES, true) {
         close_line(p, tail, opener_level);
+    } else if script
+        .parent()
+        .is_some_and(|word| word.kind() == SyntaxKind::BRACED_WORD)
+    {
+        blank(p, script, opener_level);
     }
 }
 

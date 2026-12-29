@@ -4,10 +4,11 @@
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
-use plume_analysis::{FileContext, Workspace};
-use plume_lint::{Fixed, fix_all};
+use plume_analysis::Workspace;
+use plume_lint::{Fixed, fix_all_analyzed};
+use plume_syntax::{as_sourced, split_bom};
 
-use crate::check::{RuleArgs, Setup, prepare};
+use crate::check::{RuleArgs, Setup, prepare, read_for_lint};
 use crate::settings::Session;
 use crate::workers;
 
@@ -52,9 +53,11 @@ pub fn fix_sources(
     }
     let fixed = workers::run(jobs, &weights, |i| {
         let (setup, at, path, text) = &files[i];
-        let context = workspace.map_or_else(FileContext::standalone, |w| w.context(path));
-        let fixed = fix_all(
+        let body = as_sourced(split_bom(text).1);
+        let (file, context) = read_for_lint(workspace, path, &setup.registry, &body);
+        let fixed = fix_all_analyzed(
             text,
+            file,
             &setup.registry,
             &setup.options,
             &context,

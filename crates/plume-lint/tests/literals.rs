@@ -257,6 +257,76 @@ fn unknown_math_functions() {
     );
 }
 
+/// Each row fails in `tclsh8.6` with `invalid bareword`, and each clean one
+/// that Tcl can read has a value.
+#[test]
+fn bare_names_in_expressions() {
+    const R: &str = "expr-syntax";
+    let plain = |at: &str, name: &str| {
+        format!("{at} invalid bareword \"{name}\"; a string needs quotes, and a variable a \"$\"")
+    };
+    let variable = |at: &str, name: &str| {
+        format!("{at} invalid bareword \"{name}\"; did you mean \"${name}\"?")
+    };
+    for (src, findings) in [
+        ("if {x == 1} {}\n", vec![plain("1:5", "x")]),
+        ("proc f {x} {if {x == 1} {}}\n", vec![variable("1:17", "x")]),
+        (
+            "set i 0\nwhile {i < 3} {incr i}\n",
+            vec![variable("2:8", "i")],
+        ),
+        (
+            "set w 2\nexpr {w * 2 + h}\n",
+            vec![variable("2:7", "w"), plain("2:15", "h")],
+        ),
+        ("if {$mode eq fast} {}\n", vec![plain("1:14", "fast")]),
+        ("expr {1 || foo}\n", vec![plain("1:12", "foo")]),
+        (
+            "expr {$a ? foo : !bar}\n",
+            vec![plain("1:12", "foo"), plain("1:19", "bar")],
+        ),
+        (
+            "expr {max(foo, 1) + (bar)}\n",
+            vec![plain("1:11", "foo"), plain("1:22", "bar")],
+        ),
+        (
+            "expr {o || infi || true1}\n",
+            vec![
+                plain("1:7", "o"),
+                plain("1:12", "infi"),
+                plain("1:20", "true1"),
+            ],
+        ),
+        // Another scope's variable.
+        ("set x 1\nproc f {} {if {x} {}}\n", vec![plain("2:16", "x")]),
+        (
+            "my_tool\nfor {set i 0} {i < 3} {incr i} {}\n",
+            vec![variable("2:16", "i")],
+        ),
+    ] {
+        let findings: Vec<&str> = findings.iter().map(String::as_str).collect();
+        check(R, src, &findings);
+    }
+    clean(
+        R,
+        &[
+            "expr {true && on || yes || !off || no != false}\n",
+            "expr {t || tr || TRUE || yE || n || of || oN || fa}\n",
+            "expr {1 < inf || Infinity > 2 || NaN}\n",
+            "expr {abs (1) + sqrt(4)}\n",
+            "expr {$a eq \"foo\" || $a in {foo bar} || [foo bar] || $a(foo)}\n",
+            // Caught, never run, or not Tcl's `expr`.
+            "catch {expr {foo + 1}}\n",
+            "try {expr {foo + 1}} on error {} {}\n",
+            "if 0 {expr {foo + 1}}\n",
+            "my_filter {area > 3}\n",
+            "proc expr {args} {}\nexpr {foo + 1}\n",
+            // A syntax error is reported once.
+            "set x {foo + 1}\n",
+        ],
+    );
+}
+
 #[test]
 fn bad_octal_numbers_in_expressions() {
     const R: &str = "expr-syntax";
@@ -278,6 +348,88 @@ fn bad_octal_numbers_in_expressions() {
             "expr {[f 08] + $a(08)}\n",
             "catch {expr {08 + 1}}\n",
             "if 0 {expr {08 + 1}}\n",
+        ],
+    );
+}
+
+/// Tcl computes with a string only if it is a number.
+#[test]
+fn strings_as_operands() {
+    const R: &str = "expr-syntax";
+    let message =
+        |at: &str, op: &str| format!("{at} can't use non-numeric string as operand of \"{op}\"");
+    for (src, at, op) in [
+        ("expr {\"a\" + 1}\n", "1:7", "+"),
+        ("expr {$x * {b}}\n", "1:12", "*"),
+        ("expr {-\"a\"}\n", "1:8", "-"),
+        ("if {($x % \"yes\") == 0} {}\n", "1:11", "%"),
+    ] {
+        check(R, src, &[&message(at, op)]);
+    }
+    clean(
+        R,
+        &[
+            "expr {\"a\" == 1 || \"a\" < {b} || \"a\" ne $x || \"a\" in $l}\n",
+            "expr {\"1\" + { 2 } + \"0x1f\" + \"1e3\" + \"inf\" + \"$x\" + \"[f]\"}\n",
+            "expr {$x ? \"a\" : \"b\"}\n",
+            "expr {!\"yes\"}\n",
+            "catch {expr {\"a\" + 1}}\n",
+        ],
+    );
+}
+
+/// Without braces and substitutions the words are the expression.
+#[test]
+fn unbraced_literal_expressions() {
+    const R: &str = "expr-syntax";
+    check(R, "expr 1 +\n", &["1:6 missing operand"]);
+    check(R, "expr (1 + 2\n", &["1:6 unbalanced open paren"]);
+    check(R, "set x [expr 1 2]\n", &["1:13 missing operator"]);
+    check(
+        R,
+        "if foo {}\n",
+        &["1:4 invalid bareword \"foo\"; a string needs quotes, and a variable a \"$\""],
+    );
+    clean(
+        R,
+        &[
+            "expr 1 + 2\n",
+            "expr 1 + + 2\n",
+            "expr true\n",
+            "expr \"1 + 2\"\n",
+            "while 1 {}\n",
+            // Substitution may complete it.
+            "expr $x +\n",
+            "expr 1 [f]\n",
+            "expr {*}$words +\n",
+            "catch {expr 1 +}\n",
+        ],
+    );
+}
+
+/// A channel's type may have options of its own; none is all but one of those
+/// that every channel has.
+#[test]
+fn misspelled_channel_options() {
+    check(
+        CA,
+        "fconfigure stdout -bufering none\n",
+        &["1:19 bad option \"-bufering\"; did you mean \"-buffering\"?"],
+    );
+    check(
+        CA,
+        "chan configure $f -blocking 0 -encodng utf-8\n",
+        &["1:31 bad option \"-encodng\"; did you mean \"-encoding\"?"],
+    );
+    clean(
+        CA,
+        &[
+            "fconfigure $f -mode 9600,n,8,1 -peername\n",
+            "fconfigure $f -buffer full\n",
+            "fconfigure $f -block 0\n",
+            "fconfigure $f $option none\n",
+            "fconfigure $f -eofchar -bufering\n",
+            "catch {fconfigure $f -bufering none}\n",
         ],
     );
 }

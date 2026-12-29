@@ -16,8 +16,8 @@ use crate::script::{self, BODY_MAX_NEWLINES, Items};
 /// one-line arm list has no padding, blank lines are capped at one and
 /// dropped at the start and end, and the closer goes on its own line at
 /// `opener_level` if the source had a `\n` before it. A continuation right
-/// after the opener or right before the closer keeps its line break, as in
-/// a body.
+/// after the opener or right before the closer keeps its line break, and a
+/// list without elements stays blank, as in a body.
 pub(crate) fn arm_list(p: &mut Printer, arms: &SyntaxNode, opener_level: usize) {
     let tail = script::items(
         p,
@@ -29,5 +29,7 @@ pub(crate) fn arm_list(p: &mut Printer, arms: &SyntaxNode, opener_level: usize) 
     );
     if let Some(tail) = tail {
         script::close_line(p, tail, opener_level);
+    } else {
+        script::blank(p, arms, opener_level);
     }
 }

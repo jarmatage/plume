@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use plume_analysis::testing::MemoryHost;
-use plume_analysis::{Workspace, WorkspaceOptions};
-use plume_lint::{Diagnostic, LintOptions, RuleSet, lint, lint_in};
+use plume_analysis::{Analyzed, Workspace, WorkspaceOptions};
+use plume_lint::{Diagnostic, LintOptions, RuleSet, lint, lint_analyzed};
 use plume_signatures::Registry;
 use plume_syntax::{LineIndex, TextSize};
 use proptest::prelude::*;
@@ -66,8 +66,9 @@ pub fn rule_findings_with(src: &str, rule: &str, options: LintOptions) -> Vec<St
 /// `source`), and `checked` is linted with its file context, rendered as
 /// [`rule_findings`] does.
 ///
-/// The workspace is built twice, in full and for `checked` alone, which
-/// defers the files that can't link; both must give the same findings.
+/// The workspace is built three times: in full, for `checked` alone and for
+/// all of its files, which both leave out files that can't link; all must give
+/// the same findings.
 pub fn ws_findings(files: &[(&str, &str)], checked: &str, rule: &str) -> Vec<String> {
     ws_findings_with(files, checked, rule, &[], LintOptions::default())
 }
@@ -107,18 +108,21 @@ pub fn ws_findings_with(
                 unlisted: false,
             },
         );
-        let context = workspace.context(Path::new(checked));
-        lint_in(src, &REGISTRY, &options, &context)
+        let file = Analyzed::new(src, &REGISTRY);
+        let context = workspace.context_of(Path::new(checked), &file);
+        lint_analyzed(src, &file, &REGISTRY, &options, &context)
             .iter()
             .map(|d| format!("{} {}", position(src, d.range.start()), d.message))
             .collect()
     };
     let full = findings(None);
-    let deferred = findings(Some(vec![PathBuf::from(checked)]));
-    assert_eq!(
-        deferred, full,
-        "deferring changed the findings of {checked}"
-    );
+    for deferring in [vec![PathBuf::from(checked)], workspace_files.clone()] {
+        assert_eq!(
+            findings(Some(deferring)),
+            full,
+            "deferring changed the findings of {checked}"
+        );
+    }
     full
 }
 

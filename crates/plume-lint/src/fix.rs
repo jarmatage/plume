@@ -3,13 +3,13 @@
 
 use std::collections::BTreeMap;
 
-use plume_analysis::{FileContext, analyze, parse_source};
+use plume_analysis::{Analyzed, FileContext};
 use plume_signatures::Registry;
 use plume_syntax::{
-    SyntaxErrorKind, TextRange, TextSize, first_line_ending, normalize_line_endings, split_bom,
+    SyntaxErrorKind, TextRange, TextSize, as_sourced, first_line_ending, split_bom,
 };
 
-use crate::{Applicability, Diagnostic, Edit, LintOptions, lint_in};
+use crate::{Applicability, Diagnostic, Edit, LintOptions, lint_analyzed};
 
 /// How often the fixed text is linted again for the fixes that had to wait.
 const MAX_ROUNDS: usize = 10;
@@ -40,19 +40,34 @@ pub fn fix_all(
     context: &FileContext,
     unsafe_fixes: bool,
 ) -> Fixed {
+    let text = as_sourced(split_bom(source).1);
+    let file = Analyzed::new(&text, registry);
+    fix_all_analyzed(source, file, registry, options, context, unsafe_fixes)
+}
+
+/// [`fix_all`] of a source whose text, without its BOM and with normalized
+/// line endings, is analyzed already, with the same registry.
+#[must_use]
+pub fn fix_all_analyzed(
+    source: &str,
+    mut file: Analyzed,
+    registry: &Registry,
+    options: &LintOptions,
+    context: &FileContext,
+    unsafe_fixes: bool,
+) -> Fixed {
     let mut fixed = Fixed {
         text: source.to_owned(),
         applied: 0,
     };
     let eol = first_line_ending(split_bom(source).1);
-    let mut errors = Errors::of(split_bom(source).1, registry);
+    let mut errors = Errors::of(&file);
     if errors.script > 0 {
         return fixed;
     }
     for _ in 0..MAX_ROUNDS {
-        let body = split_bom(&fixed.text).1;
-        let text = normalize_line_endings(body);
-        let found = lint_in(&text, registry, options, context);
+        let text = as_sourced(split_bom(&fixed.text).1);
+        let found = lint_analyzed(&text, &file, registry, options, context);
         let (mut edits, applied) = select(&found, unsafe_fixes);
         if applied == 0 {
             break;
@@ -68,7 +83,8 @@ pub fn fix_all(
             done = range.end;
         }
         next.push_str(&fixed.text[done..]);
-        let after = Errors::of(split_bom(&next).1, registry);
+        file = Analyzed::new(&as_sourced(split_bom(&next).1), registry);
+        let after = Errors::of(&file);
         if after.script > errors.script || after.expr > errors.expr {
             break;
         }
@@ -115,11 +131,8 @@ struct Errors {
 }
 
 impl Errors {
-    /// Those of `body`, a text without its BOM.
-    fn of(body: &str, registry: &Registry) -> Errors {
-        let text = normalize_line_endings(body);
-        let parsed = parse_source(&text, registry);
-        let model = analyze(&parsed, registry);
+    fn of(file: &Analyzed) -> Errors {
+        let Analyzed { parsed, model } = file;
         let mut errors = Errors { script: 0, expr: 0 };
         for e in parsed.parse.errors() {
             if model.never_runs(e.range) {

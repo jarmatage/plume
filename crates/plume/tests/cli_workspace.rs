@@ -457,12 +457,12 @@ fn errors_outside_the_checked_files_are_dropped() {
     ]);
     // `lib.tcl` is read all the same: its proc's arguments are checked, and
     // the package after the broken directory is found.
-    let o = run(d.path(), &["check", "main.tcl"]);
+    let o = run(d.path(), &["check", "--format", "concise", "main.tcl"]);
     assert_code(&o, 1);
     assert_eq!(stderr(&o), "");
     assert_eq!(
         stdout(&o),
-        "main.tcl:2:1: command-args wrong # args: should be \"lib::f a\"\nFound 1 problem in 1 file.\n"
+        "main.tcl:2:1: error: command-args wrong # args: should be \"lib::f a\"\nFound 1 problem in 1 file.\n"
     );
     // Checked itself, the directory's error is reported, once.
     let o = run(d.path(), &["check", "main.tcl", "bad"]);
@@ -591,7 +591,7 @@ fn source_not_found_cli() {
     let o = run(&repo, &["check", "a.tcl"]);
     assert_code(&o, 1);
     let line = format!(
-        "a.tcl:1:8: source-not-found sourced file \"{}\" doesn't exist\n",
+        "a.tcl:1:8: warning: source-not-found sourced file \"{}\" doesn't exist\n",
         repo.join("none.tcl").display()
     );
     assert!(stdout(&o).starts_with(&line), "{}", stdout(&o));
@@ -608,7 +608,7 @@ fn stdin_joins_workspace() {
     let o = run_stdin(&repo, &args, "package require nosuch\n");
     assert_code(&o, 1);
     assert!(
-        stdout(&o).starts_with("pkg/use.tcl:1:17: package-not-found"),
+        stdout(&o).starts_with("pkg/use.tcl:1:17: warning: package-not-found"),
         "{}",
         stdout(&o)
     );
@@ -629,12 +629,15 @@ fn workspace_data(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// The output of `check .` in `fixture/repo`, with the fixture's absolute
+/// The output of `check --format concise .` in `fixture/repo`, with the fixture's absolute
 /// path written as `<fixture>`. Its `plume.toml` sets `tclsh = ""`, so no
 /// interpreter runs.
 fn fixture_output() -> String {
     let fixture = workspace_data("fixture");
-    let o = run(&fixture.join("repo"), &["check", "."]);
+    let o = run(
+        &fixture.join("repo"),
+        &["check", "--format", "concise", "."],
+    );
     assert_code(&o, 1);
     assert_eq!(stderr(&o), "");
     let mut out = stdout(&o);
@@ -666,7 +669,7 @@ fn workspace_rules_fire() {
         "command-before-require",
         "unknown-method",
     ] {
-        assert!(out.contains(&format!(": {rule} ")), "{rule}:\n{out}");
+        assert!(out.contains(&format!(" {rule} ")), "{rule}:\n{out}");
     }
 }
 
@@ -850,4 +853,41 @@ fn source_through_a_symlinked_directory() {
     assert_code(&o, 1);
     assert!(stdout(&o).contains("source-not-found"), "{}", stdout(&o));
     assert!(stdout(&o).contains("proj/lib.tcl"), "{}", stdout(&o));
+}
+
+/// The procs of a project are those below its root, whichever other projects
+/// the run covers; an outer project has those of a nested one too.
+#[test]
+fn a_misspelled_proc_means_one_of_its_own_project() {
+    let dir = setup(&[
+        ("plume.toml", ""),
+        ("top.tcl", "run_placemnt top\n"),
+        ("a/plume.toml", ""),
+        ("a/lib.tcl", "proc run_placement {x} {}\n"),
+        ("a/run.tcl", "run_placemnt a\n"),
+        ("b/plume.toml", ""),
+        ("b/run.tcl", "run_placemnt b\n"),
+    ]);
+    let found = |args: &[&str]| -> Vec<String> {
+        let output = run(
+            dir.path(),
+            &[&["check", "--format", "concise"], args].concat(),
+        );
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .filter(|line| line.contains("misspelled-proc"))
+            .map(|line| {
+                line.trim_start_matches("./")
+                    .split(':')
+                    .next()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect()
+    };
+    assert_eq!(found(&["."]), ["a/run.tcl", "top.tcl"]);
+    assert_eq!(found(&["top.tcl"]), ["top.tcl"]);
+    assert_eq!(found(&["a/run.tcl"]), ["a/run.tcl"]);
+    assert_eq!(found(&["b"]), [""; 0]);
 }

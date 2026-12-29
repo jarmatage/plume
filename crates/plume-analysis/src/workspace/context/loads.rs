@@ -43,7 +43,7 @@ pub(crate) struct LoadCache {
     /// [`LoadCache::callers`].
     callers: OnceLock<Callers>,
     /// [`LoadCache::redefined`].
-    redefined: OnceLock<Redefined>,
+    redefined: OnceLock<Arc<Redefined>>,
     /// The tables of the visible sets asked for last.
     pub(super) seen: SetCache<Seen>,
     /// The procs of the sets of files navigation asked for last, and the
@@ -116,11 +116,20 @@ impl LoadCache {
 
     /// The bundled commands that some file redefines
     /// ([`FileSummary::redefines`]).
-    pub(super) fn redefined(&self, graph: &Graph) -> &Redefined {
+    pub(super) fn redefined(&self, graph: &Graph) -> &Arc<Redefined> {
         self.redefined.get_or_init(|| {
             let files = graph.files.iter().map(|file| &file.summary.redefines);
-            Redefined::by(&files.collect::<Vec<_>>())
+            Arc::new(Redefined::by(&files.collect::<Vec<_>>()))
         })
+    }
+
+    /// A cache for the one file of `alone`, which stands alone in the
+    /// workspace of `graph`: what some file of that redefines counts for it.
+    pub(super) fn of_one(&self, graph: &Graph, alone: &Graph) -> LoadCache {
+        LoadCache {
+            redefined: OnceLock::from(Arc::clone(self.redefined(graph))),
+            ..LoadCache::new(alone, NonZeroUsize::MIN)
+        }
     }
 
     /// Brings the cache up to date after the files `changed` of `graph` got

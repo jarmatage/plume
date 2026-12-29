@@ -76,6 +76,118 @@ fn unknown_variables_abstain() {
     );
 }
 
+/// `info exists` speaks for the variables it names, and in a proc for no other.
+#[test]
+fn info_exists_guards_what_it_tests() {
+    const R: &str = "unknown-variable";
+    for body in [
+        "if {[info exists ::env(A)]} {puts $clock_perod}",
+        "if {[info exists x]} {} else {puts $clock_perod}",
+        "if {[array exists x]} {puts $x(a)$clock_perod}",
+        "puts [expr {[info exists x] ? $clock_perod : 0}]",
+    ] {
+        let src = format!("proc p {{clock_period}} {{{body}}}\n");
+        let at = src.find("$clock_perod").unwrap() + 1;
+        check(
+            R,
+            &src,
+            &[&format!(
+                "1:{at} can't read \"clock_perod\": no such variable"
+            )],
+        );
+    }
+    clean(
+        R,
+        &[
+            "proc p {} {if {[info exists clock_perod]} {puts $clock_perod}}\n",
+            "proc p {n} {if {[info exists $n]} {puts $clock_perod}}\n",
+            "proc p {} {if {[info exists x] && [info exists y]} {puts $x$y}}\n",
+            "proc p {i} {if {[info exists opt($i)]} {puts $opt($i)}}\n",
+            "proc p {} {if {[info exists opt(a)]} {parray opt; puts $opt(b)}}\n",
+            "proc p {} {if {[info exists x]} {if {$x} {puts [list $x]}}}\n",
+            // A command plume doesn't know may set both.
+            "proc p {args} {parse_args $args; if {[info exists x]} {puts $x$padding}}\n",
+            "proc p {parser args} {$parser $args; if {[info exists x]} {puts $x$padding}}\n",
+        ],
+    );
+    // Not when the body sets what is tested, or the call comes later.
+    for body in [
+        "my_tool a; if {[info exists ::env(A)]} {puts $clock_perod}",
+        "my_tool a; set y 1; if {[info exists y]} {puts $clock_perod}",
+        "if {[info exists x]} {my_tool a; puts $clock_perod}",
+    ] {
+        let src = format!("proc p {{}} {{{body}}}\n");
+        let at = src.find("$clock_perod").unwrap() + 1;
+        let finding = format!("1:{at} can't read \"clock_perod\": no such variable");
+        check(R, &src, &[&finding]);
+    }
+    // Even then a slip shows, and a read that no `info exists` is around.
+    check(
+        R,
+        "proc p {clock_period} {my_tool a; if {[info exists x]} {puts $clock_perod}}\n",
+        &["1:62 can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"],
+    );
+    check(
+        R,
+        "proc p {} {my_tool a; puts $clock_perod}\n",
+        &["1:28 can't read \"clock_perod\": no such variable"],
+    );
+}
+
+/// Bodies in which plume can't see every variable.
+#[test]
+fn misspelled_variables_of_unseen_scopes() {
+    const R: &str = "unknown-variable";
+    for src in [
+        "proc p {s clock_period} {eval $s; puts $clock_perod}\n",
+        "proc p {f} {set clock_period 2; source $f; puts $clock_perod}\n",
+        "proc p {} {global clock_period; uplevel 1 $x; puts $clock_perod}\n",
+        "proc p {n} {upvar 1 $n clock_period; info locals; puts $clock_perod}\n",
+        // A call of a proc that reaches its caller.
+        "proc set_up {n} {upvar 1 $n v; uplevel 1 {set other 1}}\nproc p {clock_period} {set_up x; puts $clock_perod}\n",
+        // Another name is tested, and another one set in a caller.
+        "proc p {s clock_period} {eval $s; if {[info exists x]} {puts $clock_perod}}\n",
+        "oo::class create C {method m {clock_period} {info locals; puts $clock_perod}}\n",
+        "apply {{s clock_period} {eval $s; puts $clock_perod}} a b\n",
+        // A computed name is one of many.
+        "proc p {n clock_period} {set $n 1; puts $clock_perod}\n",
+        "proc p {d clock_period} {dict with d {}; puts $clock_perod}\n",
+    ] {
+        let at = common::position(src, src.find("$clock_perod").unwrap().try_into().unwrap());
+        let finding = format!(
+            "{at} can't read \"clock_perod\": no such variable; did you mean \"clock_period\"?"
+        );
+        check(R, src, &[&finding]);
+    }
+    clean(
+        R,
+        &[
+            // Named elsewhere in the file, tested, caught, or another
+            // interpreter's.
+            "proc p {s clock_period} {eval $s; puts $clock_perod; puts $clock_perod}\n",
+            "proc set_up {} {uplevel 1 {set clock_perod 1}}\nproc p {clock_period} {set_up; puts $clock_perod}\n",
+            "proc p {s clock_period} {eval $s; if {[info exists clock_perod]} {puts $clock_perod}}\n",
+            "proc p {s n clock_period} {eval $s; if {[info exists $n]} {puts $clock_perod}}\n",
+            "proc p {s clock_period} {eval $s; catch {puts $clock_perod}}\n",
+            "proc p {s clock_period} {eval $s; my_tool clock_perod; puts $clock_perod}\n",
+            // The keys of a dictionary.
+            "proc p {d clock_period} {dict with d {puts $clock_perod}}\n",
+            "proc p {d clock_period} {dict with d {if {1} {puts $clock_perod}}}\n",
+            // Not a slip, or not of a variable the body has.
+            "proc p {s} {eval $s; puts $clock_perod}\n",
+            "proc q {clock_period} {puts $clock_period}\nproc p {s} {eval $s; puts $clock_perod}\n",
+            "proc p {s corners} {eval $s; puts $corner}\n",
+            "proc p {s max_slack} {eval $s; puts $max_stack}\n",
+            "proc p {s} {eval $s; puts $clock_perod; set clock_period 1}\n",
+            // Tcl's own, which the script may link.
+            "proc p {s tcl_versoin} {eval $s; puts $tcl_version}\n",
+            // A class plume can't see may declare it.
+            "oo::define C method m {s clock_period} {eval $s; puts $clock_perod}\n",
+            "oo::class create C {variable clock_perod; method m {s clock_period} {eval $s; puts $clock_perod}}\n",
+        ],
+    );
+}
+
 /// Global and namespace code of a file on its own: only a name that is all
 /// but one the file sets is reported.
 #[test]
@@ -129,6 +241,13 @@ fn misspelled_top_level_variables() {
             "coreMargn",
             "coreMargin",
         ),
+        // A test of another name says nothing of this one.
+        (
+            "set clock_period 2\nif {[info exists x]} {puts $clock_perod}\n",
+            "2:28",
+            "clock_perod",
+            "clock_period",
+        ),
         // Names made of other pieces.
         (
             "set clock_period 2\nset run_$x 1\nset ${x}_dir 1\nputs $clock_perod\n",
@@ -138,6 +257,71 @@ fn misspelled_top_level_variables() {
         ),
     ] {
         check(R, src, &[&finding(at, name, meant)]);
+    }
+}
+
+/// Slips in short parts and at the ends of a part, and files that set
+/// variables by computed names.
+#[test]
+fn misspelled_short_top_level_variables() {
+    for (src, at, name, meant) in [
+        // Short parts, the ends of a part, and the border of two.
+        (
+            "set sdc_file a\nputs $sdc_fil\n",
+            "2:6",
+            "sdc_fil",
+            "sdc_file",
+        ),
+        ("set dbu 1\nputs $dbbu\n", "2:6", "dbbu", "dbu"),
+        ("set abc_rw a\nputs $abc_rrw\n", "2:6", "abc_rrw", "abc_rw"),
+        (
+            "set final_filepath a\nputs $final_ilepath\n",
+            "2:6",
+            "final_ilepath",
+            "final_filepath",
+        ),
+        (
+            "set synth_full_args a\nputs $synthf_ull_args\n",
+            "2:6",
+            "synthf_ull_args",
+            "synth_full_args",
+        ),
+        (
+            "set clock_period 2\nputs $clock__period\n",
+            "2:6",
+            "clock__period",
+            "clock_period",
+        ),
+        (
+            "set cap_pins 2\nputs $cap_pinss\n",
+            "2:6",
+            "cap_pinss",
+            "cap_pins",
+        ),
+        // The second value is read from a variable that the first one set.
+        (
+            "set sdc_file a\nset sdc_file $sdc_fil\n",
+            "2:14",
+            "sdc_fil",
+            "sdc_file",
+        ),
+        // A computed name is one of many.
+        (
+            "set clock_period 2\nforeach {k v} $cfg {set $k $v}\nputs $clock_perod\n",
+            "3:6",
+            "clock_perod",
+            "clock_period",
+        ),
+        (
+            "set clock_period 2\nproc load_cfg {k v} {uplevel #0 [list set $k $v]}\nputs $clock_perod\n",
+            "3:6",
+            "clock_perod",
+            "clock_period",
+        ),
+    ] {
+        let finding =
+            format!("{at} can't read \"{name}\": no such variable; did you mean \"{meant}\"?");
+        check("unknown-variable", src, &[&finding]);
     }
 }
 
@@ -155,9 +339,9 @@ fn misspelled_top_level_variables_abstain() {
             "set clock_period 2\nget_opts -into clock_perod\nputs $clock_perod\n",
             "set clock_period 2\nredirect {set clock_perod 1}\nputs $clock_perod\n",
             "set clock_period 2\nproc p {} {global clock_perod; set clock_perod 1}\nputs $clock_perod\n",
-            "set clock_period 2\nputs $::clock_perod\n",
             // Guarded, caught, or another interpreter's.
-            "set clock_period 2\nif {[info exists x]} {puts $clock_perod}\n",
+            "set clock_period 2\nif {[info exists clock_perod]} {puts $clock_perod}\n",
+            "set clock_period 2\nif {[info exists $x]} {puts $clock_perod}\n",
             "set clock_period 2\ncatch {puts $clock_perod}\n",
             "set clock_period 2\ninterp eval child {puts $clock_perod}\n",
             // Set only later, only in another scope, or not for sure by
@@ -185,6 +369,20 @@ fn misspelled_top_level_variables_abstain() {
             "set cell_size 1\nputs $cell_site\n",
             "set spef_file a\nputs $spec_file\n",
             "set route_dir a\nputs $router_dir\n",
+            "set tech_lef a\nputs $tech_def\n",
+            "set setup_wns 1\nputs $setup_tns\n",
+            "set clk_p a\nputs $clk_n\n",
+            "set row_h 1\nputs $row_w\n",
+            "set clk a\nputs $clkb\n",
+            "set lib_dir a\nputs $libs_dir\n",
+            // Two ways to join words.
+            "set max_layer 1\nputs $maxlayer\n",
+            // The command that reads the tool's variable names it anew.
+            "set lib_file $libb_file\nputs $lib_file\n",
+            "set lib_file [glob $libb_file/*]\n",
+            "set clock_period [expr {$clock_perod * 2}]\n",
+            "lassign $pairr pair rest\n",
+            "foreach pairt $pairtt {puts $pairt}\n",
             "set cworst_lib a\nputs $ccworst_lib\n",
             // The part is in another name of the file: a word of the
             // project's.
@@ -192,13 +390,10 @@ fn misspelled_top_level_variables_abstain() {
             // More than one part, or more than one slip.
             "set clock_period 2\nputs $clokc_perod\n",
             "set clock_period 2\nputs $clock_perd\n",
-            "set clock_period 2\nputs $clock__period\n",
-            // Set by a computed name.
-            "set clock_period 2\nforeach {k v} $cfg {set $k $v}\nputs $clock_perod\n",
-            "set clock_period 2\nforeach {k v} $cfg {set ::$k $v}\nputs $clock_perod\n",
+            "set clock__period 2\nputs $clock_period\n",
+            // Set by a computed name that goes with it.
             "set clock_period 2\nforeach x $l {set clock_$x 1}\nputs $clock_perod\n",
             "set clock_period 2\nforeach x $l {set ${x}_perod 1}\nputs $clock_perod\n",
-            "set clock_period 2\nproc load_cfg {k v} {uplevel #0 [list set $k $v]}\nputs $clock_perod\n",
             "set clock_period 2\ndict with cfg {puts $clock_perod}\n",
             // Tcl's own, one letter from the file's.
             "set tcl_versoin 1\nputs $tcl_version\n",
@@ -264,6 +459,37 @@ fn unused_variables_abstain() {
             "proc p {} {set t {$x}; set x 1; return [subst $t]}\n",
         ],
     );
+}
+
+/// `tdbc` and `sqlite3` read the variables that their SQL names.
+#[test]
+fn variables_that_sql_reads_are_used() {
+    const R: &str = "unused-variable";
+    clean(
+        R,
+        &[
+            "proc p {} {set x 1; db eval {INSERT INTO t VALUES(:x)}; return}\n",
+            "proc p {} {set x 1; db eval {SELECT a FROM t WHERE b=@x}; return}\n",
+            "proc p {} {set x 1; db eval \"SELECT a FROM $t WHERE b = :x\"; return}\n",
+            "proc p {} {set x 1; $db allrows {SELECT a, :x\nFROM t}; return}\n",
+            "proc p {} {set sql {DELETE FROM t WHERE b > :x}; set x 1; db eval $sql; return}\n",
+        ],
+    );
+    // Another body's SQL, a longer name, and what is no binding.
+    for other in [
+        "return}; proc q {} {db eval {VALUES(:x)}",
+        "db eval {VALUES(:xy, :y)}",
+        "puts a::x",
+        "puts $::h:x",
+        "puts a@x",
+        "puts [h]:x",
+    ] {
+        check(
+            R,
+            &format!("proc p {{}} {{set x 1; {other}; return}}\n"),
+            &["1:16 variable \"x\" is set but never read"],
+        );
+    }
 }
 
 #[test]
@@ -1355,4 +1581,199 @@ fn uplevel_0_reads_and_writes_the_locals_it_is_among() {
     let found = strict_findings("proc p {} {uplevel 0 {puts $zz}}\n");
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, "unknown-variable");
+}
+
+/// `$::name` is compared with the globals the file sets, in any scope.
+#[test]
+fn misspelled_qualified_globals() {
+    const R: &str = "unknown-variable";
+    let finding = |at: &str| {
+        format!(
+            "{at} can't read \"::clock_perod\": no such variable; did you mean \"::clock_period\"?"
+        )
+    };
+    for (src, at) in [
+        ("set clock_period 2\nputs $::clock_perod\n", "2:6"),
+        ("set ::clock_period 2\nputs ${::clock_perod}\n", "2:6"),
+        (
+            "proc p {} {puts $::clock_perod}\nset clock_period 2\n",
+            "1:17",
+        ),
+        (
+            "proc p {} {incr ::clock_period; expr {$::clock_perod + 1}}\n",
+            "1:39",
+        ),
+        ("set clock_period(a) 2\nputs $::clock_perod(a)\n", "2:6"),
+        (
+            "source $f\nset clock_period 2\nputs $::clock_perod\n",
+            "3:6",
+        ),
+        // Read by a command, or set by one that isn't `set`.
+        ("set clock_period 2\nputs [set ::clock_perod]\n", "2:11"),
+        ("set clock_period 2\nlset ::clock_perod 0 1\n", "2:6"),
+        ("set clock_period {}\ndict with ::clock_perod {}\n", "2:11"),
+        (
+            "foreach ::clock_period {1 2} {}\nputs $::clock_perod\n",
+            "2:6",
+        ),
+    ] {
+        check(R, src, &[&finding(at)]);
+    }
+    clean(
+        R,
+        &[
+            "set clock_period 2\nputs $::clock_period\n",
+            // Nothing sets the other, or only later, or as an array.
+            "puts $::clock_perod\n",
+            "puts $::clock_perod\nset clock_period 2\n",
+            "set clock_period(a) 2\nputs $::clock_perod\n",
+            // A proc's own variable, or a namespace's.
+            "proc p {} {set clock_period 2; puts $::clock_perod}\n",
+            "set clock_period 2\nputs $::ns::clock_perod\n",
+            // More than one mention, a probe, or a tool's variable named anew.
+            "set clock_period 2\nputs $::clock_perod; puts $::clock_perod\n",
+            "set clock_period 2\nif {[info exists ::clock_perod]} {puts $::clock_perod}\n",
+            "set clock_period 2\ncatch {puts $::clock_perod}\n",
+            "set clock_period $::clock_perod\n",
+            "set clock_period 2\nmy_tool {puts $::clock_perod}\n",
+            "set corner a\nputs $::corners\n",
+            // Two short words: a file that this one sources may set the other.
+            "source $f\nset ::date 1\nputs $::data\n",
+            "set ::corr 0.5\nproc p {} {puts $::curr}\n",
+            "set ::max_cap 1\nputs $::max_cab\n",
+        ],
+    );
+}
+
+/// Of two globals that a read may misspell, the message names the same one in
+/// each run.
+#[test]
+fn misspelled_globals_are_named_in_one_order() {
+    let src = "set clock_perood 2\nset clock_period 1\nputs $::clock_perod\n";
+    for _ in 0..50 {
+        check(
+            "unknown-variable",
+            src,
+            &[
+                "3:6 can't read \"::clock_perod\": no such variable; did you mean \"::clock_period\"?",
+            ],
+        );
+    }
+}
+
+/// A command plume doesn't know may set variables of its caller. Each of the
+/// first rows runs in `tclsh8.6` where it does; in the others the read fails
+/// whatever it does, or nothing it sets is read.
+#[test]
+fn an_unknown_command_may_have_run() {
+    const R: &str = "unknown-variable";
+    clean(
+        R,
+        &[
+            // In the condition, before the test.
+            "proc p {argv} {while {[cmdline_next argv] && [info exists opt]} {puts $opt=$val}}\n",
+            "proc p {} {if {[my_tool] && [info exists x]} {puts $y}}\n",
+            "proc p {c} {if {[$c] && [info exists x]} {puts $y}}\n",
+            // Further down in a loop, in an earlier round.
+            "proc p {l} {foreach i $l {if {[info exists x]} {puts $y}; my_tool $i}}\n",
+            "proc p {l} {foreach i $l {if {1} {if {[info exists x]} {puts $y}}; if {$i} {my_tool}}}\n",
+            "proc p {} {for {set i 0} {$i < 2} {incr i; my_tool} {if {[info exists x]} {puts $y}}}\n",
+            "proc p {} {while {![info exists x] || $y} {my_tool}}\n",
+            "proc p {} {time {if {[info exists x]} {puts $y}; my_tool} 2}\n",
+            // Between the `unset` and the read.
+            "proc p {fd} {set a 1; unset a; next_line $fd; puts $a}\n",
+            "proc p {fd} {set a 1; while {1} {unset -nocomplain a; next_line $fd; puts $a}}\n",
+            "proc p {c} {set a 1; unset a; $c; puts $a}\n",
+            "proc p {} {set a 1; unset a; if {[my_tool]} {puts $a}}\n",
+            "proc p {} {set a 1; unset a; puts [my_tool]$a}\n",
+            // After the read, in an earlier round.
+            "proc p {} {set a 1; unset a; foreach i {0 1} {if {$i} {puts $a}; my_tool}}\n",
+            "proc p {} {set a 1; for {set i 0; unset a} {$i < 2} {incr i} {if {$i} {puts $a}; my_tool}}\n",
+        ],
+    );
+    let unset = "can't read \"a\": no such variable; it is unset above";
+    let unknown = "can't read \"y\": no such variable";
+    for (src, finding) in [
+        (
+            "proc p {} {if {[info exists x] && [my_tool]} {puts $y}}\n",
+            unknown,
+        ),
+        // The list of a loop is computed once.
+        (
+            "proc p {} {foreach i [expr {[info exists x] ? $y : 0}] {my_tool}}\n",
+            unknown,
+        ),
+        // The loop is over, or is another one.
+        (
+            "proc p {l} {foreach i $l {if {[info exists x]} {puts $y}}; my_tool}\n",
+            unknown,
+        ),
+        ("proc p {} {set a 1; my_tool; unset a; puts $a}\n", unset),
+        ("proc p {} {set a 1; unset a; puts $a; my_tool}\n", unset),
+        // Each round unsets it again.
+        (
+            "proc p {l} {set a 1; foreach i $l {unset -nocomplain a; puts $a; my_tool}}\n",
+            unset,
+        ),
+        // A proc of the file that sets nothing in its caller.
+        (
+            "proc q {} {}\nproc p {} {set a 1; unset a; q; puts $a}\n",
+            unset,
+        ),
+    ] {
+        let read = if finding == unset { "$a" } else { "$y" };
+        let at = common::position(src, src.find(read).unwrap().try_into().unwrap());
+        check(R, src, &[&format!("{at} {finding}")]);
+    }
+}
+
+/// Each of the first rows fails in `tclsh8.6`, and each of the others runs.
+#[test]
+fn reads_after_an_unset() {
+    const R: &str = "unknown-variable";
+    for (src, at) in [
+        ("proc p {} {set a 1; unset a; puts $a}\n", "1:35"),
+        (
+            "proc p {a} {unset -nocomplain a; if {1} {puts $a}}\n",
+            "1:47",
+        ),
+        (
+            "proc p {l} {foreach i $l {set a $i; unset a; puts $a}}\n",
+            "1:51",
+        ),
+    ] {
+        let finding = format!("{at} can't read \"a\": no such variable; it is unset above");
+        check(R, src, &[&finding]);
+    }
+    clean(
+        R,
+        &[
+            "proc p {} {set a 1; puts $a; unset a}\n",
+            "proc p {} {set a 1; unset a; set a 2; puts $a}\n",
+            "proc p {c} {set a 1; if {$c} {unset a}; if {!$c} {puts $a}}\n",
+            "proc p {} {array set a {x 1 y 2}; unset a(x); puts $a(y)}\n",
+            "proc p {} {array set a {x 1 y 2}; array unset a x; puts $a(y)}\n",
+            "proc p {} {set a 1; unset a; catch {puts $a}}\n",
+            "proc p {} {set a 1; unset a; if {[info exists a]} {puts $a}}\n",
+            "proc p {} {set a 1; unset a; my_tool a; puts $a}\n",
+            "proc p {} {global a; unset a; set_a; puts $a}\n",
+            "proc p {s} {set a 1; unset a; eval $s; puts $a}\n",
+            "proc p {} {set i 0; unset -nocomplain a; while {$i < 2} {if {$i} {puts $a}; incr i; set a 1}}\n",
+        ],
+    );
+}
+
+/// `proc w {} $body` runs what plume can't read, which may set a variable of
+/// its caller.
+#[test]
+fn a_computed_proc_body_may_reach_its_caller() {
+    clean(
+        "unknown-variable",
+        &["proc w {} $body\nproc p {} {w; puts $v}\n"],
+    );
+    check(
+        "unknown-variable",
+        "proc w {} {}\nproc p {} {w; puts $v}\n",
+        &["2:20 can't read \"v\": no such variable"],
+    );
 }

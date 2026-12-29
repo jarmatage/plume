@@ -10,7 +10,7 @@
 A Tcl 8.6 linter, formatter and language server, written in Rust.
 
 - **Finds mistakes before the script runs:** syntax errors, wrong arguments,
-  unknown variables, missing packages and more, in [32 rules](docs/rules.md).
+  unknown variables, missing packages and more, in [33 rules](docs/rules.md).
 - **Follows your project:** `source` and `package require` across files and
   repositories, with TclOO classes.
 - **Stays quiet when unsure:** it would rather miss a mistake than report
@@ -58,12 +58,14 @@ plume format --check    # only say what would change, for CI
 plume server            # the language server, started by an editor
 ```
 
-`plume check` prints one finding to a line:
+`plume check` prints each finding with its line:
 
-```bash
-flow/place.tcl:42:13: syntax-error missing close-bracket
-flow/place.tcl:57:19: missing-dollar "cells" is a variable; did you mean "$cells"?
-Found 2 problems in 1 file.
+```text
+flow/place.tcl:42:20: warning: unknown-variable can't read "cels": no such variable; did you mean "cells"?
+   |
+42 | set count [llength $cels]
+   |                    ^^^^^
+Found 1 problem in 1 file.
 ```
 
 Put a `plume.toml` at the root of your project to configure it:

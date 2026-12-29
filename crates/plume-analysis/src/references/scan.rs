@@ -4,7 +4,7 @@ use super::{Family, Found, Ident, Place, UseKind, Wanted, ident_of, place};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use plume_syntax::{TextRange, TextSize, WordShape, normalize_line_endings, split_bom};
+use plume_syntax::{TextRange, TextSize, WordShape, as_sourced, split_bom};
 
 use crate::bind::link_of;
 use crate::build::analyze;
@@ -394,7 +394,7 @@ impl Navigation<'_> {
             return None;
         }
         let (_, body) = split_bom(raw);
-        let text = normalize_line_endings(body);
+        let text = as_sourced(body);
         let parsed = parse_source(&text, registry);
         let model = analyze(&parsed, registry);
         let navigation = Navigation {

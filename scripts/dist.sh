@@ -23,8 +23,8 @@ python3 -I scripts/licences.py "$target" >"$out/$name/THIRD-PARTY-LICENSES.txt"
 
 # mimalloc is C. The name of the variable is the target's, with `_` for `-`.
 export "CC_$(echo "$target" | tr - _)=musl-gcc"
-cargo build --release --locked --package plume --target "$target"
-binary=$build/$target/release/plume
+cargo build --profile shipped --locked --package plume --target "$target"
+binary=$build/$target/shipped/plume
 
 # A dynamic binary names its loader.
 if readelf --program-headers --wide "$binary" | grep -q INTERP; then

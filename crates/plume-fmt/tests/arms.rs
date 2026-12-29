@@ -91,8 +91,8 @@ fn arm_list_layout() {
         ),
         ("switch $x {\na {}}", "switch $x {\n    a {}}\n"),
         // Empty arm lists.
-        ("switch $x {  }", "switch $x {}\n"),
-        ("switch $x {\n\n}", "switch $x {}\n"),
+        ("switch $x {  }", "switch $x { }\n"),
+        ("switch $x {\n\n}", "switch $x {\n}\n"),
         // Patterns and data-like elements keep their bytes.
         (
             "switch $x {\n\"a  b\" {}\n  {c\n   d} {puts c}\n}\n",

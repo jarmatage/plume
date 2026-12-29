@@ -7,6 +7,8 @@ mod defer;
 mod graph;
 mod host;
 mod packages;
+mod parses;
+mod proc_names;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::num::NonZeroUsize;
@@ -17,14 +19,18 @@ use std::thread;
 use plume_signatures::Registry;
 use plume_syntax::TextRange;
 
+use crate::build::Analyzed;
 use crate::model::ObjectMethods;
 use crate::names::{qualify, tail};
 use crate::paths::normalize_path;
 use crate::summary::{FileSummary, ProcSummary, Require, SourceTarget};
 use graph::{EdgeKind, Graph};
 use packages::PackageSearch;
+use parses::Parses;
+use proc_names::ProcNames;
+pub(crate) use proc_names::ProjectProcs;
 
-use cache::Setting;
+use cache::{Setting, summary_of};
 pub use cache::{SummaryCache, may_provide};
 pub(crate) use context::{ClassAt, ClassTable, ProcAt, ProcTable, canonical};
 pub use context::{ClassView, Ctor, FileContext, Loads, Membership, MethodInfo, Resolved};
@@ -51,7 +57,8 @@ pub struct WorkspaceOptions {
     pub package_paths: Vec<PathBuf>,
     /// The files the caller will ask a context for, when it will ask for no
     /// others: the build may then leave a workspace file that none of them
-    /// sees without a summary. `None` summarizes every file.
+    /// sees without a summary, and one of them that neither links nor is
+    /// reached to [`Workspace::context_of`]. `None` summarizes every file.
     pub checked: Option<Vec<PathBuf>>,
     /// How many threads summarize files; one is the calling thread alone,
     /// `None` is every core.
@@ -77,6 +84,9 @@ pub struct Updated {
     /// The bundled commands that the files redefine changed, which every
     /// context that sees code plume can't read depends on.
     pub redefined: bool,
+    /// The names of the procs that a project's files define changed, which the
+    /// contexts of all its files depend on ([`FileContext::is_project_proc`]).
+    pub procs: bool,
 }
 
 /// The workspace files, what they reach, and the packages they can find.
@@ -94,6 +104,15 @@ pub struct Workspace {
     /// build with [`WorkspaceOptions::checked`], which may have left files
     /// without a summary and is never updated.
     inputs: Option<Inputs>,
+    /// The checked files that the build left without a summary, since they
+    /// stand alone: no file reaches them and they reach none. Whoever checks
+    /// one analyzes it anyway, and gives it to [`Workspace::context_of`].
+    alone: HashMap<FileId, Setting>,
+    /// The parses of checked files that the build made, for whoever checks
+    /// them.
+    parses: Option<Arc<Parses>>,
+    /// The names of the procs that the workspace's own files define.
+    proc_names: ProcNames,
 }
 
 /// The files and options of a build, normalized and without repeats.
@@ -111,7 +130,7 @@ impl Workspace {
     /// `ifneeded` and `package require` edges, reading external package
     /// roots only when a lookup needs them. With
     /// [`WorkspaceOptions::checked`], a file that can't link is summarized
-    /// only when a checked file sees it.
+    /// only when another file reaches it that a checked file sees.
     pub fn build(
         host: &mut dyn WorkspaceHost,
         files: &[PathBuf],
@@ -146,31 +165,32 @@ impl Workspace {
             .checked
             .as_ref()
             .map(|files| files.iter().map(|file| normalize_path(file)).collect());
-        Workspace::assemble(host, cache, inputs, checked.as_deref())
+        let names = ProcNames::below(&inputs.roots);
+        Workspace::assemble(host, cache, inputs, checked.as_deref(), names)
     }
 
     /// The build of `inputs`, for the `checked` files only when there are
-    /// some (normalized).
+    /// some (normalized). `proc_names` are those of the files that the cache
+    /// is trusted for.
     fn assemble(
         host: &mut dyn WorkspaceHost,
         cache: &mut SummaryCache,
         inputs: Inputs,
         checked: Option<&[PathBuf]>,
+        mut proc_names: ProcNames,
     ) -> Workspace {
         cache.begin();
-        let kept: Option<HashSet<&Path>> =
-            checked.map(|c| c.iter().map(PathBuf::as_path).collect());
+        cache.parses = checked.map(|checked| Arc::new(Parses::of(checked)));
         // Which names are bundled is the same in every registry.
-        let registry = match (&kept, inputs.files.first()) {
+        let registry = match (checked, inputs.files.first()) {
             (Some(_), Some(file)) => Some(host.registry(file)),
             _ => None,
         };
-        let summaries = cache.summarize_files(host, &inputs.files, &|path, text| {
-            kept.as_ref().is_some_and(|kept| !kept.contains(path))
-                && !may_link(text)
-                && !registry
-                    .as_ref()
-                    .is_some_and(|registry| may_redefine(text, registry))
+        let summaries = cache.summarize_files(host, &inputs.files, &mut |path, text| {
+            proc_names.note(path, text);
+            registry
+                .as_ref()
+                .is_some_and(|registry| !may_link(text) && !may_redefine(text, registry))
         });
         let summaries: Vec<(PathBuf, Option<FileSummary>)> =
             inputs.files.iter().cloned().zip(summaries).collect();
@@ -189,9 +209,11 @@ impl Workspace {
             }
         }
         let mut graph = Graph::build(host, cache, &inputs.roots, summaries, &mut packages);
-        if let Some(checked) = checked {
-            graph.summarize_seen(host, cache, checked);
-        }
+        let alone = checked.map(|checked| graph.summarize_seen(host, cache, checked));
+        let alone = alone.into_iter().flatten();
+        let alone = alone
+            .map(|id| (id, Setting::of(host, &graph.files[id].path)))
+            .collect();
         cache.finish();
         let package_names = packages.entries().map(|entry| entry.name.clone()).collect();
         let packages = graph.packages(&packages);
@@ -206,6 +228,9 @@ impl Workspace {
             package_names,
             loads,
             inputs: checked.is_none().then_some(inputs),
+            alone,
+            parses: cache.parses.take(),
+            proc_names,
         }
     }
 
@@ -249,8 +274,18 @@ impl Workspace {
                 changed.push(path);
             }
         }
+        let mut procs = false;
+        for (&id, path) in ids.iter().zip(&changed) {
+            if !self.graph.files[id].external
+                && let Some(text) = texts.get(path)
+            {
+                procs |= self.proc_names.note(path, text);
+            }
+        }
         let summaries =
-            cache.summarize_files(&mut AlreadyRead { host, texts }, &changed, &|_, _| false);
+            cache.summarize_files(&mut AlreadyRead { host, texts }, &changed, &mut |_, _| {
+                false
+            });
         let (mut rebuilt, mut redefined) = (false, false);
         for ((&id, summary), path) in ids.iter().zip(summaries).zip(&changed) {
             let summary = summary.unwrap_or_default();
@@ -270,7 +305,8 @@ impl Workspace {
                 held.remove(path);
             }
             cache.trust(held);
-            *self = Workspace::assemble(host, cache, inputs, None);
+            let names = std::mem::take(&mut self.proc_names);
+            *self = Workspace::assemble(host, cache, inputs, None, names);
             cache.distrust();
         } else if !ids.is_empty() {
             self.loads.patch(&self.graph, &ids.into_iter().collect());
@@ -279,6 +315,7 @@ impl Workspace {
             changed,
             rebuilt,
             redefined,
+            procs,
         })
     }
 
@@ -332,16 +369,53 @@ impl Workspace {
     /// What the file at `path` sees of the workspace: the procs, classes,
     /// objects, globals and packages of the files its roots reach. A file
     /// the workspace doesn't hold gets [`FileContext::standalone`], and so
-    /// does one that sees a file the build left without a summary (which is
-    /// none of [`WorkspaceOptions::checked`]).
+    /// does one that sees a file the build left without a summary: one that
+    /// is none of [`WorkspaceOptions::checked`], or that is and stands alone,
+    /// for which there is [`Workspace::context_of`].
     #[must_use]
     pub fn context(&self, path: &Path) -> FileContext {
         match self.graph.id(path) {
             Some(id) if !self.graph.sees_deferred(id) => {
-                context::file_context(&self.graph, &self.packages, &self.loads, id)
+                let context = context::file_context(&self.graph, &self.packages, &self.loads, id);
+                context.with_project_procs(self.proc_names.around(&self.graph.files[id].path))
             }
             _ => FileContext::standalone(),
         }
+    }
+
+    /// The analysis of the checked file at `path`, whose text is `text`,
+    /// without a BOM and with normalized line endings. It isn't parsed again
+    /// if the build made and kept that parse, which is given once.
+    #[must_use]
+    pub fn analyzed(&self, path: &Path, text: &str, registry: &Registry) -> Analyzed {
+        let kept = self.parses.as_ref();
+        match kept.and_then(|kept| kept.take(&normalize_path(path), text, registry)) {
+            Some(parsed) => Analyzed::of(parsed, text, registry),
+            None => Analyzed::new(text, registry),
+        }
+    }
+
+    /// How many parses the build kept that nobody has taken.
+    pub(crate) fn parses_kept(&self) -> usize {
+        self.parses.as_ref().map_or(0, |parses| parses.len())
+    }
+
+    /// [`Workspace::context`] of a file the caller has analyzed, which must be
+    /// `file`, as the build read it and with its registry: a checked file that
+    /// stands alone gets the context a build with its summary would give.
+    #[must_use]
+    pub fn context_of(&self, path: &Path, file: &Analyzed) -> FileContext {
+        let alone = self
+            .graph
+            .id(path)
+            .and_then(|id| Some((id, self.alone.get(&id)?)));
+        let Some((id, setting)) = alone else {
+            return self.context(path);
+        };
+        let summary = summary_of(&self.graph.files[id].path, file, setting);
+        let context =
+            context::context_of_one(&self.graph, &self.packages, &self.loads, id, summary);
+        context.with_project_procs(self.proc_names.around(&self.graph.files[id].path))
     }
 }
 

@@ -6,7 +6,7 @@ into other repositories, and checks each file with what the files that load
 it, and the files it loads, define: their procs, classes, objects and
 global variables.
 
-That gives five checks that need more than one file:
+Five checks need more than one file:
 
 - [`package-not-found`](rules.md#package-not-found): a `package require`
   that no package root answers;
@@ -21,8 +21,10 @@ That gives five checks that need more than one file:
 
 and it makes other rules see further: [`command-args`](rules.md#command-args)
 checks calls of procs defined in other files and of methods and
-constructors, and [`unknown-command`](rules.md#unknown-command) knows the
-commands of the files and packages a file loads.
+constructors, and [`unknown-command`](rules.md#unknown-command) and
+[`misspelled-proc`](rules.md#misspelled-proc) know the commands of the files and
+packages a file loads. `misspelled-proc` also knows the names of the procs in every
+other file of the project.
 
 plume never runs the code it checks. Where it can't know a fact (a path
 built at run time, code it can't read, a class it can't see whole), the
@@ -366,7 +368,8 @@ known-globals = ["synopsys_program_name", "search_path", "design_name"]
 ## When plume stays quiet
 
 plume would rather miss a mistake than report working code. These are the
-places where it stops checking, and what it stops.
+places where it stops checking, and what it stops. `plume check --explain-quiet`
+prints [which of them silenced a rule](linter.md), and where.
 
 ### Paths and packages
 
@@ -464,14 +467,16 @@ puts $rundir                   ;# not reported: FLOW_SETUP may set rundir
 
 What stops:
 - **global-scope `unknown-variable`** (but for its warnings about
-  [misspelled globals](rules.md#unknown-variable)), in every file that sees
+  [misspelled names](#misspelled-names)), in every file that sees
   such code outside a proc body (a computed `source` or `eval` in a proc
   body runs in the proc's frame and doesn't count; an unreadable `package require`,
   `load` and `auto_load` count anywhere);
 - **`command-before-require`**, for the calls after it in the same file,
   and in the files sourced after it;
-- **`unknown-command`**, for the rest of the file: a computed or missing
-  `source`, `load`, `auto_load`, a `package require` plume can't follow
+- **`unknown-command`** (but for its warnings about
+  [misspelled Tcl commands](#misspelled-names); those of
+  [`misspelled-proc`](rules.md#misspelled-proc) stay too), for the rest of the
+  file: a computed or missing `source`, `load`, `auto_load`, a `package require` plume can't follow
   (a missing package, a known extension such as `Thread`), a `namespace
   import` of commands plume has no procs for (`namespace import
   ::msgcat::mc`), an `interp alias` with a computed target; and for the
@@ -479,12 +484,81 @@ What stops:
   alias with a computed name. Any of these in another file the checked
   file sees stops it for the whole file. A `source` or `package require`
   that plume follows doesn't stop it, and neither does an unresolved
-  relative `source`.
+  relative `source`. Proc, method and lambda bodies above such code count as after
+  it, since a body runs when it is called.
 
 A file that is sourced from a proc body (`proc load {} {source x.tcl}`) or
 inside `namespace eval` runs its top-level code in that proc's frame or
 that namespace, so its global code isn't checked, nor that of the files
 it sources.
+
+### Misspelled names
+
+Three rules warn of a name that is one slip away from another: a letter too many,
+left out, or replaced, or two neighbours swapped. A tool may define a name that
+looks like a slip, so each takes only a name that nobody can have meant.
+
+**Variables,** in code whose variables plume can't all see
+([`unknown-variable`](rules.md#unknown-variable)). All of these hold:
+
+- the file writes the misspelled name once, comments and strings included,
+  and no other file it sees sets, declares or reads it: a variable that a
+  tool sets is normally used more than once;
+- the read isn't in a `catch` or a `try` with an error handler, nor in the body
+  of a `dict with`;
+- the first letter is the same, and the slip isn't a digit, a letter's case, or
+  an underscore that joins two words (`max_layer` and `maxlayer`);
+- the word that differs (words are split at `_`, and at a capital after a small
+  letter) doesn't look like a name of its own. These do: another ending
+  (`corner` and `corners`, `place` and `placed`, `vdda` and `vddd`, `clk` and
+  `clkp`), a single letter (`row_h` and `row_w`), a word or an abbreviation that
+  scripts use (`stack` next to `slack`, `tech_def` next to `tech_lef`), another
+  spelling (`color` and `colour`), and a word of another name in the file;
+- the file sets the other name above it in the same scope, by a name written out,
+  and as an array if the read is of an array. The command that reads the variable
+  doesn't count: `set lib_file $libfile` gives a tool's variable another name;
+- no text in the file goes with the name (`set clock_$x 1`). A `set $name $value`
+  elsewhere doesn't matter;
+- for global and namespace code, the file isn't sourced from a proc body; for a
+  body, no file it sees has the name in an `uplevel`, `upvar` or `tailcall`.
+
+Only the name of an array is compared, not its elements: `$cfg(efort)` next to
+`set cfg(effort) high` isn't reported.
+
+**Tcl commands** ([`unknown-command`](rules.md#unknown-command)). A name isn't
+taken for a slip when it:
+
+- has fewer than 4 characters, contains `::`, or starts with another letter
+  than the command. `set` is too short as well, so `ste x 1` is reported only
+  when the file writes `ste` once and another command of the same scope uses
+  `x`;
+- is the command with another end: `putsx`, `exec2` and `renames` are often
+  helpers, or a tool's commands. A last letter that is left out or repeated
+  (`regex`, `breakk`) is a slip;
+- differs by letter case, a digit or an underscore (`forEach`, `up_date`);
+- is a command of an EDA tool, Tk, Unix or a later Tcl, or a plain word
+  (`edit`, `flash`, `chain`, `clone`, `upload`);
+- is one that the file asks about with `info commands` or `info procs`;
+- is close only to a command of a package.
+
+**Procs of the project** ([`misspelled-proc`](rules.md#misspelled-proc)). All of
+these hold:
+
+- the file writes the name once, comments and strings included, and no other file
+  it sees calls it;
+- one word of it differs, by one letter, with the same first and last letter
+  and at least 4 letters (`get_cell` and `get_cells`, or `write_sdc` and
+  `write_sdf`, are two names);
+- that word isn't one that scripts use, nor another spelling (`analyze` and
+  `analyse`), nor in another name of the file;
+- the right name, in its place, would run a proc that the file defines or sees, or
+  it is the name of a proc of any other file below the same
+  [project root](configuration.md#discovery). Of a file it doesn't
+  see, plume knows only the names as they are written: `ns::lod` can mean
+  `proc ns::load`, but no name can mean a `proc load` that comes after a
+  `namespace eval`, unless it is `proc ::load`. And there the misspelled name must
+  not be one that the project gives a proc, class or alias, in whatever namespace;
+- the call isn't in the body of that proc, which may wrap it, nor in a `catch`.
 
 ### Procs
 
@@ -535,6 +609,8 @@ it sources.
   $s}`), where the script itself holds an `uplevel`; a `tailcall $obj m` of
   a method that reaches two frames up; and a method or constructor whose body
   is a bare word (`method m {} helper`).
+- Nor are a lambda in a method that calls a proc reaching several frames up,
+  and a class definition script run through `namespace path ::oo`.
 - A bundled command that some file of the workspace redefines isn't checked
   in a file that sees code plume can't read, which may have loaded that
   file: with a global `proc`, a `rename` or `interp alias` onto its name, or
@@ -556,7 +632,8 @@ it sources.
   bodies or callbacks, not inside `if`, `catch`, loops or `uplevel`, and
   not after any `package require` of the package (tried, in a proc, or
   computed), or a `source` or require whose files may load it. It never
-  reports a package that ships with Tcl (the tool may load it first), or
+  reports a package that ships with Tcl, or a known extension (the tool may load
+  it first), or
   a proc that the file itself, or more than one package, defines.
 
 ### TclOO
@@ -596,7 +673,10 @@ It stays quiet:
   doesn't count, and neither does a `source` or require that fails
   (reported as `source-not-found` or `package-not-found`);
 - for a class with an `unknown` method; and the arity of a method that
-  two definitions give different parameters isn't checked;
+  two definitions give different parameters isn't checked, nor that of such a
+  constructor when one of them may not run (it is in an `if`, or in a proc);
+- for a method whose `unexport` may not run, and for one that a file defines and
+  another `unexport`s, since plume can't always tell which runs first;
 - for `obj m …`, `C new …` and `C create …` when some file it sees has a
   proc, `rename` or `interp alias` that makes a command of that name;
 - for those and `$o m …` when some file it sees makes a command under a
@@ -638,4 +718,5 @@ its methods.
 Code run in another interpreter (`interp eval kid {...}`) has procs and
 globals of its own: plume checks it only for what the file alone can
 tell, and leaves its procs, globals, sources and requires out of the
-workspace.
+workspace. So a package that a script provides only there (`$ip eval {package
+provide x::plugin 1}`) is `package-not-found` where this interpreter requires it.

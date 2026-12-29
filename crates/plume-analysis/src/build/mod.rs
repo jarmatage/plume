@@ -18,11 +18,12 @@ pub(crate) use classes::class_key;
 use classes::definition_class;
 use params::{lambda_namespace, lambda_params, normalize_namespace, parse_params};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
 
 use plume_signatures::{ArgType, BindStatus, Binding, Registry, Role, ScriptContext, SigBody};
 use plume_syntax::{
     Dialect, SyntaxKind, SyntaxNode, TextRange, TextSize, WalkEvent, WordShape, command_words,
-    word_shape,
+    source_text, word_shape_of,
 };
 
 use crate::model::{
@@ -31,14 +32,45 @@ use crate::model::{
 };
 use crate::names::{namespace_of, qualify};
 use crate::oo;
-use crate::shadow::{Parsed, Shadow, is_shadowed, script_dialect};
+use crate::shadow::{Parsed, Shadow, is_shadowed, parse_source, script_dialect};
 use crate::vars::add_events;
+
+/// A parsed file with its model. The nodes of both are of one tree, so it
+/// stays in the thread that made it.
+#[derive(Debug)]
+pub struct Analyzed {
+    /// The file's tree.
+    pub parsed: Parsed,
+    /// What [`analyze`] makes of it.
+    pub model: FileModel,
+}
+
+impl Analyzed {
+    /// Parses and analyzes `text`.
+    #[must_use]
+    pub fn new(text: &str, registry: &Registry) -> Analyzed {
+        Analyzed::of(parse_source(text, registry), text, registry)
+    }
+
+    /// Analyzes `parsed`, which `text` gives with `registry`.
+    pub(crate) fn of(parsed: Parsed, text: &str, registry: &Registry) -> Analyzed {
+        let model = analyze_text(&parsed, text, registry);
+        Analyzed { parsed, model }
+    }
+}
 
 /// Build the file model of a parsed file.
 #[must_use]
 pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
+    analyze_text(parsed, &source_text(&parsed.parse.syntax_node()), registry)
+}
+
+/// [`analyze`] of a file whose text, `text`, is at hand.
+fn analyze_text(parsed: &Parsed, text: &str, registry: &Registry) -> FileModel {
+    let root = parsed.parse.syntax_node();
     let mut b = Builder {
         registry,
+        text,
         shadow: &parsed.shadowed,
         commands: Vec::new(),
         scopes: Vec::new(),
@@ -57,7 +89,6 @@ pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
         unresolved_definitions: Vec::new(),
         constructors: oo::Constructors::default(),
     };
-    let root = parsed.parse.syntax_node();
     let ctx = Ctx {
         scope: 0,
         namespace: "::".to_owned(),
@@ -70,7 +101,7 @@ pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
         run_chain: Vec::new(),
         placement: Placement::default(),
     };
-    let mut stack = vec![Work::Script {
+    let mut stack = vec![Work::Script(Box::new(Script {
         node: root,
         ctx,
         opens: Opens::Scope {
@@ -79,15 +110,10 @@ pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
             namespace: "::".to_owned(),
         },
         owner: None,
-    }];
+    }))];
     while let Some(work) = stack.pop() {
         match work {
-            Work::Script {
-                node,
-                ctx,
-                opens,
-                owner,
-            } => b.script(&node, ctx, opens, owner, &mut stack),
+            Work::Script(script) => b.script(*script, &mut stack),
             Work::Command { node, ctx } => b.command(node, &ctx, &mut stack),
         }
     }
@@ -116,6 +142,7 @@ pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
             .collect(),
         receivers: HashMap::new(),
         events: Vec::new(),
+        qualified_events: Vec::new(),
         possible_scripts: Vec::new(),
         possible_commands: Vec::new(),
         proc_reach: Vec::new(),
@@ -130,7 +157,7 @@ pub fn analyze(parsed: &Parsed, registry: &Registry) -> FileModel {
         reconfigured: b.reconfigured,
     };
     model.never_run.sort_by_key(|dead| dead.start());
-    add_events(&mut model, registry, b.shadow, &b.scope_owner);
+    add_events(&mut model, registry, b.shadow, &b.scope_owner, &b.parents);
     model.receivers = oo::receivers(&model);
     model
 }
@@ -170,27 +197,24 @@ enum Opens {
     },
 }
 
+/// A script to walk.
 #[derive(Debug)]
-enum Work {
-    Script {
-        node: SyntaxNode,
-        ctx: Ctx,
-        opens: Opens,
-        /// The command whose word holds the script, when it opens a scope.
-        owner: Option<CommandId>,
-    },
-    Command {
-        node: SyntaxNode,
-        ctx: Ctx,
-    },
+struct Script {
+    node: SyntaxNode,
+    ctx: Ctx,
+    opens: Opens,
+    /// The command whose word holds the script, when it opens a scope.
+    owner: Option<CommandId>,
 }
 
-impl Work {
-    fn ctx_mut(&mut self) -> &mut Ctx {
-        match self {
-            Work::Script { ctx, .. } | Work::Command { ctx, .. } => ctx,
-        }
-    }
+#[derive(Debug)]
+enum Work {
+    Script(Box<Script>),
+    Command {
+        node: SyntaxNode,
+        /// Shared by the commands of a script.
+        ctx: Rc<Ctx>,
+    },
 }
 
 /// A script nested in a word of command `id`, and what it takes over from
@@ -209,8 +233,8 @@ struct Opener<'a> {
 
 impl Opener<'_> {
     /// The script runs in the command's scope.
-    fn same(&self, dialect: Dialect, class: Option<String>) -> Work {
-        Work::Script {
+    fn same(&self, dialect: Dialect, class: Option<String>) -> Box<Script> {
+        Box::new(Script {
             node: self.script.clone(),
             ctx: Ctx {
                 scope: self.ctx.scope,
@@ -226,12 +250,12 @@ impl Opener<'_> {
             },
             opens: Opens::Same,
             owner: None,
-        }
+        })
     }
 
     /// The script opens a scope of its own.
-    fn open(&self, kind: ScopeKind, params: Option<Vec<Param>>, namespace: String) -> Work {
-        Work::Script {
+    fn open(&self, kind: ScopeKind, params: Option<Vec<Param>>, namespace: String) -> Box<Script> {
+        Box::new(Script {
             node: self.script.clone(),
             ctx: Ctx {
                 scope: self.ctx.scope,
@@ -251,18 +275,18 @@ impl Opener<'_> {
                 namespace,
             },
             owner: Some(self.id),
-        }
+        })
     }
 
     /// A command substitution in `word` runs where its command does, every
     /// time unless an expression operator may skip it.
-    fn substituted(&self, word: &SyntaxNode) -> Work {
+    fn substituted(&self, word: &SyntaxNode) -> Box<Script> {
         let in_expr = self
             .script
             .ancestors()
             .take_while(|a| a != word)
             .any(|a| a.kind() == SyntaxKind::EXPR);
-        Work::Script {
+        Box::new(Script {
             node: self.script.clone(),
             ctx: Ctx {
                 scope: self.ctx.scope,
@@ -278,7 +302,7 @@ impl Opener<'_> {
             },
             opens: Opens::Same,
             owner: None,
-        }
+        })
     }
 }
 
@@ -318,6 +342,8 @@ fn global_script(f: &Facts, i: usize) -> GlobalScript {
 
 struct Builder<'a> {
     registry: &'a Registry,
+    /// The text of the file.
+    text: &'a str,
     shadow: &'a Shadow,
     commands: Vec<Command>,
     scopes: Vec<Scope>,
@@ -408,14 +434,13 @@ impl Facts<'_> {
 }
 
 impl Builder<'_> {
-    fn script(
-        &mut self,
-        node: &SyntaxNode,
-        mut ctx: Ctx,
-        opens: Opens,
-        owner: Option<CommandId>,
-        stack: &mut Vec<Work>,
-    ) {
+    fn script(&mut self, script: Script, stack: &mut Vec<Work>) {
+        let Script {
+            node,
+            mut ctx,
+            opens,
+            owner,
+        } = script;
         if let Opens::Scope {
             kind,
             params,
@@ -430,8 +455,8 @@ impl Builder<'_> {
                 kind,
                 body: node.clone(),
                 params,
-                dynamic_writes: false,
-                dynamic_reads: false,
+                dynamic_writes: None,
+                dynamic_reads: None,
                 class_dependent: false,
                 guarded: Vec::new(),
             });
@@ -444,10 +469,11 @@ impl Builder<'_> {
             .children()
             .filter(|n| n.kind() == SyntaxKind::COMMAND)
             .collect();
+        let ctx = Rc::new(ctx);
         for command in commands.into_iter().rev() {
             stack.push(Work::Command {
                 node: command,
-                ctx: ctx.clone(),
+                ctx: Rc::clone(&ctx),
             });
         }
     }
@@ -466,7 +492,7 @@ impl Builder<'_> {
                     oo::unreadable(entry);
                 }
             }
-            Dialect::OoObjDefine => self.opaque_object(ctx.parent),
+            Dialect::OoObjDefine => self.opaque_object(ctx.parent, None),
             Dialect::Tcl => {}
         }
     }
@@ -474,7 +500,10 @@ impl Builder<'_> {
     fn command(&mut self, node: SyntaxNode, ctx: &Ctx, stack: &mut Vec<Work>) {
         let id = self.commands.len();
         let words = command_words(&node);
-        let shapes: Vec<WordShape> = words.iter().map(word_shape).collect();
+        let shapes: Vec<WordShape> = words
+            .iter()
+            .map(|word| word_shape_of(word, &self.text[word.text_range()]))
+            .collect();
         let name = shapes.first().and_then(WordShape::value).map(str::to_owned);
         // The binding the parser classified the words with.
         let binding = match &name {
@@ -507,16 +536,13 @@ impl Builder<'_> {
                 self.reconfigured.insert(ensemble);
             }
         }
-        let mut chain = ctx.chain.clone();
-        chain.push(id);
-        let mut run_chain = ctx.run_chain.clone();
-        run_chain.push(id);
         self.parents.push((ctx.parent, ctx.via_subst));
         self.structural.push(binding.is_some());
         self.commands.push(Command {
             node,
-            words: words.clone(),
-            shapes: shapes.clone(),
+            // The words, shapes and binding move in once they are read.
+            words: Vec::new(),
+            shapes: Vec::new(),
             dialect: ctx.dialect,
             name: name.clone(),
             // Resolved once every proc is known.
@@ -525,13 +551,13 @@ impl Builder<'_> {
             } else {
                 Target::Dynamic
             },
-            binding: binding.clone(),
+            binding: None,
             // Filled once the bindings are settled.
             path: Vec::new(),
             scope: ctx.scope,
             namespace: ctx.namespace.clone(),
-            chain,
-            run_chain,
+            chain: followed(&ctx.chain, id),
+            run_chain: followed(&ctx.run_chain, id),
             conditional: ctx.conditional,
             placement: ctx.placement,
         });
@@ -543,7 +569,10 @@ impl Builder<'_> {
         self.unbound_definition(ctx, binding.as_ref());
         let Some(binding) = binding else {
             // Command substitutions in the words still run here.
-            self.push_nested(&words, None, id, ctx, stack);
+            self.push_nested(&words, &shapes, None, id, ctx, stack);
+            let command = &mut self.commands[id];
+            command.words = words;
+            command.shapes = shapes;
             return;
         };
         let proc_id = self.proc_def(id, ctx, &words, &shapes, &binding, sig.as_deref());
@@ -561,7 +590,11 @@ impl Builder<'_> {
             definition,
         };
         self.classes_of(&facts);
-        self.push_nested(&words, Some(&facts), id, ctx, stack);
+        self.push_nested(&words, &shapes, Some(&facts), id, ctx, stack);
+        let command = &mut self.commands[id];
+        command.words = words;
+        command.shapes = shapes;
+        command.binding = Some(binding);
     }
 
     /// Record the `proc` a complete `proc` command in plain Tcl defines.
@@ -620,6 +653,7 @@ impl Builder<'_> {
     fn push_nested(
         &mut self,
         words: &[SyntaxNode],
+        shapes: &[WordShape],
         facts: Option<&Facts>,
         id: CommandId,
         ctx: &Ctx,
@@ -627,7 +661,10 @@ impl Builder<'_> {
     ) {
         let own_chain = &self.commands[id].chain;
         let mut nested = Vec::new();
-        for (i, word) in words.iter().enumerate() {
+        for (i, (word, shape)) in words.iter().zip(shapes).enumerate() {
+            if shape.has_no_parts() {
+                continue;
+            }
             let role = facts.and_then(|f| f.role(i));
             if role.is_some_and(|role| never_run_text(word, role).is_some()) {
                 continue;
@@ -644,7 +681,7 @@ impl Builder<'_> {
                 nested.push(self.nested_script(node, i, word, facts, id, ctx, own_chain));
             }
         }
-        stack.extend(nested.into_iter().rev());
+        stack.extend(nested.into_iter().rev().map(Work::Script));
     }
 
     /// How a `SCRIPT` found in word `i` of a command runs.
@@ -658,7 +695,7 @@ impl Builder<'_> {
         id: CommandId,
         ctx: &Ctx,
         own_chain: &[CommandId],
-    ) -> Work {
+    ) -> Box<Script> {
         let parent = script.parent();
         let parent_kind = parent.as_ref().map(SyntaxNode::kind);
         let parent_is_word = parent.as_ref() == Some(word);
@@ -698,7 +735,7 @@ impl Builder<'_> {
                 let params = lambda_params(word, f.literal(i));
                 let namespace = lambda_namespace(f.literal(i));
                 let mut body = opener.open(ScopeKind::Lambda, params, namespace);
-                body.ctx_mut().placement.in_proc = true;
+                body.ctx.placement.in_proc = true;
                 body
             }
             (Some(ty), Some(f)) if parent_is_word => self.script_word(&opener, f, i, ty),
@@ -709,12 +746,12 @@ impl Builder<'_> {
     }
 
     /// How the script that is the whole word `i`, bound as `ty`, runs.
-    fn script_word(&self, opener: &Opener, f: &Facts, i: usize, ty: &ArgType) -> Work {
+    fn script_word(&self, opener: &Opener, f: &Facts, i: usize, ty: &ArgType) -> Box<Script> {
         match ty {
             ArgType::Script(ScriptContext::Same) => opener.same(Dialect::Tcl, None),
             ArgType::Script(ScriptContext::Global) => {
                 let mut body = opener.same(Dialect::Tcl, None);
-                let c = body.ctx_mut();
+                let c = &mut body.ctx;
                 "::".clone_into(&mut c.namespace);
                 c.scope = 0;
                 if opener.ctx.scope != 0 {
@@ -746,7 +783,7 @@ impl Builder<'_> {
             ArgType::Script(ScriptContext::Proc) => {
                 // A body is defined here and runs later, when called.
                 let mut body = self.proc_like(f, opener);
-                let c = body.ctx_mut();
+                let c = &mut body.ctx;
                 c.placement.in_proc = true;
                 c.run_chain.clear();
                 body
@@ -765,7 +802,7 @@ impl Builder<'_> {
 
     /// The scope a `Script(Proc)` body opens: a proc's, a method's, or (for
     /// any other command) a lambda's.
-    fn proc_like(&self, f: &Facts, opener: &Opener) -> Work {
+    fn proc_like(&self, f: &Facts, opener: &Opener) -> Box<Script> {
         let mut params = Self::param_list(f.words, f.shapes, f.binding);
         if let Some(p) = f.proc_id {
             let namespace = self.procs[p]
@@ -944,6 +981,14 @@ impl Builder<'_> {
     }
 }
 
+/// The chain of command `id`, whose enclosing commands are `chain`.
+fn followed(chain: &[CommandId], id: CommandId) -> Vec<CommandId> {
+    let mut own = Vec::with_capacity(chain.len() + 1);
+    own.extend_from_slice(chain);
+    own.push(id);
+    own
+}
+
 /// The ensemble a `namespace ensemble configure NAME ...` may give other
 /// subcommands: one that sets `-map`, `-subcommands` or `-unknown`, or an
 /// option plume can't read. A lone option is a query. `None` for a name that
@@ -979,10 +1024,11 @@ pub fn ensembles_own(registry: &Registry, namespace: &str, name: &str) -> bool {
 /// that runs, for one that isn't braced (its substitutions still happen) and
 /// for one with no close-brace, whose error is its own.
 pub(crate) fn never_run_text(word: &SyntaxNode, role: &Role) -> Option<TextRange> {
-    let closed = word
-        .last_token()
-        .is_some_and(|t| t.kind() == SyntaxKind::R_BRACE);
-    if !role.never_runs() || word.kind() != SyntaxKind::BRACED_WORD || !closed {
+    if !role.never_runs() || word.kind() != SyntaxKind::BRACED_WORD {
+        return None;
+    }
+    let last = word.last_token()?;
+    if last.kind() != SyntaxKind::R_BRACE {
         return None;
     }
     let brace = TextSize::from(1);

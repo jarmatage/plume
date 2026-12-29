@@ -31,10 +31,9 @@ pub(super) fn globals(model: &FileModel, registry: &Registry) -> (GlobalFacts, B
     let mut g = GlobalFacts::default();
     let mut linked = BTreeSet::new();
     event_definitions(model, &mut g);
-    g.dynamic = model
-        .scopes
-        .iter()
-        .any(|s| s.dynamic_writes && matches!(s.kind, ScopeKind::Global | ScopeKind::Namespace(_)));
+    g.dynamic = model.scopes.iter().any(|s| {
+        s.dynamic_writes.is_some() && matches!(s.kind, ScopeKind::Global | ScopeKind::Namespace(_))
+    });
     for c in model.commands.iter().filter(|c| !c.placement.foreign) {
         for name in command_globals(model, c, &mut g) {
             g.defined.insert(name.clone());
@@ -318,7 +317,7 @@ fn event_reads(model: &FileModel, g: &mut GlobalFacts) {
             || scope
                 .guarded
                 .iter()
-                .any(|r| r.start() <= start && start < r.end())
+                .any(|g| g.range.start() <= start && start < g.range.end())
         {
             continue;
         }

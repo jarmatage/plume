@@ -1,5 +1,5 @@
-//! The file summaries that `plume check` keeps on disk between runs, when
-//! the config says `cache = true`.
+//! The file summaries that `plume check` and the language server keep on disk
+//! between runs, when the config says `cache = true`.
 //!
 //! There is one cache file for each workspace root. Its first line names the
 //! format, the program that wrote it and the root; every other line is one
@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, BufWriter, Read, Write};
 use std::ops::Range;
@@ -17,6 +17,8 @@ use std::time::{Duration, SystemTime};
 
 use plume_analysis::{FileSummary, Source};
 use serde::{Deserialize, Serialize};
+
+use crate::write::replace;
 
 /// What the first line of a cache file begins with. The number changes with
 /// the format of the lines, though the program's own identity covers that.
@@ -239,7 +241,8 @@ impl Cache {
             .collect();
         entries.sort_by_key(|entry| (std::cmp::Reverse(entry.used), entry.text.hash));
         let header = header(&self.root, identity);
-        replace(&self.file, |out| {
+        replace(&self.file, |file| {
+            let mut out = BufWriter::new(file);
             out.write_all(header.as_bytes())?;
             let mut room = LARGEST.saturating_sub(header.len());
             for entry in entries {
@@ -254,7 +257,7 @@ impl Cache {
                 out.write_all(body)?;
                 out.write_all(b"\n")?;
             }
-            Ok(())
+            out.flush()
         })
     }
 }
@@ -341,31 +344,6 @@ fn same_file(a: &fs::Metadata, b: &fs::Metadata) -> bool {
 #[cfg(not(unix))]
 fn same_file(_: &fs::Metadata, _: &fs::Metadata) -> bool {
     true
-}
-
-/// Puts what `write` writes at `path`, whole or not at all: into a new file
-/// beside it, which takes its place. A symlink there is replaced, not written
-/// through.
-fn replace(
-    path: &Path,
-    write: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>,
-) -> io::Result<()> {
-    let now = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| since.as_nanos());
-    let new = path.with_extension(format!("{}-{now}.tmp", std::process::id()));
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut out = BufWriter::new(options.open(&new)?);
-    let written = write(&mut out)
-        .and_then(|()| out.flush())
-        .and_then(|()| fs::rename(&new, path));
-    if written.is_err() {
-        let _ = fs::remove_file(&new);
-    }
-    written
 }
 
 /// Makes `dir` a directory that only its owner can enter; an error when it is
@@ -707,7 +685,7 @@ mod tests {
         let (dir, root, _) = kept([NOW, NOW]);
         let file = dir.path().join("cache").join(file_name(&root));
         // A hole: the file takes no room on disk.
-        let out = OpenOptions::new().write(true).open(&file).unwrap();
+        let out = File::options().write(true).open(&file).unwrap();
         out.set_len(LARGEST as u64 + 1).unwrap();
         assert!(read_file(&file).is_none());
         assert!(open(&dir, &root).entries.is_empty());
@@ -765,7 +743,7 @@ mod tests {
         fs::write(&b, "two").unwrap();
         assert_ne!(identity_of(&a), identity_of(&b));
         // One that is too large to read goes by when it was written.
-        let file = OpenOptions::new().write(true).open(&a).unwrap();
+        let file = File::options().write(true).open(&a).unwrap();
         file.set_len(READ_WHOLE + 1).unwrap();
         let large = identity_of(&a);
         assert_eq!(large, identity_of(&a));

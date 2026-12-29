@@ -3,9 +3,9 @@
 
 mod common;
 
-use common::{REGISTRY, format};
+use common::{REGISTRY, format, format_lines};
 use plume_fmt::FormatOptions;
-use plume_fmt::verify::check;
+use plume_fmt::verify::{Violation, check};
 
 #[track_caller]
 fn formats(input: &str, expected: &str) {
@@ -143,9 +143,63 @@ fn after_scripts_of_a_file_that_cancels_by_text_stay() {
         "proc p {} {\n  after idle {set  x 1}\n}\nif 1 {after cancel set x 1}\n",
         "proc p {} {\n    after idle {set  x 1}\n}\nif 1 {after cancel set x 1}\n",
     );
+    // The script comes from a variable, whose text is in the file.
+    formats(
+        "after 20 {set  x 1}\nafter 30 {set  y 1}\nset s {set  x 1}\nafter cancel $s\n",
+        "after 20 {set  x 1}\nafter 30 {set y 1}\nset s {set  x 1}\nafter cancel $s\n",
+    );
+    formats(
+        "after 20 {set  x 1}\nafter cancel [script \"set  x 1\"]\n",
+        "after 20 {set  x 1}\nafter cancel [script \"set  x 1\"]\n",
+    );
+    // A script with the same text is no such value: it is laid out too.
+    formats(
+        "after 20 {set  x 1}\nafter 30 {set  x 1}\nproc p {} {set  x 1}\nafter cancel $s\n",
+        "after 20 {set x 1}\nafter 30 {set x 1}\nproc p {} {set x 1}\nafter cancel $s\n",
+    );
     // Cancelled by id, or not at all: the script is tidied.
     for cancel in ["after cancel $id\n", "after cancel after#1\n", ""] {
         let text = format!("after 100 {{puts  a}}\n{cancel}");
         formats(&text, &format!("after 100 {{puts a}}\n{cancel}"));
     }
+}
+
+/// Tcl's `source` stops at a Ctrl-Z, and a script may read what follows as
+/// data of its own.
+#[test]
+fn what_follows_a_ctrl_z_stays() {
+    for (input, expected) in [
+        (
+            "puts  a\n\u{1a}key     value\n",
+            "puts a\n\u{1a}key     value\n",
+        ),
+        ("puts  a\n\u{1a}{ [ \"", "puts a\n\u{1a}{ [ \""),
+        ("puts  a\u{1a}b\r\nc\nd\r", "puts a\n\u{1a}b\r\nc\nd\r"),
+        (
+            "puts  a\r\n\u{1a}b\nc  \u{1a}\n",
+            "puts a\r\n\u{1a}b\nc  \u{1a}\n",
+        ),
+        ("\u{1a}a  b", "\u{1a}a  b"),
+        ("\u{feff}\u{1a}a  b", "\u{feff}\u{1a}a  b"),
+    ] {
+        formats(input, expected);
+        let lines = format_lines(input, &REGISTRY, FormatOptions::default(), 0..1);
+        assert_eq!(lines.unwrap(), expected, "{input:?}");
+    }
+    // The braces before it aren't closed after it.
+    assert!(
+        format(
+            "proc p {} {\n\u{1a}}\n",
+            &REGISTRY,
+            FormatOptions::default()
+        )
+        .is_err()
+    );
+    let changed = check(
+        "a\n\u{1a}b  c",
+        "a\n\u{1a}b c",
+        &REGISTRY,
+        FormatOptions::default(),
+    );
+    assert_eq!(changed, Err(Violation::Tail));
 }

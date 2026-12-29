@@ -14,7 +14,7 @@ use std::sync::{Arc, LazyLock};
 use plume_analysis::testing::{Anchor, MemoryHost, SourceTarget, summarize};
 use plume_analysis::{
     Constructor, FileModel, FileSummary, NameRef, Navigation, Param, ScopeKind, Site, Stop,
-    SummaryCache, Target, VarEventKind, VarShape, Workspace, WorkspaceOptions, analyze,
+    SummaryCache, Target, VarEvent, VarEventKind, VarShape, Workspace, WorkspaceOptions, analyze,
     parse_source,
 };
 use plume_signatures::Registry;
@@ -434,10 +434,10 @@ pub fn scopes(src: &str) -> Vec<String> {
                 ScopeKind::Opaque => "opaque".to_owned(),
             };
             let mut line = format!("{id} {kind}");
-            if s.dynamic_writes {
+            if s.dynamic_writes.is_some() {
                 line.push_str(" dw");
             }
-            if s.dynamic_reads {
+            if s.dynamic_reads.is_some() {
                 line.push_str(" dr");
             }
             if s.class_dependent {
@@ -453,8 +453,12 @@ pub fn scopes(src: &str) -> Vec<String> {
 
 /// One line per variable event: `"{scope} {kind} {name}{shape}"`.
 pub fn events(src: &str) -> Vec<String> {
-    let m = model(src);
-    m.events
+    described(&model(src).events)
+}
+
+/// Events as [`events`] gives them.
+pub fn described(events: &[VarEvent]) -> Vec<String> {
+    events
         .iter()
         .map(|e| {
             let kind = match e.kind {

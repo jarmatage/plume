@@ -2,11 +2,11 @@
 
 use plume_signatures::{ArgType, Level, Role, VarAccess, VarRef, level};
 use plume_syntax::{
-    SyntaxElement, SyntaxKind, SyntaxNode, TextRange, TextSize, WordShape, split_list,
+    SyntaxElement, SyntaxKind, SyntaxNode, TextRange, TextSize, WordShape, source_text, split_list,
 };
 
-use crate::model::{FileModel, Param, Target, VarEvent, VarEventKind, VarShape};
-use crate::names::{is_identifier, tail, var_name_parts};
+use crate::model::{CommandId, FileModel, Param, Target, VarEvent, VarEventKind, VarShape};
+use crate::names::{is_identifier, qualified_name_parts, tail, var_name_parts};
 
 /// How many frames up an `upvar` (or `uplevel`) with these words reaches,
 /// [`u8::MAX`] for any number, and the index of its first word after the
@@ -80,7 +80,10 @@ pub(super) fn writes(r: VarRef) -> bool {
 pub(super) enum Named {
     /// A local variable, and whether the word names one of its elements.
     Local(String, bool),
-    /// A namespace variable, or no valid name.
+    /// A namespace variable whose name starts with `::`, which it keeps, and
+    /// whether the word names one of its elements.
+    Qualified(String, bool),
+    /// Another namespace variable, or no valid name.
     NotLocal,
     /// A name plume can't read.
     Dynamic,
@@ -108,8 +111,11 @@ pub(super) fn var_name(path: &[&str], word: &SyntaxNode, shape: &WordShape) -> N
     } else {
         literal
     };
-    match var_name_parts(name) {
-        Some((name, element)) => Named::Local(name, element),
+    if let Some((name, element)) = var_name_parts(name) {
+        return Named::Local(name, element);
+    }
+    match qualified_name_parts(name) {
+        Some((name, element)) => Named::Qualified(name, element),
         None => Named::NotLocal,
     }
 }
@@ -118,11 +124,13 @@ pub(super) fn var_name(path: &[&str], word: &SyntaxNode, shape: &WordShape) -> N
 /// literal identifier (its index may hold substitutions): Tcl reads the
 /// variable as an element of `name`, whatever the index becomes.
 pub(crate) fn keyed_base(word: &SyntaxNode) -> Option<String> {
-    let text = word.text().to_string();
+    if !matches!(word.kind(), SyntaxKind::BARE_WORD | SyntaxKind::QUOTED_WORD) {
+        return None;
+    }
+    let text = source_text(word);
     let text = match word.kind() {
-        SyntaxKind::BARE_WORD => text.as_str(),
         SyntaxKind::QUOTED_WORD => text.strip_prefix('"')?.strip_suffix('"')?,
-        _ => return None,
+        _ => text.as_str(),
     };
     let (base, _) = text.split_once('(')?;
     (text.ends_with(')') && is_identifier(base)).then(|| base.to_owned())
@@ -172,10 +180,17 @@ pub(super) fn bare_var_name(word: &SyntaxNode, shape: &WordShape) -> Option<Stri
     is_identifier(&name).then_some(name)
 }
 
+/// [`list_names`] without the namespace variables.
+pub(crate) fn var_list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, bool, TextRange)> {
+    let mut names = list_names(word, literal);
+    names.retain(|(name, ..)| !name.starts_with("::"));
+    names
+}
+
 /// The variables a `VarList` word with literal `literal` names: the first
 /// field of each element, whether it's an array element, and where the
 /// element is (the whole word when the tree doesn't show it).
-pub(crate) fn var_list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, bool, TextRange)> {
+pub(super) fn list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, bool, TextRange)> {
     let Some(items) = split_list(literal) else {
         return Vec::new();
     };
@@ -189,7 +204,8 @@ pub(crate) fn var_list_names(word: &SyntaxNode, literal: &str) -> Vec<(String, b
         let Some(first) = split_list(item).and_then(|f| f.into_iter().next()) else {
             continue;
         };
-        let Some((name, element)) = var_name_parts(&first) else {
+        let Some((name, element)) = var_name_parts(&first).or_else(|| qualified_name_parts(&first))
+        else {
             continue;
         };
         let range = elements
@@ -208,13 +224,15 @@ pub(super) fn is_word(kind: SyntaxKind) -> bool {
 }
 
 /// The variable a `VAR_SUBST` reads, and whether it's an array element.
-/// `None` for namespace variables.
+/// Of the namespace variables only those whose name starts with `::`, which it
+/// keeps.
 pub(super) fn subst_name(node: &SyntaxNode) -> Option<(String, bool)> {
     let name = node
         .children_with_tokens()
         .filter_map(SyntaxElement::into_token)
         .find(|t| t.kind() == SyntaxKind::VAR_NAME)?;
-    let (base, element) = var_name_parts(name.text())?;
+    let name = name.text();
+    let (base, element) = var_name_parts(name).or_else(|| qualified_name_parts(name))?;
     let indexed = node.children().any(|n| n.kind() == SyntaxKind::ARRAY_INDEX);
     Some((base, element || indexed))
 }
@@ -273,24 +291,15 @@ pub(super) fn braced_names(text: &str, start: TextSize) -> Vec<(String, TextRang
 
 /// For each command, whether it sits in a script that is data passed to a
 /// command plume didn't bind (one the parser still read as a script).
-pub(super) fn data_commands(model: &FileModel) -> Vec<bool> {
+/// `parents` is [`super::add_events`]'.
+pub(super) fn data_commands(model: &FileModel, parents: &[(Option<CommandId>, bool)]) -> Vec<bool> {
     let mut data = vec![false; model.commands.len()];
-    for (id, c) in model.commands.iter().enumerate() {
-        let Some(script) = c.node.parent() else {
-            continue;
-        };
-        let via_subst = script
-            .parent()
-            .is_some_and(|p| p.kind() == SyntaxKind::CMD_SUBST);
-        let Some(enclosing) = script
-            .ancestors()
-            .find(|a| a.kind() == SyntaxKind::COMMAND)
-            .and_then(|n| model.command_at(&n))
-        else {
-            continue;
-        };
-        data[id] = data[enclosing]
-            || (!via_subst && model.commands[enclosing].target != Target::Signature);
+    // A command comes after the one that holds it.
+    for (id, &(enclosing, via_subst)) in parents.iter().enumerate() {
+        if let Some(enclosing) = enclosing {
+            data[id] = data[enclosing]
+                || (!via_subst && model.commands[enclosing].target != Target::Signature);
+        }
     }
     data
 }

@@ -81,27 +81,27 @@ fn a_form_gives_the_options_it_still_takes() {
         (
             "lsort",
             "opt -ascii -command -decreasing -dictionary -increasing -index -indices -integer \
-             -nocase -real -stride -unique | arg value",
+             -nocase -real -stride -unique | arg sortlist",
         ),
         (
             "lsort -integer",
             "opt -ascii -command -decreasing -dictionary -increasing -index -indices -nocase \
-             -real -stride -unique | arg value",
+             -real -stride -unique | arg sortlist",
         ),
         // The value of an option is an argument, not a place for options.
         ("lsort -command", "arg value"),
         (
             "lsort -command cmp",
-            "opt -ascii -decreasing -dictionary -increasing -index -indices -integer -nocase -real -stride -unique | arg value",
+            "opt -ascii -decreasing -dictionary -increasing -index -indices -integer -nocase -real -stride -unique | arg sortlist",
         ),
         // After the options, the positional argument.
         (
             "lsort -integer -decreasing",
-            "opt -ascii -command -dictionary -increasing -index -indices -nocase -real -stride -unique | arg value",
+            "opt -ascii -command -dictionary -increasing -index -indices -nocase -real -stride -unique | arg sortlist",
         ),
         ("lsort -integer $list", "-"),
         // `--` ends the options.
-        ("regexp --", "arg value"),
+        ("regexp --", "arg regexp"),
     ]);
 }
 
