@@ -838,8 +838,9 @@ Only plain assignments count: `set`, `append`, `lappend`, `incr`, `lset`,
   starting with `_`;
 - class variables, in whatever file plume sees them declared, and variables
   linked with `global`, `upvar`, or `variable`;
-- a name that appears anywhere else in the body, as a bare word, or as `$name` in
-  braced text such as a `subst` template;
+- a name that appears anywhere else in the body, as a bare word, as `$name` in
+  braced text such as a `subst` template, or as `:name` or `@name`, which SQL
+  reads (`db eval {SELECT * FROM t WHERE id = :id}`);
 - a variable that the last command of the body writes with `set`, `append`,
   `lappend`, `incr`, `lset` or a `dict` subcommand: the body returns its value.
   When the last command is an `if`, `switch` or `try`, that goes for the last

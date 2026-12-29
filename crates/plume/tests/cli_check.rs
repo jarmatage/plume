@@ -467,6 +467,36 @@ fn check_stdin_filename() {
     );
 }
 
+/// A text without a name knows its own `namespace path`, as a file does.
+#[test]
+fn check_stdin_follows_its_namespace_paths() {
+    let d = setup(&[]);
+    let script = |path: &str| {
+        format!(
+            "namespace eval lib {{proc incrr {{x}} {{return $x}}}}\n\
+             namespace eval app {{\n{path}\nproc go {{}} {{return [incrr 4]}}\n}}\n"
+        )
+    };
+    for path in [
+        "namespace path ::lib",
+        "namespace import ::lib::*",
+        "namespace path $p",
+    ] {
+        let o = run_stdin(d.path(), &["check", "-"], script(path).as_bytes());
+        assert!(
+            !stdout(&o).contains("unknown-command"),
+            "{path}: {}",
+            stdout(&o)
+        );
+    }
+    let o = run_stdin(d.path(), &["check", "-"], script("").as_bytes());
+    assert!(
+        stdout(&o).contains("did you mean \"incr\"?"),
+        "{}",
+        stdout(&o)
+    );
+}
+
 #[test]
 fn check_stdin_bom() {
     let d = setup(&[]);

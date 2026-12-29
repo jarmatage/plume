@@ -15,6 +15,10 @@ const RULE: &str = "redefined-builtin";
 /// The bundled procs whose manual page tells applications to redefine them.
 const HOOKS: &[&str] = &["msgcat::mcunknown"];
 
+/// The commands of `oo::Helpers` and objects that only code in a method finds, since they aren't in
+/// the global namespace: a global proc of the name is another command.
+const IN_METHODS: &[&str] = &["my", "next", "nextto", "self"];
+
 pub(crate) fn run(cx: &mut Ctx) {
     let model = cx.model;
     // The first literal `rename` of each command.
@@ -29,7 +33,7 @@ pub(crate) fn run(cx: &mut Ctx) {
             continue;
         };
         let name = qualified.strip_prefix("::").unwrap_or(qualified);
-        if !cx.registry.is_bundled(name) || HOOKS.contains(&name) {
+        if !cx.registry.is_bundled(name) || HOOKS.contains(&name) || IN_METHODS.contains(&name) {
             continue;
         }
         let Some(command) = model.commands.get(def.command) else {

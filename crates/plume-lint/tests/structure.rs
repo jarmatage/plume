@@ -517,6 +517,14 @@ fn redefined_builtins() {
         "proc http::geturl {u} {}\n",
         &["1:6 proc redefines the known command \"http::geturl\""],
     );
+    // TclOO's are in `::oo::Helpers`: a global proc is another command.
+    clean(
+        R,
+        &[
+            "proc next {} {return 5}\nputs [next]\n",
+            "proc ::self {} {}\nproc nextto {} {}\nproc my {} {}\n",
+        ],
+    );
     clean(
         R,
         &[

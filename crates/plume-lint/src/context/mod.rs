@@ -99,6 +99,11 @@ pub(crate) struct Ctx<'a> {
     set_again: Cell<Option<(TextRange, Option<Doubt>)>>,
     /// [`Ctx::tokens`], gathered at their first use.
     tokens: OnceCell<Rc<Tokens>>,
+    /// The variables that the text may name in SQL, found at their first use.
+    bound_names: OnceCell<HashMap<&'a str, Vec<TextRange>>>,
+    /// What the file says of its own commands, outside a workspace, found at the
+    /// first use.
+    own_commands: OnceCell<FileContext>,
     /// The lines of the text, for the reasons.
     lines: OnceCell<LineIndex>,
     diagnostics: Vec<Diagnostic>,
@@ -147,6 +152,8 @@ impl<'a> Ctx<'a> {
             computed_calls: OnceCell::new(),
             set_again: Cell::new(None),
             tokens: OnceCell::new(),
+            bound_names: OnceCell::new(),
+            own_commands: OnceCell::new(),
             lines: OnceCell::new(),
             diagnostics: Vec::new(),
             quiet: None,

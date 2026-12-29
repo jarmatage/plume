@@ -461,6 +461,37 @@ fn unused_variables_abstain() {
     );
 }
 
+/// `tdbc` and `sqlite3` read the variables that their SQL names.
+#[test]
+fn variables_that_sql_reads_are_used() {
+    const R: &str = "unused-variable";
+    clean(
+        R,
+        &[
+            "proc p {} {set x 1; db eval {INSERT INTO t VALUES(:x)}; return}\n",
+            "proc p {} {set x 1; db eval {SELECT a FROM t WHERE b=@x}; return}\n",
+            "proc p {} {set x 1; db eval \"SELECT a FROM $t WHERE b = :x\"; return}\n",
+            "proc p {} {set x 1; $db allrows {SELECT a, :x\nFROM t}; return}\n",
+            "proc p {} {set sql {DELETE FROM t WHERE b > :x}; set x 1; db eval $sql; return}\n",
+        ],
+    );
+    // Another body's SQL, a longer name, and what is no binding.
+    for other in [
+        "return}; proc q {} {db eval {VALUES(:x)}",
+        "db eval {VALUES(:xy, :y)}",
+        "puts a::x",
+        "puts $::h:x",
+        "puts a@x",
+        "puts [h]:x",
+    ] {
+        check(
+            R,
+            &format!("proc p {{}} {{set x 1; {other}; return}}\n"),
+            &["1:16 variable \"x\" is set but never read"],
+        );
+    }
+}
+
 #[test]
 fn unused_parameters() {
     const R: &str = "unused-parameter";

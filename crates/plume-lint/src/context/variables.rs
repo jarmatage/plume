@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use plume_analysis::{Cause, CommandId, Guard, ScopeId, ScopeKind, Target, VarEvent, VarEventKind};
 use plume_signatures::{ArgType, BindStatus, Role};
-use plume_syntax::TextSize;
+use plume_syntax::{TextRange, TextSize};
 
 use super::scopes::{Declared, SetBy, Variable};
 use super::{Ctx, Doubt};
@@ -188,8 +188,17 @@ impl<'a> Ctx<'a> {
     fn unmentioned(&self, s: ScopeId, name: &str) -> Result<(), Doubt> {
         let scopes = self.scopes();
         let mut events = scopes[s].events(name).iter();
-        let mention = events.find(|e| may_use(e));
-        mention.map_or(Ok(()), |e| Err(Doubt::MayBeRead(e.range)))
+        if let Some(mention) = events.find(|e| may_use(e)) {
+            return Err(Doubt::MayBeRead(mention.range));
+        }
+        // SQL reads it there: `db eval {SELECT * FROM t WHERE id = :id}`.
+        let body = self.model.scopes[s].body.text_range();
+        let bound = self.bound_names.get_or_init(|| bound_names(self.text));
+        let within = bound.get(name).and_then(|ranges| {
+            let first = ranges.partition_point(|r| r.start() < body.start());
+            ranges.get(first).filter(|r| body.contains_range(**r))
+        });
+        within.map_or(Ok(()), |&range| Err(Doubt::MayBeRead(range)))
     }
 
     /// Whether nothing catches the error of `event`: a read whose error is
@@ -483,6 +492,29 @@ impl<'a> Ctx<'a> {
             }
         })
     }
+}
+
+/// Where `text` has a `:name` or an `@name`, which bind the Tcl variable of the
+/// name in the SQL of `tdbc` and `sqlite3`, by name and in order. One right after
+/// a word, a bracket or another `:` is none: `$host:port`, `ns::name`.
+fn bound_names(text: &str) -> HashMap<&str, Vec<TextRange>> {
+    let is_name = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
+    let bytes = text.as_bytes();
+    let mut names: HashMap<&str, Vec<TextRange>> = HashMap::new();
+    for (at, _) in text.match_indices([':', '@']) {
+        let before = at.checked_sub(1).and_then(|i| bytes.get(i));
+        if before.is_some_and(|b| is_name(b) || b":@$)]}".contains(b)) {
+            continue;
+        }
+        let name = at + 1..at + 1 + bytes[at + 1..].iter().take_while(|b| is_name(b)).count();
+        if let (Ok(start), Ok(end)) = (u32::try_from(at), u32::try_from(name.end))
+            && !name.is_empty()
+        {
+            let range = TextRange::new(start.into(), end.into());
+            names.entry(&text[name]).or_default().push(range);
+        }
+    }
+    names
 }
 
 /// Whether `event` only shows that something may use its variable: a name in

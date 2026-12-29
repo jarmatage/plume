@@ -3,8 +3,8 @@
 use std::collections::{BTreeSet, HashSet};
 
 use plume_analysis::{
-    Command, CommandFacts, CommandId, Resolved, Stop, Target, command_facts, redefined_commands,
-    tail,
+    Command, CommandFacts, CommandId, FileContext, Membership, Resolved, Stop, Target,
+    command_facts, redefined_commands, tail,
 };
 use plume_syntax::{SyntaxKind, TextRange, WordShape};
 
@@ -244,8 +244,14 @@ impl Ctx<'_> {
     /// another visible file defines
     /// ([`FileContext::knows_command`](plume_analysis::FileContext::knows_command)).
     pub(crate) fn workspace_knows(&self, command: &Command, name: &str) -> bool {
-        self.context
-            .knows_command(call_namespace(command, name), name)
+        let namespace = call_namespace(command, name);
+        if self.context.membership != Membership::Outside {
+            return self.context.knows_command(namespace, name);
+        }
+        // The file's own `namespace path`s and imports still count.
+        self.own_commands
+            .get_or_init(|| FileContext::of_own_calls(self.parsed, self.model, self.registry))
+            .knows_command(namespace, name)
     }
 
     /// Whether `command` calls a bundled command that may be another one: a
