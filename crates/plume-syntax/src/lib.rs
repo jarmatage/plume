@@ -30,7 +30,7 @@ pub use line_index::{LineCol, LineIndex};
 pub use literal::{ListError, raw_word_literal, read_list, split_list, unescape, word_literal};
 pub use parser::{MAX_DEPTH, Parse, SyntaxError, SyntaxErrorKind, parse};
 pub use rowan::{TextRange, TextSize, WalkEvent};
-pub use source::{first_line_ending, normalize_line_endings, split_bom};
+pub use source::{as_sourced, first_line_ending, split_bom, split_tail};
 pub use syntax_kind::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TclLanguage};
 pub use words::{command_words, each_child, source_text, word_shape, word_shape_of};
 

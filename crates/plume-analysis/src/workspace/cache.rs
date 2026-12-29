@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use plume_signatures::Registry;
-use plume_syntax::{normalize_line_endings, split_bom};
+use plume_syntax::{as_sourced, split_bom};
 
 use super::host::{Source, WorkspaceHost};
 use super::parses::Parses;
@@ -513,7 +513,7 @@ pub(super) fn summary_from(
 ) -> FileSummary {
     let registry = &setting.registry;
     let (_, text) = split_bom(text);
-    let text = normalize_line_endings(text);
+    let text = as_sourced(text);
     let file = Analyzed::new(&text, registry);
     let summary = summary_of(path, &file, setting);
     if let Some(parses) = parses {

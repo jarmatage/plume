@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use plume_analysis::{Analyzed, FileContext};
 use plume_signatures::Registry;
 use plume_syntax::{
-    SyntaxErrorKind, TextRange, TextSize, first_line_ending, normalize_line_endings, split_bom,
+    SyntaxErrorKind, TextRange, TextSize, as_sourced, first_line_ending, split_bom,
 };
 
 use crate::{Applicability, Diagnostic, Edit, LintOptions, lint_analyzed};
@@ -40,7 +40,7 @@ pub fn fix_all(
     context: &FileContext,
     unsafe_fixes: bool,
 ) -> Fixed {
-    let text = normalize_line_endings(split_bom(source).1);
+    let text = as_sourced(split_bom(source).1);
     let file = Analyzed::new(&text, registry);
     fix_all_analyzed(source, file, registry, options, context, unsafe_fixes)
 }
@@ -66,7 +66,7 @@ pub fn fix_all_analyzed(
         return fixed;
     }
     for _ in 0..MAX_ROUNDS {
-        let text = normalize_line_endings(split_bom(&fixed.text).1);
+        let text = as_sourced(split_bom(&fixed.text).1);
         let found = lint_analyzed(&text, &file, registry, options, context);
         let (mut edits, applied) = select(&found, unsafe_fixes);
         if applied == 0 {
@@ -83,7 +83,7 @@ pub fn fix_all_analyzed(
             done = range.end;
         }
         next.push_str(&fixed.text[done..]);
-        file = Analyzed::new(&normalize_line_endings(split_bom(&next).1), registry);
+        file = Analyzed::new(&as_sourced(split_bom(&next).1), registry);
         let after = Errors::of(&file);
         if after.script > errors.script || after.expr > errors.expr {
             break;

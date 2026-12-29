@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use plume_analysis::Workspace;
 use plume_lint::{Fixed, fix_all_analyzed};
-use plume_syntax::{normalize_line_endings, split_bom};
+use plume_syntax::{as_sourced, split_bom};
 
 use crate::check::{RuleArgs, Setup, prepare, read_for_lint};
 use crate::settings::Session;
@@ -53,7 +53,7 @@ pub fn fix_sources(
     }
     let fixed = workers::run(jobs, &weights, |i| {
         let (setup, at, path, text) = &files[i];
-        let body = normalize_line_endings(split_bom(text).1);
+        let body = as_sourced(split_bom(text).1);
         let (file, context) = read_for_lint(workspace, path, &setup.registry, &body);
         let fixed = fix_all_analyzed(
             text,

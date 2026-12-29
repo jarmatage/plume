@@ -16,7 +16,7 @@ use plume_analysis::testing::{MemoryHost, may_link, summarize};
 use plume_analysis::{Workspace, WorkspaceOptions, analyze, parse_source};
 use plume_lint::{Diagnostic, LintOptions, Mode, RuleSet, explain_in, lint, lint_in};
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, as_sourced, split_bom};
 
 /// The files of a workspace, in the order of the input's parts: two scripts
 /// that can `source` each other, and a package index.
@@ -75,7 +75,7 @@ fn locate(text: &str, findings: Vec<Diagnostic>) {
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
     let (_, text) = split_bom(&text);
-    let text = normalize_line_endings(text);
+    let text = as_sourced(text);
     let parts = split(&text);
     let files: Vec<(&str, &str)> = PATHS
         .into_iter()

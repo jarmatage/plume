@@ -9,7 +9,7 @@ use plume_analysis::{Analyzed, FileContext, Workspace, normalize_path};
 use plume_config::suggest;
 use plume_lint::{Diagnostic, Fixed, LintOptions, Mode, Quiet, RULES, RuleSet, rule};
 use plume_signatures::Registry;
-use plume_syntax::{LineIndex, first_line_ending, normalize_line_endings, split_bom};
+use plume_syntax::{LineIndex, as_sourced, first_line_ending, split_bom};
 
 use crate::cache::Store;
 use crate::files::collect_named;
@@ -508,7 +508,7 @@ fn lint<C: Borrow<FileContext>>(
     // Line endings are read like Tcl's `source` and `plume format` read
     // them, so a lone `\r` ends a command and positions count it as a
     // line ending.
-    let text = normalize_line_endings(text);
+    let text = as_sourced(text);
     let index = LineIndex::new(&text);
     let (file, context) = read(&text);
     let context = context.borrow();

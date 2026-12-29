@@ -3,9 +3,9 @@
 
 mod common;
 
-use common::{REGISTRY, format};
+use common::{REGISTRY, format, format_lines};
 use plume_fmt::FormatOptions;
-use plume_fmt::verify::check;
+use plume_fmt::verify::{Violation, check};
 
 #[track_caller]
 fn formats(input: &str, expected: &str) {
@@ -162,4 +162,44 @@ fn after_scripts_of_a_file_that_cancels_by_text_stay() {
         let text = format!("after 100 {{puts  a}}\n{cancel}");
         formats(&text, &format!("after 100 {{puts a}}\n{cancel}"));
     }
+}
+
+/// Tcl's `source` stops at a Ctrl-Z, and a script may read what follows as
+/// data of its own.
+#[test]
+fn what_follows_a_ctrl_z_stays() {
+    for (input, expected) in [
+        (
+            "puts  a\n\u{1a}key     value\n",
+            "puts a\n\u{1a}key     value\n",
+        ),
+        ("puts  a\n\u{1a}{ [ \"", "puts a\n\u{1a}{ [ \""),
+        ("puts  a\u{1a}b\r\nc\nd\r", "puts a\n\u{1a}b\r\nc\nd\r"),
+        (
+            "puts  a\r\n\u{1a}b\nc  \u{1a}\n",
+            "puts a\r\n\u{1a}b\nc  \u{1a}\n",
+        ),
+        ("\u{1a}a  b", "\u{1a}a  b"),
+        ("\u{feff}\u{1a}a  b", "\u{feff}\u{1a}a  b"),
+    ] {
+        formats(input, expected);
+        let lines = format_lines(input, &REGISTRY, FormatOptions::default(), 0..1);
+        assert_eq!(lines.unwrap(), expected, "{input:?}");
+    }
+    // The braces before it aren't closed after it.
+    assert!(
+        format(
+            "proc p {} {\n\u{1a}}\n",
+            &REGISTRY,
+            FormatOptions::default()
+        )
+        .is_err()
+    );
+    let changed = check(
+        "a\n\u{1a}b  c",
+        "a\n\u{1a}b c",
+        &REGISTRY,
+        FormatOptions::default(),
+    );
+    assert_eq!(changed, Err(Violation::Tail));
 }

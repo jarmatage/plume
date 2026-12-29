@@ -189,7 +189,7 @@ proptest! {
             let options = options_with(rules());
             let syntax = |text: &str| {
                 let (_, body) = plume_syntax::split_bom(text);
-                let body = plume_syntax::normalize_line_endings(body);
+                let body = plume_syntax::as_sourced(body);
                 lint(&body, &REGISTRY, &options)
                     .iter()
                     .filter(|d| d.rule == "syntax-error" || d.rule == "expr-syntax")

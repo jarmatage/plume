@@ -13,15 +13,24 @@ pub fn split_bom(text: &str) -> (bool, &str) {
     }
 }
 
-/// `text` with its line endings read the way Tcl's `source` reads them
-/// (`-translation auto`): every `\r\n`, then every remaining lone `\r`,
-/// becomes `\n`. This changes no runtime value. Text without a `\r` is
-/// borrowed as is.
-///
-/// The checker and the formatter both parse the normalized text, so they
-/// see the same commands and report the same positions.
+/// Split `text` where Tcl's `source` stops reading, before the first Ctrl-Z
+/// (U+001A, its `-eofchar`): the script, and what is data to Tcl, often of the
+/// script itself, with the Ctrl-Z.
 #[must_use]
-pub fn normalize_line_endings(text: &str) -> Cow<'_, str> {
+pub fn split_tail(text: &str) -> (&str, &str) {
+    text.split_at(text.find('\u{1a}').unwrap_or(text.len()))
+}
+
+/// `text` as Tcl's `source` reads it: up to a Ctrl-Z ([`split_tail`]), and
+/// with every `\r\n`, then every remaining lone `\r`, as `\n`
+/// (`-translation auto`). This changes no runtime value. Text without a `\r`
+/// is borrowed as is.
+///
+/// The checker and the formatter both parse this text, so they see the same
+/// commands and report the same positions.
+#[must_use]
+pub fn as_sourced(text: &str) -> Cow<'_, str> {
+    let (text, _) = split_tail(text);
     if text.contains('\r') {
         Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
     } else {
@@ -44,22 +53,26 @@ pub fn first_line_ending(text: &str) -> &'static str {
 mod tests {
     use std::borrow::Cow;
 
-    use super::{normalize_line_endings, split_bom};
+    use super::{as_sourced, split_bom, split_tail};
 
     #[test]
     fn normalizes_crlf_then_lone_cr() {
-        assert_eq!(normalize_line_endings("a\r\nb\rc\n"), "a\nb\nc\n");
-        assert_eq!(normalize_line_endings("a\r\r\nb"), "a\n\nb");
-        assert_eq!(normalize_line_endings("a\n\r"), "a\n\n");
+        assert_eq!(as_sourced("a\r\nb\rc\n"), "a\nb\nc\n");
+        assert_eq!(as_sourced("a\r\r\nb"), "a\n\nb");
+        assert_eq!(as_sourced("a\n\r"), "a\n\n");
     }
 
     #[test]
     fn borrows_text_without_cr() {
-        assert!(matches!(
-            normalize_line_endings("a\nb"),
-            Cow::Borrowed("a\nb")
-        ));
-        assert!(matches!(normalize_line_endings(""), Cow::Borrowed("")));
+        assert!(matches!(as_sourced("a\nb"), Cow::Borrowed("a\nb")));
+        assert!(matches!(as_sourced(""), Cow::Borrowed("")));
+    }
+
+    #[test]
+    fn stops_at_the_first_ctrl_z() {
+        assert_eq!(split_tail("a\n\u{1a}b\u{1a}c"), ("a\n", "\u{1a}b\u{1a}c"));
+        assert_eq!(split_tail("a\n"), ("a\n", ""));
+        assert_eq!(as_sourced("a\r\n\u{1a}{\r\n"), "a\n");
     }
 
     #[test]

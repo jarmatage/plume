@@ -73,7 +73,9 @@ The only setting is the line length ([`line-length`](configuration.md#line-lengt
   that is `\r\n`, LF otherwise, so a file with mixed line endings comes out
   with one style;
 - ends the file with a line ending;
-- keeps a UTF-8 BOM.
+- keeps a UTF-8 BOM;
+- leaves what follows a Ctrl-Z (`\x1a`) as it is: Tcl stops reading a file there,
+  and some scripts read the rest as data.
 
 It never changes a string value. Braced data, quoted strings, and the braced
 arguments of commands it doesn't know are copied byte for byte:

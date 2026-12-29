@@ -497,6 +497,29 @@ fn check_stdin_follows_its_namespace_paths() {
     );
 }
 
+/// Tcl's `source` stops at a Ctrl-Z, so nothing after it is code; and `--fix`
+/// keeps it.
+#[test]
+fn check_stops_at_a_ctrl_z() {
+    let d = setup(&[
+        ("a.tcl", b"puts code\n\x1a{ [ \""),
+        ("b.tcl", b"puts {\n\x1a}\n"),
+    ]);
+    let o = run(d.path(), &["check", "a.tcl"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    let o = run(d.path(), &["check", "b.tcl"]);
+    assert!(stdout(&o).contains("syntax-error"), "{}", stdout(&o));
+    let o = run_stdin(
+        d.path(),
+        &["check", "--fix", "--unsafe-fixes", "-"],
+        b"puts [expr {[expr {1}] + 2}]\n\x1a[expr {[expr {1}] + 2}]\r\n",
+    );
+    assert_eq!(
+        stdout(&o),
+        "puts [expr {(1) + 2}]\n\x1a[expr {[expr {1}] + 2}]\r\n"
+    );
+}
+
 #[test]
 fn check_stdin_bom() {
     let d = setup(&[]);

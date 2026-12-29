@@ -71,7 +71,7 @@ mod tests {
 
     use plume_lint::LintOptions;
     use plume_signatures::Registry;
-    use plume_syntax::{LineIndex, TextRange, normalize_line_endings, split_bom};
+    use plume_syntax::{LineIndex, TextRange, as_sourced, split_bom};
 
     use super::*;
 
@@ -82,7 +82,7 @@ mod tests {
     /// (line, character))`, reading `raw` as `lint_source` does.
     fn range_of(raw: &str, needle: &str) -> Span {
         let (bom, text) = split_bom(raw);
-        let text = normalize_line_endings(text);
+        let text = as_sourced(text);
         let start = text.find(needle).expect("the needle is in the text");
         let range = TextRange::new(
             TextSize::try_from(start).unwrap(),
