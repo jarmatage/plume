@@ -54,7 +54,7 @@ version may change the rules, the formatting or the configuration.
 
 ## 0.1.0 - 2026-12-27
 
-The first public version:
+The first version:
 
 - `plume check` finds mistakes in Tcl 8.6 files and across a project, and fixes
   some of them.

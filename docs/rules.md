@@ -773,6 +773,9 @@ and it doesn't look like a name of its own, as `corners` next to `corner`, or
 `row_w` next to `row_h`, does. [Misspelled names](workspace.md#misspelled-names)
 has every condition.
 
+**Not checked:** the element of an array. `$cfg(efort)` gives no finding when the
+script sets `cfg(effort)`, in any mode; only the array's name, `cfg`, is looked up.
+
 ## `possibly-unset-variable`
 
 **Severity:** warning. **Mode:** strict.

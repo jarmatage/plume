@@ -522,6 +522,9 @@ looks like a slip, so each takes only a name that nobody can have meant.
 - for global and namespace code, the file isn't sourced from a proc body; for a
   body, no file it sees has the name in an `uplevel`, `upvar` or `tailcall`.
 
+Only the name of an array is compared, not its elements: `$cfg(efort)` next to
+`set cfg(effort) high` isn't reported.
+
 **Tcl commands** ([`unknown-command`](rules.md#unknown-command)). A name isn't
 taken for a slip when it:
 

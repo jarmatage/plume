@@ -34,9 +34,7 @@ It speaks the Language Server Protocol on stdin and stdout, so it is the
 editor that runs it, and any LSP client works. It takes no options (`--stdio`,
 which some clients add, is accepted and ignored).
 
-For VS Code there is an extension,
-[plume-vscode](https://github.com/jarmatage/plume-vscode), which brings the
-server with it. In Neovim:
+In Neovim:
 
 ```lua
 vim.api.nvim_create_autocmd("FileType", {
@@ -55,7 +53,8 @@ The settings are those of the project's [`plume.toml`](configuration.md). Put on
 at the top of each repository, even an empty one: it marks the project whose
 files plume reads together.
 
-To apply the safe fixes when you save, in VS Code:
+To apply the safe fixes when you save, have the editor run the code action
+`source.fixAll.plume`. In the settings of VS Code, with a client for plume:
 
 ```json
 "editor.codeActionsOnSave": { "source.fixAll.plume": "explicit" }
