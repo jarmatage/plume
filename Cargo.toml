@@ -10,7 +10,6 @@ description = "A Tcl 8.6 linter, formatter and language server, written in Rust.
 license = "MIT"
 authors = ["Joaquin Armatage"]
 repository = "https://github.com/jarmatage/plume"
-readme = "README.md"
 # Not on crates.io: install a release's binary, or with
 # `cargo install --path crates/plume`.
 publish = false

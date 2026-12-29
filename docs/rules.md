@@ -261,7 +261,8 @@ reported: long comments, strings and braced data.
 Reports a call that Tcl would reject: the wrong number of arguments, an unknown
 or ambiguous subcommand or option, an option missing its value, a malformed
 `if`, `try`, or `foreach`, or a literal argument that can't be right. The
-messages are Tcl's own.
+messages are worded like Tcl's, but may differ in a detail, such as the name of
+an argument.
 
 ```tcl
 string range $name 0             ;# wrong # args: should be "string range string first last"
@@ -713,8 +714,7 @@ parameter or a linked variable:
 ```tcl
 source $env(FLOW_SETUP)
 set clock_period 2.0
-create_clock -period $clock_perod clk
-# can't read "clock_perod": no such variable; did you mean "clock_period"?
+create_clock -period $clock_perod clk    ;# did you mean "clock_period"?
 ```
 
 `$::clock_perod` is compared in the same way with the globals that the file

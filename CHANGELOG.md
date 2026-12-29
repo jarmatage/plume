@@ -50,7 +50,15 @@ version may change the rules, the formatting or the configuration.
 - A long line with many findings no longer takes a time that grows with its square.
 - A proc with a computed body (`proc w {} $body`) may set variables of its
   caller, so its callers' variables are no longer reported.
-- An `else` or `elseif` that starts a command is an error in `standard`.
+- An `else` or `elseif` on a line of its own after an `if` is an error in
+  `standard`.
+- plume stops reading a file at a Ctrl-Z, as Tcl does, and `plume format` and
+  `plume check --fix` keep what follows it as it is.
+- `plume format` keeps the script of an `after` also when `after cancel $x` may
+  name it by its text.
+- `unused-variable` knows that SQL reads `:name` and `@name`.
+- `redefined-builtin` leaves a global proc `next`, `nextto`, `self` or `my` alone.
+- `plume check -` follows the `namespace path`s and imports of the text.
 
 ## 0.1.0 - 2026-12-27
 
