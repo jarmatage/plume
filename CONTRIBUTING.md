@@ -38,7 +38,8 @@ nightly is needed, and needs a C++ compiler for libFuzzer. A crash, an input
 slower than 10 s or one using over 2 GiB stops the run and is written to
 `fuzz/artifacts/`. `just fuzz-small <target> [seconds]` runs one without seeds on
 inputs of at most 256 bytes, which finds small edge cases that a seeded run can
-miss.
+miss, and `just fuzz-all [seconds]` runs the three targets side by side on 12
+cores.
 
 | Task | Tool |
 | --- | --- |

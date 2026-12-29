@@ -100,12 +100,38 @@ fuzz-build:
 # first directory, and fuzz/seeds only gives it inputs: the test data, cut into
 # pieces no longer than -max_len, which libFuzzer would truncate.
 # Fuzz parse, format or lint for some seconds (needs cargo-fuzz and tclsh)
-fuzz target seconds="1800":
-    mkdir -p fuzz/corpus/{{target}}
+fuzz target seconds="1800": _fuzz-seeds
+    @just _fuzz {{target}} {{seconds}}
+
+# Fuzz the three targets at the same time, on 12 cores
+fuzz-all seconds="1800": _fuzz-seeds
+    #!/bin/sh
+    set -eu
+    cargo fuzz build --sanitizer none
+    mkdir -p fuzz/artifacts
+    # sh lets a background job ignore Ctrl-C.
+    trap 'trap - TERM; kill 0' INT TERM
+    for target in parse format lint; do
+        just _fuzz $target {{seconds}} > fuzz/artifacts/$target.log 2>&1 &
+        eval "$target=\$!"
+    done
+    failed=
+    for target in parse format lint; do
+        eval "wait \$$target" || failed="$failed $target"
+        echo "== $target (fuzz/artifacts/$target.log)"
+        tail -n 3 fuzz/artifacts/$target.log
+    done
+    [ -z "$failed" ] || { echo "failed:$failed" >&2; exit 1; }
+
+# Empties fuzz/seeds first, so only once for targets that run side by side.
+_fuzz-seeds:
     tclsh8.6 scripts/fuzz-seeds.tcl fuzz/seeds 8192 \
         crates/plume-fmt/tests/corpus crates/plume-fmt/tests/data \
         crates/plume-syntax/tests/data crates/plume-signatures/tests/data \
         crates/plume-lint/tests/data crates/plume/tests/data
+
+_fuzz target seconds:
+    mkdir -p fuzz/corpus/{{target}}
     cargo fuzz run --sanitizer none {{target}} fuzz/corpus/{{target}} fuzz/seeds \
         -- -dict=fuzz/tcl.dict -max_len=8192 -timeout=10 -rss_limit_mb=2048 \
         -ignore_timeouts=0 -ignore_ooms=0 -fork=4 -max_total_time={{seconds}}
