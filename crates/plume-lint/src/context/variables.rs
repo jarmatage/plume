@@ -194,11 +194,14 @@ impl<'a> Ctx<'a> {
         // SQL reads it there: `db eval {SELECT * FROM t WHERE id = :id}`.
         let body = self.model.scopes[s].body.text_range();
         let bound = self.bound_names.get_or_init(|| bound_names(self.text));
-        let within = bound.get(name).and_then(|ranges| {
+        let read = bound.get(name).and_then(|ranges| {
             let first = ranges.partition_point(|r| r.start() < body.start());
-            ranges.get(first).filter(|r| body.contains_range(**r))
+            let within = ranges.get(first).filter(|r| body.contains_range(**r));
+            // A command may run SQL that is written elsewhere: `$stmt execute`.
+            let runs = || !self.unknown_calls_of(s).is_empty();
+            within.or_else(|| ranges.first().filter(|_| runs()))
         });
-        within.map_or(Ok(()), |&range| Err(Doubt::MayBeRead(range)))
+        read.map_or(Ok(()), |&range| Err(Doubt::MayBeRead(range)))
     }
 
     /// Whether nothing catches the error of `event`: a read whose error is
@@ -496,14 +499,16 @@ impl<'a> Ctx<'a> {
 
 /// Where `text` has a `:name` or an `@name`, which bind the Tcl variable of the
 /// name in the SQL of `tdbc` and `sqlite3`, by name and in order. One right after
-/// a word, a bracket or another `:` is none: `$host:port`, `ns::name`.
+/// a word, a bracket or another `:` is none: `$host:port`, `ns::name`. The letter
+/// of an escape is no word: `\n:name`.
 fn bound_names(text: &str) -> HashMap<&str, Vec<TextRange>> {
     let is_name = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
     let bytes = text.as_bytes();
     let mut names: HashMap<&str, Vec<TextRange>> = HashMap::new();
     for (at, _) in text.match_indices([':', '@']) {
-        let before = at.checked_sub(1).and_then(|i| bytes.get(i));
-        if before.is_some_and(|b| is_name(b) || b":@$)]}".contains(b)) {
+        let back = |n: usize| at.checked_sub(n).and_then(|i| bytes.get(i));
+        let escape = back(2) == Some(&b'\\');
+        if back(1).is_some_and(|b| (is_name(b) && !escape) || b":@$)]}".contains(b)) {
             continue;
         }
         let name = at + 1..at + 1 + bytes[at + 1..].iter().take_while(|b| is_name(b)).count();

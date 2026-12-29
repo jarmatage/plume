@@ -1,7 +1,7 @@
 # Every pull request, and every push to `main`, runs the full gate from scratch:
 # a fresh checkout has no notes of what has passed. A push to another branch
-# doesn't, since its pull request runs. Tags don't either: each names a commit
-# that `main` has run, which `release.yml` checks.
+# doesn't, since its pull request runs. Tags don't either: `release.yml`
+# asks for a green run of the tagged commit.
 name: CI
 
 on:
