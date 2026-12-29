@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor
 version may change the rules, the formatting or the configuration.
 
+## 0.2.1 - 2026-12-28
+
+- `unused-variable` no longer reports a variable that SQL reads as `:name` or
+  `@name` when the SQL is elsewhere in the file (`$stmt execute`), or right after
+  an escape such as `\n`.
+- `plume format` keeps the script of an `after` also when `after cancel $x` may
+  name it by an element of a list, and formatting a file with such a cancel no
+  longer takes a time that grows with the square of its `after` scripts.
+
 ## 0.2.0 - 2026-12-28
 
 - `plume check` prints each finding with its severity, its source line and a

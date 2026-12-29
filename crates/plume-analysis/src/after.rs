@@ -1,6 +1,7 @@
 //! The scripts of `after`, which `after cancel` finds by their text.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use plume_syntax::{SyntaxElement, SyntaxKind, SyntaxNode, TextRange, TextSize};
 
@@ -17,7 +18,7 @@ pub fn calls_after(command: &SyntaxNode) -> bool {
 /// The outermost scripts given to `after`, in order, that some `after cancel`
 /// under `root` may name by their text: all when one is given a text, and when
 /// one is given a computed word, which mostly is an id, those whose text is also
-/// a value in the file. A change to one, even of its layout, can part it from
+/// a value in the file, or an element of a list in one. A change to one, even of its layout, can part it from
 /// its `after cancel`.
 #[must_use]
 pub fn cancelled_scripts(root: &SyntaxNode) -> Vec<TextRange> {
@@ -40,8 +41,13 @@ pub fn cancelled_scripts(root: &SyntaxNode) -> Vec<TextRange> {
         }
     }
     if cancels == Cancels::Computed && !scripts.is_empty() {
-        let values = values(root);
-        scripts.retain(|&script| values.contains(&root.text().slice(script).to_string()));
+        // Taken once: a slice of a node's text is found from its start.
+        let file = root.text().to_string();
+        let start = root.text_range().start();
+        let text = |script: TextRange| &file[Range::<usize>::from(script - start)];
+        let texts: HashSet<&str> = scripts.iter().map(|&script| text(script)).collect();
+        let values = values(root, &texts);
+        scripts.retain(|&script| values.contains(text(script)));
     }
     if cancels > Cancels::ById {
         scripts.sort_by_key(|r| r.start());
@@ -91,8 +97,10 @@ fn cancelled_by(args: &[SyntaxNode]) -> Cancels {
     }
 }
 
-/// The texts between braces or quotes under `root` that are read as no code.
-fn values(root: &SyntaxNode) -> HashSet<String> {
+/// Those of `texts` that are between braces or quotes in what `root` reads as no
+/// code, at any depth.
+fn values(root: &SyntaxNode, texts: &HashSet<&str>) -> HashSet<String> {
+    let lengths: HashSet<usize> = texts.iter().map(|text| text.len()).collect();
     let mut values = HashSet::new();
     for word in root.descendants() {
         let quoted = match word.kind() {
@@ -103,9 +111,42 @@ fn values(root: &SyntaxNode) -> HashSet<String> {
         let is_text = |part: SyntaxElement| part.kind() == SyntaxKind::BRACED_TEXT;
         if quoted || word.children_with_tokens().any(is_text) {
             let text = word.text().to_string();
-            let inner = text.get(1..text.len().saturating_sub(1));
-            values.extend(inner.map(str::to_owned));
+            // By length first: in deep braces, the texts together are far longer
+            // than the word.
+            let same = delimited(&text)
+                .into_iter()
+                .filter(|range| lengths.contains(&range.len()))
+                .filter_map(|range| text.get(range))
+                .filter(|&inner| texts.contains(inner));
+            values.extend(same.map(str::to_owned));
         }
     }
     values
+}
+
+/// Where `text` has something between a pair of braces, or from one quote to the
+/// next.
+fn delimited(text: &str) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    let mut open = Vec::new();
+    let mut quote = None;
+    let mut escaped = false;
+    for (at, byte) in text.bytes().enumerate() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match byte {
+            b'\\' => escaped = true,
+            b'{' => open.push(at + 1),
+            b'}' => found.extend(open.pop().map(|start| start..at)),
+            b'"' => found.extend(quote.replace(at + 1).map(|start| start..at)),
+            _ => {}
+        }
+    }
+    // A quoted word may have quotes inside, as those of `$a("b")`.
+    if text.len() > 1 {
+        found.push(1..text.len() - 1);
+    }
+    found
 }

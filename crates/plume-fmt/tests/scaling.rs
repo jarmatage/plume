@@ -86,3 +86,14 @@ fn many_failed_expressions() {
         format!("list {LONG} {LONG}\n{}", "expr {1 +}\n".repeat(n))
     });
 }
+
+#[test]
+fn many_scripts_that_a_cancel_may_name() {
+    assert_linear("scripts of after", 400, |n| {
+        let mut src = format!("list {LONG} {LONG}\nafter cancel $x\n");
+        for i in 0..n {
+            writeln!(src, "after 1 {{puts  {i}}}").unwrap();
+        }
+        src
+    });
+}

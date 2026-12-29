@@ -473,9 +473,15 @@ fn variables_that_sql_reads_are_used() {
             "proc p {} {set x 1; db eval \"SELECT a FROM $t WHERE b = :x\"; return}\n",
             "proc p {} {set x 1; $db allrows {SELECT a, :x\nFROM t}; return}\n",
             "proc p {} {set sql {DELETE FROM t WHERE b > :x}; set x 1; db eval $sql; return}\n",
+            "proc p {} {set x 1; db eval \"SELECT a FROM t WHERE b=\\n:x\"; return}\n",
+            // SQL of another body, or of the file, that this one may run.
+            "set sql {VALUES(:x)}\nproc p {} {set x 1; db eval $::sql; return}\n",
+            "oo::class create C {\n variable s\n constructor {db} {set s [$db prepare {VALUES(:x)}]}\n \
+             method m {} {set x 1; $s execute; return}\n}\n",
         ],
     );
-    // Another body's SQL, a longer name, and what is no binding.
+    // SQL of another body when this one calls nothing that may run it, a longer
+    // name, and what is no binding.
     for other in [
         "return}; proc q {} {db eval {VALUES(:x)}",
         "db eval {VALUES(:xy, :y)}",

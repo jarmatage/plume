@@ -311,9 +311,9 @@ fn no_private_note_is_cited() {
     assert!(found.is_empty(), "cites of planning notes: {found:#?}");
 }
 
-/// Every push to a branch runs the full gate, but no tag does: `release.yml`
-/// asks for a green run of the tagged commit. Dependabot's branches run as pull
-/// requests only.
+/// Every pull request and every push to `main` runs the full gate. Another branch
+/// runs as a pull request only, or the same content would run twice, and a tag
+/// doesn't: `release.yml` asks for a green run of the tagged commit.
 #[test]
 fn ci_runs_the_gate() {
     let workflow = read(&repo().join(".github/workflows/ci.yml"));
@@ -326,8 +326,8 @@ fn ci_runs_the_gate() {
         .map(str::trim)
         .collect();
     assert!(
-        triggers.starts_with(&["push:", r#"branches: ["**", "!dependabot/**"]"#]),
-        "the workflow does not run on every push to a branch: {triggers:?}"
+        triggers.starts_with(&["push:", "branches: [main]"]),
+        "the workflow does not run on the pushes to `main` alone: {triggers:?}"
     );
     // A push to a fork runs nothing here.
     assert!(

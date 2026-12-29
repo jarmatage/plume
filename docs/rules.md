@@ -840,7 +840,9 @@ Only plain assignments count: `set`, `append`, `lappend`, `incr`, `lset`,
   linked with `global`, `upvar`, or `variable`;
 - a name that appears anywhere else in the body, as a bare word, as `$name` in
   braced text such as a `subst` template, or as `:name` or `@name`, which SQL
-  reads (`db eval {SELECT * FROM t WHERE id = :id}`);
+  reads (`db eval {SELECT * FROM t WHERE id = :id}`). In a body that calls a
+  command plume doesn't know (`$stmt execute`), a `:name` or `@name` anywhere in
+  the file counts, but not one in another file;
 - a variable that the last command of the body writes with `set`, `append`,
   `lappend`, `incr`, `lset` or a `dict` subcommand: the body returns its value.
   When the last command is an `if`, `switch` or `try`, that goes for the last

@@ -152,6 +152,19 @@ fn after_scripts_of_a_file_that_cancels_by_text_stay() {
         "after 20 {set  x 1}\nafter cancel [script \"set  x 1\"]\n",
         "after 20 {set  x 1}\nafter cancel [script \"set  x 1\"]\n",
     );
+    // Or in an element of a list there, at any depth.
+    formats(
+        "array set j {b {set  x 1}}\nafter 20 {set  x 1}\nafter 30 {set  y 1}\nafter cancel $j(b)\n",
+        "array set j {b {set  x 1}}\nafter 20 {set  x 1}\nafter 30 {set y 1}\nafter cancel $j(b)\n",
+    );
+    for list in [
+        "set l {{a {set  x 1}} {b \"set  y 1\"}}",
+        "foreach s {{set  x 1} {set  y 1}} {\n    puts $s\n}",
+    ] {
+        let text =
+            format!("{list}\nafter 20 {{set  x 1}}\nafter 30 {{set  y 1}}\nafter cancel $s\n");
+        formats(&text, &text);
+    }
     // A script with the same text is no such value: it is laid out too.
     formats(
         "after 20 {set  x 1}\nafter 30 {set  x 1}\nproc p {} {set  x 1}\nafter cancel $s\n",

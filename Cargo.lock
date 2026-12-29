@@ -503,7 +503,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "plume"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "clap",
  "expect-test",
@@ -527,7 +527,7 @@ dependencies = [
 
 [[package]]
 name = "plume-analysis"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "expect-test",
  "plume-signatures",
@@ -539,7 +539,7 @@ dependencies = [
 
 [[package]]
 name = "plume-config"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "globset",
  "ignore",
@@ -551,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "plume-fmt"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "expect-test",
  "plume-analysis",
@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "plume-lint"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "expect-test",
  "plume-analysis",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "plume-signatures"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "expect-test",
  "plume-syntax",
@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "plume-syntax"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "expect-test",
  "proptest",

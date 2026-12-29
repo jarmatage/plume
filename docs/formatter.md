@@ -154,6 +154,6 @@ file, and its line endings still follow the first one's style.
 `after cancel` can find a script by its text. In a file that calls
 `after cancel {script}`, the scripts given to `after` are kept as written too, and
 in one that calls `after cancel $x`, those whose text is also a value there
-(`set x {script}`). plume formats one file at a time, so it can't do that for a
+(`set x {script}`), or an element of a list in one. plume formats one file at a time, so it can't do that for a
 script that `after` gets in one file and `after cancel` in another: cancel by the
 id that `after` returns, or put `# plume-format off` above the `after`.
