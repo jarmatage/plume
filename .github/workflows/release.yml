@@ -44,6 +44,12 @@ jobs:
             echo "::error::the tag is $GITHUB_REF_NAME and the version $version"
             exit 1
           fi
+      # On a branch too, so that a tag doesn't fail for want of notes.
+      - name: The changelog has notes for the version
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 |
+            jq -r '.packages[] | select(.name == "plume").version')
+          sh scripts/release-notes.sh "$version"
       - run: rustup toolchain install
       - run: rustup target add "$TARGET"
       - run: sudo apt-get update && sudo apt-get install --yes musl-tools
@@ -80,6 +86,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Tag a commit whose CI is green. If this fails, wait for CI and run the
       # job again.
       - name: CI passed on this commit
@@ -95,4 +104,5 @@ jobs:
           path: dist
           merge-multiple: true
       - run: cd dist && sha256sum --check ./*.sha256
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
+      - run: sh scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file notes.md dist/*

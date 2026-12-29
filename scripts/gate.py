@@ -66,7 +66,7 @@ def code(path):
 OUTSIDE = {
     "binary(template_gate)": lambda p: (
         shared(p)
-        or p == "CLAUDE.md"
+        or p in ("CHANGELOG.md", "CLAUDE.md")
         or p.startswith((".claude/", ".github/", "crates/", "docs/", "fuzz/", "scripts/"))
     ),
     "binary(cli_check) | binary(bundled)": lambda p: p.startswith(
