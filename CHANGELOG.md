@@ -47,7 +47,8 @@ version may change the rules, the formatting or the configuration.
   full disk, a quota or a killed run no longer leaves half of it.
 - `plume format` and `plume check --fix` no longer write through a link that they
   find in a directory, which may lead out of the project.
-- A long line with many findings no longer takes a time that grows with its square.
+- A long line with many findings, and a long block of comments at the top of a
+  file, no longer take a time that grows with its square.
 - A proc with a computed body (`proc w {} $body`) may set variables of its
   caller, so its callers' variables are no longer reported.
 - An `else` or `elseif` on a line of its own after an `if` is an error in

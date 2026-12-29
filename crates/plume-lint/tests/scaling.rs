@@ -76,6 +76,14 @@ fn long_flat_script() {
     });
 }
 
+/// A block that is commented out, some of its lines ending in a backslash.
+#[test]
+fn many_comments() {
+    assert_linear("comments", 5_000, |n| {
+        "# set_false_path -from a \\\n# -to b\n".repeat(n)
+    });
+}
+
 /// The column of a finding doesn't take a walk from the start of its line.
 #[test]
 fn many_findings_on_one_line() {
