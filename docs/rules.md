@@ -17,8 +17,8 @@ finding says. A **safe** fix keeps the result of the code; an **unsafe** one may
 change it. [`plume check --fix`](linter.md) applies the safe ones and
 `--unsafe-fixes` the others too, `--format json` prints them, and
 [an editor](editor.md#quick-fixes) offers each as a quick fix. In a file that
-calls `after cancel {script}`, which finds the script by its text, a fix inside
-a script given to `after` is unsafe too.
+cancels a script of `after` by its text, a fix inside [such a
+script](formatter.md#keeping-a-layout) is unsafe too.
 
 ## Modes
 

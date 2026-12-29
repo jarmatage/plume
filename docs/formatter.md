@@ -147,6 +147,11 @@ set corner(typ)   {tt  0.80   25}
 
 Without an `on` in the same script, everything to the end of that script (the
 body, or the file) is kept. A syntax error in a kept block still refuses the
-file, and its line endings still follow the first one's style. In a file that
-calls `after cancel {script}`, which finds the script by its text, the scripts
-given to `after` are kept as written too.
+file, and its line endings still follow the first one's style.
+
+`after cancel` can find a script by its text. In a file that calls
+`after cancel {script}`, the scripts given to `after` are kept as written too, and
+in one that calls `after cancel $x`, those whose text is also a value there
+(`set x {script}`). plume formats one file at a time, so it can't do that for a
+script that `after` gets in one file and `after cancel` in another: cancel by the
+id that `after` returns, or put `# plume-format off` above the `after`.

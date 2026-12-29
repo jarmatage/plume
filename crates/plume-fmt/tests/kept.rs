@@ -143,6 +143,20 @@ fn after_scripts_of_a_file_that_cancels_by_text_stay() {
         "proc p {} {\n  after idle {set  x 1}\n}\nif 1 {after cancel set x 1}\n",
         "proc p {} {\n    after idle {set  x 1}\n}\nif 1 {after cancel set x 1}\n",
     );
+    // The script comes from a variable, whose text is in the file.
+    formats(
+        "after 20 {set  x 1}\nafter 30 {set  y 1}\nset s {set  x 1}\nafter cancel $s\n",
+        "after 20 {set  x 1}\nafter 30 {set y 1}\nset s {set  x 1}\nafter cancel $s\n",
+    );
+    formats(
+        "after 20 {set  x 1}\nafter cancel [script \"set  x 1\"]\n",
+        "after 20 {set  x 1}\nafter cancel [script \"set  x 1\"]\n",
+    );
+    // A script with the same text is no such value: it is laid out too.
+    formats(
+        "after 20 {set  x 1}\nafter 30 {set  x 1}\nproc p {} {set  x 1}\nafter cancel $s\n",
+        "after 20 {set x 1}\nafter 30 {set x 1}\nproc p {} {set x 1}\nafter cancel $s\n",
+    );
     // Cancelled by id, or not at all: the script is tidied.
     for cancel in ["after cancel $id\n", "after cancel after#1\n", ""] {
         let text = format!("after 100 {{puts  a}}\n{cancel}");
