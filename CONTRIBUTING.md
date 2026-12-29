@@ -77,5 +77,5 @@ are held to the same standard as any others, and you answer for what you submit.
 
 1. Set the version in `Cargo.toml` and date the section in `CHANGELOG.md`.
 2. Push a `release/VERSION` branch, which builds and tries the binaries.
-3. Merge it, and wait for CI to pass on `main`.
+3. Merge its pull request once CI passes, and wait for CI to pass on `main`.
 4. Push the tag `vVERSION`, which publishes the release.

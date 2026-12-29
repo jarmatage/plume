@@ -1,12 +1,12 @@
-# Every push to a branch, and every pull request, runs the full gate from
-# scratch: a fresh checkout has no notes of what has passed. Tags don't: each
-# names a commit that a branch has run. A push to one of Dependabot's branches
-# doesn't either: its pull request runs.
+# Every pull request, and every push to `main`, runs the full gate from scratch:
+# a fresh checkout has no notes of what has passed. A push to another branch
+# doesn't, since its pull request runs. Tags don't either: each names a commit
+# that `main` has run, which `release.yml` checks.
 name: CI
 
 on:
   push:
-    branches: ["**", "!dependabot/**"]
+    branches: [main]
   pull_request:
 
 permissions:
