@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/plume.png" alt="The plume logo: a volcano under hexagonal clouds" width="160">
+  <img src="assets/plume.png" alt="The plume logo: an erupting volcano made of triangles" width="160">
 </p>
 
 # plume
@@ -47,6 +47,9 @@ cargo install --locked --git https://github.com/jarmatage/plume plume
 ```
 
 plume is tested on Linux only.
+
+- For VS Code, install [plume for Tcl](https://marketplace.visualstudio.com/items?itemName=jarmatage.plume-tcl), which brings its own `plume`.
+- For Claude Code, install the [plume plugin](https://github.com/jarmatage/plume-agent-plugins), which shows Claude the findings while it edits Tcl.
 
 ## Usage
 

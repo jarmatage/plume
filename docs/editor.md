@@ -34,6 +34,10 @@ It speaks the Language Server Protocol on stdin and stdout, so it is the
 editor that runs it, and any LSP client works. It takes no options (`--stdio`,
 which some clients add, is accepted and ignored).
 
+In VS Code, install [plume for Tcl](https://marketplace.visualstudio.com/items?itemName=jarmatage.plume-tcl).
+It brings its own `plume`, for Linux on `x86_64`: a local desktop, WSL or
+Remote-SSH.
+
 In Neovim:
 
 ```lua
@@ -54,10 +58,12 @@ at the top of each repository, even an empty one: it marks the project whose
 files plume reads together.
 
 To apply the safe fixes when you save, have the editor run the code action
-`source.fixAll.plume`. In the settings of VS Code, with a client for plume:
+`source.fixAll.plume`. In the settings of VS Code, with plume for Tcl:
 
 ```json
-"editor.codeActionsOnSave": { "source.fixAll.plume": "explicit" }
+"[tcl]": {
+  "editor.codeActionsOnSave": { "source.fixAll.plume": "explicit" }
+}
 ```
 
 ## What it offers
